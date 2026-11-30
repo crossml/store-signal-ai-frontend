@@ -654,18 +654,29 @@ export default function Tags() {
                       />
                     )}
                   </Field>
-                  {/* Shown once the name goes past the limit (the input
-                      allows one character over, so this can be reached). */}
-                  {values.name.length > TAG_NAME_MAX ? (
-                    <p className="text-xs text-destructive">
-                      {NAME_MAX_MESSAGE}
-                    </p>
-                  ) : (
-                    errors.name &&
-                    touched.name && (
+                  {/* Error and counter share one row, as on the description.
+                      The length error shows once the name goes past the
+                      limit (the input allows one character over). */}
+                  <div className="flex items-start justify-between gap-3">
+                    {values.name.length > TAG_NAME_MAX ? (
+                      <p className="text-xs text-destructive">
+                        {NAME_MAX_MESSAGE}
+                      </p>
+                    ) : errors.name && touched.name ? (
                       <p className="text-xs text-destructive">{errors.name}</p>
-                    )
-                  )}
+                    ) : (
+                      <span />
+                    )}
+                    <p
+                      className={cn(
+                        "shrink-0 text-xs text-muted-foreground",
+                        values.name.length > TAG_NAME_MAX &&
+                          "text-destructive",
+                      )}
+                    >
+                      {values.name.length}/{TAG_NAME_MAX}
+                    </p>
+                  </div>
                   {matchedTags.length > 0 && (
                     <div className="space-y-2 rounded-md border bg-muted/40 p-3">
                       <p className="text-xs text-muted-foreground">
