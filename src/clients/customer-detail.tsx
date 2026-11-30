@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   IconArrowLeft,
   IconArrowRight,
@@ -72,6 +72,15 @@ function channelName(channel: string | null) {
   };
   if (!channel) return "—";
   return names[channel] ?? channel.charAt(0).toUpperCase() + channel.slice(1);
+}
+
+function formatPhoneNumber(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  if (!digits) return null;
+  if (/^91\d{10}$/.test(digits)) {
+    return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
+  }
+  return phone.startsWith("+") ? phone : `+${digits}`;
 }
 
 /** "<1h", "9h", "1d 6h". */
@@ -535,6 +544,8 @@ function PlatformPanel({
 
 export default function CustomerDetail({ customerId }: { customerId: number }) {
   const dispatch = useAppDispatch();
+  const searchParams = useSearchParams();
+  const customersHref = `/crm/customers${searchParams?.size ? `?${searchParams}` : ""}`;
   const storeCode = useAppSelector(
     (state) => state.GetStoresReducer.selectedStore,
   );
@@ -572,7 +583,7 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
           </EmptyDescription>
         </EmptyHeader>
         <Button variant="outline" asChild>
-          <Link href="/crm/customers">
+          <Link href={customersHref}>
             <IconArrowLeft />
             Back To Customers
           </Link>
@@ -589,7 +600,7 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
   const since = customerSince(customer);
   const facts = [
     customer.email !== name ? customer.email : null,
-    customer.phone,
+    formatPhoneNumber(customer.phone),
     `Customer since ${formatDate(since.value)}`,
   ].filter(Boolean);
 
@@ -605,7 +616,7 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
           aria-label="Back to Customers"
           asChild
         >
-          <Link href="/crm/customers">
+          <Link href={customersHref}>
             <IconArrowLeft />
           </Link>
         </Button>
@@ -613,7 +624,7 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
       </div>
       <nav aria-label="Breadcrumb" className="hidden text-sm lg:flex">
         <Link
-          href="/crm/customers"
+          href={customersHref}
           className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
         >
           <IconChevronLeft className="size-4" />
