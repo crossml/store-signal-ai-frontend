@@ -241,10 +241,44 @@ const PROBLEM_PATTERNS: {
     }),
   },
   {
-    pattern: /could not be read|corrupt/i,
+    // "This DOCX file has only 1 word. At least 20 words are needed to be worth adding."
+    pattern: /has only (\d+) words?\. At least (\d+) words/i,
+    describe: ([, words, minimum]) => ({
+      reason: `This file has only ${words} ${words === "1" ? "word" : "words"}. At least ${minimum} words are needed.`,
+      fix: "Add more text to it, then add it again.",
+    }),
+  },
+  {
+    pattern: /image is blank/i,
     describe: () => ({
-      reason: "We couldn't read this file.",
-      fix: "Open it and save it again, then add it again.",
+      reason: "This image is blank, so there is nothing to read from it.",
+      fix: "Choose an image that shows something to read, then add it again.",
+    }),
+  },
+  {
+    // "This DOCX file is empty: it has no text or images to add." and the
+    // server's own "The submitted file is empty." for a file of 0 bytes.
+    pattern: /file is empty/i,
+    describe: () => ({
+      reason: "This file is empty.",
+      fix: "Check that you chose the right file, then add it again.",
+    }),
+  },
+  {
+    pattern: /password/i,
+    describe: () => ({
+      reason: "This file is password-protected.",
+      fix: "Remove the password, save the file again, then add it again.",
+    }),
+  },
+  {
+    // "File could not be read as a valid PDF file. It may be corrupted."
+    pattern: /could not be read as a valid (\w+) file|corrupt/i,
+    describe: (match) => ({
+      reason: match[1]
+        ? `This ${match[1]} file looks damaged or incomplete, so it can't be read.`
+        : "We couldn't read this file. It looks damaged or incomplete.",
+      fix: "Open it on your computer to check that it works, save it again, then add it again.",
     }),
   },
 ];
