@@ -46,7 +46,7 @@ import {
 } from "@/components/ui/empty";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatDateTime, formatPrice } from "@/lib/helpers";
-import { cn, returnToList } from "@/lib/utils";
+import { cn, returnToBack } from "@/lib/utils";
 import {
   FetchOrderDetails,
   FetchOrderProfile,
@@ -476,7 +476,7 @@ export default function OrderDetail({ orderId }: { orderId: number }) {
           </EmptyDescription>
         </EmptyHeader>
         <Button variant="outline" asChild>
-          <Link href={ordersHref} onClick={returnToList}>
+          <Link href={ordersHref} onClick={returnToBack}>
             <IconArrowLeft />
             Back To Orders
           </Link>
@@ -501,7 +501,7 @@ export default function OrderDetail({ orderId }: { orderId: number }) {
           aria-label="Back to Orders"
           asChild
         >
-          <Link href={ordersHref} onClick={returnToList}>
+          <Link href={ordersHref} onClick={returnToBack}>
             <IconArrowLeft />
           </Link>
         </Button>
@@ -510,7 +510,7 @@ export default function OrderDetail({ orderId }: { orderId: number }) {
       <nav aria-label="Breadcrumb" className="hidden text-sm lg:flex">
         <Link
           href={ordersHref}
-          onClick={returnToList}
+          onClick={returnToBack}
           className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
         >
           <IconChevronLeft className="size-4" />

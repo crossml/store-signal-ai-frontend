@@ -50,7 +50,7 @@ export function randomId(): string {
  * search it was left with. A page opened directly has nothing to go back to,
  * so the link's own href is followed instead.
  */
-export function returnToList(event: MouseEvent<HTMLAnchorElement>) {
+export function returnToBack(event: MouseEvent<HTMLAnchorElement>) {
   event.preventDefault();
   const fromApp = document.referrer.startsWith(window.location.origin);
   if (fromApp && window.history.length > 1) window.history.back();

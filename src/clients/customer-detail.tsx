@@ -52,7 +52,7 @@ import {
   primaryAddress,
 } from "@/lib/customer-facts";
 import { formatDate, formatPrice } from "@/lib/helpers";
-import { cn, returnToList } from "@/lib/utils";
+import { cn, returnToBack } from "@/lib/utils";
 import {
   FetchCustomerDetails,
   FetchCustomerProfile,
@@ -574,7 +574,7 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
           </EmptyDescription>
         </EmptyHeader>
         <Button variant="outline" asChild>
-          <Link href={customersHref} onClick={returnToList}>
+          <Link href={customersHref} onClick={returnToBack}>
             <IconArrowLeft />
             Back To Customers
           </Link>
@@ -607,7 +607,7 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
           aria-label="Back to Customers"
           asChild
         >
-          <Link href={customersHref} onClick={returnToList}>
+          <Link href={customersHref} onClick={returnToBack}>
             <IconArrowLeft />
           </Link>
         </Button>
@@ -616,7 +616,7 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
       <nav aria-label="Breadcrumb" className="hidden text-sm lg:flex">
         <Link
           href={customersHref}
-          onClick={returnToList}
+          onClick={returnToBack}
           className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
         >
           <IconChevronLeft className="size-4" />
