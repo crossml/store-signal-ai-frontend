@@ -459,7 +459,7 @@ function AddressPanel({
         saved.company,
         ...(saved.street ?? []),
         [saved.city, saved.region, saved.postcode].filter(Boolean).join(" "),
-        saved.country_id,
+        (saved.metadata?.country_name as string) || saved.country_id,
       ]
     : shipped
       ? [
