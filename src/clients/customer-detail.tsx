@@ -52,7 +52,7 @@ import {
   primaryAddress,
 } from "@/lib/customer-facts";
 import { formatDate, formatPrice } from "@/lib/helpers";
-import { cn } from "@/lib/utils";
+import { cn, returnToList } from "@/lib/utils";
 import {
   FetchCustomerDetails,
   FetchCustomerProfile,
@@ -77,10 +77,8 @@ function channelName(channel: string | null) {
 function formatPhoneNumber(phone: string) {
   const digits = phone.replace(/\D/g, "");
   if (!digits) return null;
-  if (/^91\d{10}$/.test(digits)) {
-    return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
-  }
-  return phone.startsWith("+") ? phone : `+${digits}`;
+
+  return `+${digits}`;
 }
 
 /** "<1h", "9h", "1d 6h". */
@@ -583,7 +581,7 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
           </EmptyDescription>
         </EmptyHeader>
         <Button variant="outline" asChild>
-          <Link href={customersHref}>
+          <Link href={customersHref} onClick={returnToList}>
             <IconArrowLeft />
             Back To Customers
           </Link>
@@ -616,7 +614,7 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
           aria-label="Back to Customers"
           asChild
         >
-          <Link href={customersHref}>
+          <Link href={customersHref} onClick={returnToList}>
             <IconArrowLeft />
           </Link>
         </Button>
@@ -625,6 +623,7 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
       <nav aria-label="Breadcrumb" className="hidden text-sm lg:flex">
         <Link
           href={customersHref}
+          onClick={returnToList}
           className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
         >
           <IconChevronLeft className="size-4" />

@@ -316,11 +316,7 @@ export default function Orders() {
         isLoading={FetchOrdersIsLoading}
         noun="order"
         headerClassName="bg-muted/50 max-md:hidden"
-        onRowClick={(order) =>
-          router.push(
-            `/crm/orders/${order.id}${listQuery ? `?${listQuery}` : ""}`,
-          )
-        }
+        onRowClick={(order) => router.push(`/crm/orders/${order.id}`)}
         emptyTitle={hasQuery ? "No Matching Orders" : "No Orders Yet"}
         emptyDescription={
           hasQuery

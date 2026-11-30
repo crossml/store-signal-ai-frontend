@@ -267,11 +267,7 @@ export default function Customers() {
         isLoading={FetchCustomersIsLoading}
         noun="customer"
         headerClassName="bg-muted/50 max-md:hidden"
-        onRowClick={(customer) =>
-          router.push(
-            `/crm/customers/${customer.id}${listQuery ? `?${listQuery}` : ""}`,
-          )
-        }
+        onRowClick={(customer) => router.push(`/crm/customers/${customer.id}`)}
         emptyTitle={hasQuery ? "No Matching Customers" : "No Customers Yet"}
         emptyDescription={
           hasQuery
