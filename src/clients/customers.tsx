@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { IconArrowsSort, IconSearch, IconX } from "@tabler/icons-react";
 import type { PaginationState } from "@tanstack/react-table";
 
 import { DataTable } from "@/components/custom/data-table";
+import { PAGE_SIZE_OPTIONS } from "@/components/custom/threads-data-table-pagination";
 import { getCustomerColumns } from "@/components/custom/crm/customers-columns";
 import {
   CustomerTabs,
@@ -46,6 +47,15 @@ type DateRange = { from: string; to: string };
 
 const NO_RANGE: DateRange = { from: "", to: "" };
 
+const CUSTOMER_TABS = [
+  "all",
+  "vip",
+  "repeat",
+  "at_risk",
+  "lapsed",
+  "never_ordered",
+] as const;
+
 /** The request filters for the list's selection. */
 function toRequestFilters(
   tab: CustomerTab,
@@ -66,6 +76,7 @@ function toRequestFilters(
 export default function Customers() {
   const dispatch = useAppDispatch();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const storeCode = useAppSelector(
     (state) => state.GetStoresReducer.selectedStore,
@@ -79,14 +90,34 @@ export default function Customers() {
         .FetchCustomerSummaryData,
   );
 
-  const [pagination, setPagination] = useState<PaginationState>({
-    pageIndex: 0,
-    pageSize: 25,
+  const [pagination, setPagination] = useState<PaginationState>(() => {
+    const page = Number(searchParams?.get("page"));
+    const pageSize = Number(searchParams?.get("pageSize"));
+    return {
+      pageIndex: page > 1 ? Math.floor(page) - 1 : 0,
+      pageSize: PAGE_SIZE_OPTIONS.includes(pageSize) ? pageSize : 25,
+    };
   });
-  const [searchInput, setSearchInput] = useState("");
-  const [ordering, setOrdering] = useState<CustomerOrdering>("-lifetime_value");
-  const [tab, setTab] = useState<CustomerTab>("all");
-  const [lastOrder, setLastOrder] = useState<DateRange>(NO_RANGE);
+  const [searchInput, setSearchInput] = useState(
+    () => searchParams?.get("search")?.trim() ?? "",
+  );
+  const [ordering, setOrdering] = useState<CustomerOrdering>(
+    () =>
+      (SORT_OPTIONS.some(
+        (option) => option.value === searchParams?.get("ordering"),
+      )
+        ? searchParams?.get("ordering")
+        : "-lifetime_value") as CustomerOrdering,
+  );
+  const [tab, setTab] = useState<CustomerTab>(() =>
+    CUSTOMER_TABS.includes(searchParams?.get("tab") as CustomerTab)
+      ? (searchParams?.get("tab") as CustomerTab)
+      : "all",
+  );
+  const [lastOrder, setLastOrder] = useState<DateRange>(() => ({
+    from: searchParams?.get("last_order_from") ?? "",
+    to: searchParams?.get("last_order_to") ?? "",
+  }));
   // Search waits for typing to pause, so a request isn't fired per keystroke.
   const search = useDebounce(searchInput.trim());
 
@@ -135,6 +166,28 @@ export default function Customers() {
 
   const hasRange = Boolean(lastOrder.from || lastOrder.to);
   const hasQuery = Boolean(search) || tab !== "all" || hasRange;
+
+  const listQuery = useMemo(() => {
+    const params = new URLSearchParams();
+    if (search) params.set("search", search);
+    if (ordering !== "-lifetime_value") params.set("ordering", ordering);
+    if (tab !== "all") params.set("tab", tab);
+    if (lastOrder.from) params.set("last_order_from", lastOrder.from);
+    if (lastOrder.to) params.set("last_order_to", lastOrder.to);
+    if (pagination.pageIndex > 0)
+      params.set("page", String(pagination.pageIndex + 1));
+    if (pagination.pageSize !== 25)
+      params.set("pageSize", String(pagination.pageSize));
+    return params.toString();
+  }, [search, ordering, tab, lastOrder, pagination]);
+
+  useEffect(() => {
+    if (listQuery === (searchParams?.toString() ?? "")) return;
+    router.replace(
+      listQuery ? `/crm/customers?${listQuery}` : "/crm/customers",
+      { scroll: false },
+    );
+  }, [listQuery, router, searchParams]);
 
   return (
     <div className="flex flex-col gap-4">

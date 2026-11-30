@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   IconArrowLeft,
   IconCash,
@@ -45,7 +46,7 @@ import {
 } from "@/components/ui/empty";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatDateTime, formatPrice } from "@/lib/helpers";
-import { cn } from "@/lib/utils";
+import { cn, returnToBack } from "@/lib/utils";
 import {
   FetchOrderDetails,
   FetchOrderProfile,
@@ -438,6 +439,8 @@ function ShippingPanel({
 
 export default function OrderDetail({ orderId }: { orderId: number }) {
   const dispatch = useAppDispatch();
+  const searchParams = useSearchParams();
+  const ordersHref = `/crm/orders${searchParams?.size ? `?${searchParams}` : ""}`;
   const storeCode = useAppSelector(
     (state) => state.GetStoresReducer.selectedStore,
   );
@@ -473,7 +476,7 @@ export default function OrderDetail({ orderId }: { orderId: number }) {
           </EmptyDescription>
         </EmptyHeader>
         <Button variant="outline" asChild>
-          <Link href="/crm/orders">
+          <Link href={ordersHref} onClick={returnToBack}>
             <IconArrowLeft />
             Back To Orders
           </Link>
@@ -498,7 +501,7 @@ export default function OrderDetail({ orderId }: { orderId: number }) {
           aria-label="Back to Orders"
           asChild
         >
-          <Link href="/crm/orders">
+          <Link href={ordersHref} onClick={returnToBack}>
             <IconArrowLeft />
           </Link>
         </Button>
@@ -506,7 +509,8 @@ export default function OrderDetail({ orderId }: { orderId: number }) {
       </div>
       <nav aria-label="Breadcrumb" className="hidden text-sm lg:flex">
         <Link
-          href="/crm/orders"
+          href={ordersHref}
+          onClick={returnToBack}
           className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
         >
           <IconChevronLeft className="size-4" />
