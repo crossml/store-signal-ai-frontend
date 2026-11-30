@@ -51,7 +51,8 @@ export function randomId(): string {
  * so the link's own href is followed instead.
  */
 export function returnToList(event: MouseEvent<HTMLAnchorElement>) {
-  if (window.history.length <= 1) return;
   event.preventDefault();
-  window.history.back();
+  const fromApp = document.referrer.startsWith(window.location.origin);
+  if (fromApp && window.history.length > 1) window.history.back();
+  else window.location.replace(event.currentTarget.href);
 }

@@ -74,13 +74,6 @@ function channelName(channel: string | null) {
   return names[channel] ?? channel.charAt(0).toUpperCase() + channel.slice(1);
 }
 
-function formatPhoneNumber(phone: string) {
-  const digits = phone.replace(/\D/g, "");
-  if (!digits) return null;
-
-  return `+${digits}`;
-}
-
 /** "<1h", "9h", "1d 6h". */
 function formatHours(hours: number) {
   if (hours < 1) return "<1h";
@@ -598,7 +591,7 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
   const since = customerSince(customer);
   const facts = [
     customer.email !== name ? customer.email : null,
-    formatPhoneNumber(customer.phone),
+    customer.phone ? `+${customer.phone}` : null,
     `Customer since ${formatDate(since.value)}`,
   ].filter(Boolean);
 
