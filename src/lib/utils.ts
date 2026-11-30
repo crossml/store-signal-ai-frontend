@@ -43,3 +43,16 @@ export function randomId(): string {
     hex.slice(10).join(""),
   ].join("-");
 }
+
+/**
+ * Click handler for a detail page's "back to the list" links. Goes back
+ * through history, as Thread details does, so the list reopens with the
+ * search it was left with. A page opened directly has nothing to go back to,
+ * so the link's own href is followed instead.
+ */
+export function returnToBack(event: MouseEvent<HTMLAnchorElement>) {
+  event.preventDefault();
+  const fromApp = document.referrer.startsWith(window.location.origin);
+  if (fromApp && window.history.length > 1) window.history.back();
+  else window.location.replace(event.currentTarget.href);
+}

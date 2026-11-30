@@ -7,6 +7,7 @@ import type { PaginationState } from "@tanstack/react-table";
 
 import { CountTabs, type CountTab } from "@/components/custom/count-tabs";
 import { DataTable } from "@/components/custom/data-table";
+import { PAGE_SIZE_OPTIONS } from "@/components/custom/threads-data-table-pagination";
 import { getOrderColumns } from "@/components/custom/crm/orders-columns";
 import { DateRangePicker } from "@/components/custom/date-range-picker";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,15 @@ type DateRange = { from: string; to: string };
 
 const NO_RANGE: DateRange = { from: "", to: "" };
 
+const ORDER_TABS = [
+  "all",
+  "unfulfilled",
+  "partial",
+  "fulfilled",
+  "cancelled",
+] as const;
+const ORDER_PAYMENTS = ["all", "paid", "pending", "refunded"] as const;
+
 export default function Orders() {
   const dispatch = useAppDispatch();
   const router = useRouter();
@@ -67,19 +77,43 @@ export default function Orders() {
       state.GetOrderReducer.FetchOrderSummaryState.FetchOrderSummaryData,
   );
 
-  const [pagination, setPagination] = useState<PaginationState>({
-    pageIndex: 0,
-    pageSize: 25,
+  const [pagination, setPagination] = useState<PaginationState>(() => {
+    const page = Number(searchParams?.get("page"));
+    const pageSize = Number(searchParams?.get("pageSize"));
+    return {
+      pageIndex: page > 1 ? Math.floor(page) - 1 : 0,
+      pageSize: PAGE_SIZE_OPTIONS.includes(pageSize) ? pageSize : 25,
+    };
   });
   // "View All Orders" links (customer page, Live Support, Help Desk) open
   // the list searched by the customer's email.
   const [searchInput, setSearchInput] = useState(
     () => searchParams?.get("search")?.trim() ?? "",
   );
-  const [ordering, setOrdering] = useState<OrderOrdering>("-created_at");
-  const [tab, setTab] = useState<OrderTab | "all">("all");
-  const [payment, setPayment] = useState<OrderPayment | "all">("all");
-  const [placed, setPlaced] = useState<DateRange>(NO_RANGE);
+  const [ordering, setOrdering] = useState<OrderOrdering>(
+    () =>
+      (SORT_OPTIONS.some(
+        (option) => option.value === searchParams?.get("ordering"),
+      )
+        ? searchParams?.get("ordering")
+        : "-created_at") as OrderOrdering,
+  );
+  const [tab, setTab] = useState<OrderTab | "all">(() =>
+    ORDER_TABS.includes(searchParams?.get("tab") as OrderTab | "all")
+      ? (searchParams?.get("tab") as OrderTab | "all")
+      : "all",
+  );
+  const [payment, setPayment] = useState<OrderPayment | "all">(() =>
+    ORDER_PAYMENTS.includes(
+      searchParams?.get("payment") as OrderPayment | "all",
+    )
+      ? (searchParams?.get("payment") as OrderPayment | "all")
+      : "all",
+  );
+  const [placed, setPlaced] = useState<DateRange>(() => ({
+    from: searchParams?.get("placed_from") ?? "",
+    to: searchParams?.get("placed_to") ?? "",
+  }));
   // Search waits for typing to pause, so a request isn't fired per keystroke.
   const search = useDebounce(searchInput.trim());
 
@@ -161,6 +195,28 @@ export default function Orders() {
   const hasRange = Boolean(placed.from || placed.to);
   const hasQuery =
     Boolean(search) || tab !== "all" || payment !== "all" || hasRange;
+
+  const listQuery = useMemo(() => {
+    const params = new URLSearchParams();
+    if (search) params.set("search", search);
+    if (ordering !== "-created_at") params.set("ordering", ordering);
+    if (tab !== "all") params.set("tab", tab);
+    if (payment !== "all") params.set("payment", payment);
+    if (placed.from) params.set("placed_from", placed.from);
+    if (placed.to) params.set("placed_to", placed.to);
+    if (pagination.pageIndex > 0)
+      params.set("page", String(pagination.pageIndex + 1));
+    if (pagination.pageSize !== 25)
+      params.set("pageSize", String(pagination.pageSize));
+    return params.toString();
+  }, [search, ordering, tab, payment, placed, pagination]);
+
+  useEffect(() => {
+    if (listQuery === (searchParams?.toString() ?? "")) return;
+    router.replace(listQuery ? `/crm/orders?${listQuery}` : "/crm/orders", {
+      scroll: false,
+    });
+  }, [listQuery, router, searchParams]);
 
   return (
     <div className="flex flex-col gap-4">
