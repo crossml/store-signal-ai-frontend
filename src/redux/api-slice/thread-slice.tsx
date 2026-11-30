@@ -556,10 +556,15 @@ export const FetchThreads = createAsyncThunk<ThreadsResponse, GetThreadsArgs>(
 
 export const FetchThreadDetails = createAsyncThunk(
   "ThreadDetails",
-  async (threadId: string, thunkAPI) => {
+  async (
+    { threadId, storeCode }: { threadId: string; storeCode: string },
+    thunkAPI,
+  ) => {
     try {
+      // Scoped to the selected store, so another store's thread is not found.
       const response = await axiosInstance.get(
         ENDPOINTS.fetchThreadDetails(threadId),
+        { params: { store_code: storeCode } },
       );
       const data = response.data.data;
 
