@@ -670,8 +670,7 @@ export default function Tags() {
                     <p
                       className={cn(
                         "shrink-0 text-xs text-muted-foreground",
-                        values.name.length > TAG_NAME_MAX &&
-                          "text-destructive",
+                        values.name.length > TAG_NAME_MAX && "text-destructive",
                       )}
                     >
                       {values.name.length}/{TAG_NAME_MAX}
