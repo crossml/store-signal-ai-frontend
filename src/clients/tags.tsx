@@ -48,6 +48,7 @@ import {
   AlertDialogAction,
 } from "@/components/ui/alert-dialog";
 import { ACTIVE_FILTER_STYLE } from "@/lib/config";
+import { limitReachedMessage } from "@/lib/input-limit";
 import { cn } from "@/lib/utils";
 
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
@@ -645,7 +646,7 @@ export default function Tags() {
                       <Input
                         id="name"
                         placeholder="e.g. Shipping"
-                        maxLength={TAG_NAME_MAX + 1}
+                        maxLength={TAG_NAME_MAX}
                         {...field}
                         onChange={(event) => {
                           field.onChange(event);
@@ -655,10 +656,15 @@ export default function Tags() {
                     )}
                   </Field>
                   {/* Error and counter share one row, as on the description.
-                      The length error shows once the name goes past the
-                      limit (the input allows one character over). */}
+                      The field stops at the limit and says so once it is
+                      full. A longer saved name (from before the limit) still
+                      shows the length error. */}
                   <div className="flex items-start justify-between gap-3">
-                    {values.name.length > TAG_NAME_MAX ? (
+                    {values.name.length === TAG_NAME_MAX ? (
+                      <p className="text-xs text-destructive">
+                        {limitReachedMessage(TAG_NAME_MAX)}
+                      </p>
+                    ) : values.name.length > TAG_NAME_MAX ? (
                       <p className="text-xs text-destructive">
                         {NAME_MAX_MESSAGE}
                       </p>
@@ -670,7 +676,8 @@ export default function Tags() {
                     <p
                       className={cn(
                         "shrink-0 text-xs text-muted-foreground",
-                        values.name.length > TAG_NAME_MAX && "text-destructive",
+                        values.name.length >= TAG_NAME_MAX &&
+                          "text-destructive",
                       )}
                     >
                       {values.name.length}/{TAG_NAME_MAX}
@@ -743,7 +750,7 @@ export default function Tags() {
                         placeholder="When should agents use this tag?"
                         className="resize-none"
                         rows={3}
-                        maxLength={TAG_DESCRIPTION_MAX + 1}
+                        maxLength={TAG_DESCRIPTION_MAX}
                         {...field}
                       />
                     )}
@@ -751,7 +758,11 @@ export default function Tags() {
                   {/* Error and counter share one row, so the message sits
                       right under the field instead of below a gap. */}
                   <div className="flex items-start justify-between gap-3">
-                    {values.description.length > TAG_DESCRIPTION_MAX ? (
+                    {values.description.length === TAG_DESCRIPTION_MAX ? (
+                      <p className="text-xs text-destructive">
+                        {limitReachedMessage(TAG_DESCRIPTION_MAX)}
+                      </p>
+                    ) : values.description.length > TAG_DESCRIPTION_MAX ? (
                       <p className="text-xs text-destructive">
                         {DESCRIPTION_MAX_MESSAGE}
                       </p>
@@ -765,7 +776,7 @@ export default function Tags() {
                     <p
                       className={cn(
                         "shrink-0 text-xs text-muted-foreground",
-                        values.description.length > TAG_DESCRIPTION_MAX &&
+                        values.description.length >= TAG_DESCRIPTION_MAX &&
                           "text-destructive",
                       )}
                     >
