@@ -38,10 +38,6 @@ import { Spinner } from "@/components/ui/spinner";
 
 import { PreviewModalButton } from "@/components/custom/preview-modal-button";
 import PersonaIdentityLivePreview from "@/components/custom/persona-identity-live-preview";
-import {
-  BrandVoiceProgressCard,
-  type BrandVoiceStep,
-} from "@/components/custom/brand-voice-progress-card";
 
 import {
   fetchPersonaIdentity,
@@ -91,21 +87,6 @@ const initialValues: PersonaIdentityData = {
   created_at: "",
   updated_at: "",
 };
-
-/**
- * The form's fields in page order, under the headings they show. The
- * progress card lists the same headings as its steps, so both read them
- * from here instead of keeping two copies that can drift apart.
- */
-const FIELD_LABEL = {
-  name: "Agent Name",
-  role_description: "Role Description",
-  self_reference: "Self-Reference",
-  backstory: "Backstory",
-  email_signature: "Email Signature",
-} as const satisfies Partial<Record<keyof PersonaIdentityData, string>>;
-
-const PERSONA_STEPS = Object.keys(FIELD_LABEL) as (keyof typeof FIELD_LABEL)[];
 
 export default function PersonaIdentity() {
   const dispatch = useAppDispatch();
@@ -167,23 +148,8 @@ export default function PersonaIdentity() {
     },
   });
 
-  // Follows what is saved, not what is typed: the fetch fills this data and a
-  // successful save replaces it (see createPersonaIdentity.fulfilled), so a
-  // step only turns done once the server has accepted it. A failed save
-  // leaves it as it was.
-  const personaSteps: BrandVoiceStep[] = PERSONA_STEPS.map((field) => ({
-    key: field,
-    label: FIELD_LABEL[field],
-    done: (FetchPersonaIdentityData[field] ?? "").trim() !== "",
-  }));
-
   return (
     <div className="flex w-full flex-col gap-6">
-      {!FetchPersonaIdentityIsLoading && (
-        <div className="hidden md:block">
-          <BrandVoiceProgressCard subject="Your persona" steps={personaSteps} />
-        </div>
-      )}
       {FetchPersonaIdentityIsLoading ? (
         <LoadingState label="Loading Persona Identity…" />
       ) : (
@@ -208,7 +174,7 @@ export default function PersonaIdentity() {
                   <div className="flex flex-col gap-1">
                     <FieldLabel htmlFor="agent-name">
                       <IconIdBadge2 className="size-4" />
-                      {FIELD_LABEL.name}
+                      Agent Name
                       <span className="-ml-1 text-xs text-destructive">*</span>
                       <InfoIcon text="The name customers see in chat and email. Short, friendly names work best — e.g. Ellie, Max, or your brand name." />
                     </FieldLabel>
@@ -239,7 +205,7 @@ export default function PersonaIdentity() {
                   <div className="flex flex-col gap-1">
                     <FieldLabel htmlFor="role-description">
                       <IconBriefcase className="size-4" />
-                      {FIELD_LABEL.role_description}
+                      Role Description
                       <span className="-ml-1 text-xs text-destructive">*</span>
                       <InfoIcon text="One line describing the assistant's job. It frames how the AI presents its expertise when helping customers." />
                     </FieldLabel>
@@ -270,7 +236,7 @@ export default function PersonaIdentity() {
                   <div className="flex flex-col gap-1">
                     <FieldLabel>
                       <IconMessages className="size-4" />
-                      {FIELD_LABEL.self_reference}
+                      Self-Reference
                       <InfoIcon text="'I' reads as a single teammate; 'We' speaks for the whole company. Pick whichever matches your brand voice." />
                     </FieldLabel>
                     <FieldDescription>
@@ -324,7 +290,7 @@ export default function PersonaIdentity() {
                   <div className="flex flex-col gap-1">
                     <FieldLabel htmlFor="backstory">
                       <IconBook2 className="size-4" />
-                      {FIELD_LABEL.backstory}
+                      Backstory
                       <span className="text-xs font-normal text-muted-foreground">
                         (optional)
                       </span>
@@ -357,7 +323,7 @@ export default function PersonaIdentity() {
                   <div className="flex flex-col gap-1">
                     <FieldLabel htmlFor="email-signature">
                       <IconSignature className="size-4" />
-                      {FIELD_LABEL.email_signature}
+                      Email Signature
                       <span className="text-xs font-normal text-muted-foreground">
                         (optional)
                       </span>
