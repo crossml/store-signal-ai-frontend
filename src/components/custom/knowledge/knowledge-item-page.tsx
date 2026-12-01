@@ -71,7 +71,7 @@ import {
   validateScope,
   type KnowledgeScope,
 } from "@/components/custom/knowledge/knowledge-scope";
-import { cn } from "@/lib/utils";
+import { cn, goBackOr } from "@/lib/utils";
 
 const formatDate = (value: string) =>
   new Date(value).toLocaleDateString(undefined, {
@@ -236,7 +236,7 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
   // Back asks first when there are edits that are not saved.
   const unsavedChanges = useRef<UnsavedChangesDialogHandle>(null);
   const goBack = () =>
-    unsavedChanges.current?.confirmLeave(() => router.back());
+    unsavedChanges.current?.confirmLeave(() => goBackOr(router, "/knowledge"));
 
   const cancelEdit = () => {
     if (!item) return;
@@ -321,6 +321,14 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
     return true;
   };
 
+  // A saved edit closes the page, back to the list it was opened from (with
+  // its search, filters and page). A page opened directly has no list behind
+  // it, so it goes to the main Knowledge page instead.
+  const saveAndLeave = async () => {
+    if (!(await handleSave())) return;
+    goBackOr(router, "/knowledge");
+  };
+
   const handlePublish = async () => {
     if (!storeCode) return;
     setIsPublishing(true);
@@ -346,7 +354,10 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
         <p className="text-sm text-muted-foreground">
           It may have been deleted, or it belongs to another store.
         </p>
-        <Button variant="outline" onClick={() => router.back()}>
+        <Button
+          variant="outline"
+          onClick={() => goBackOr(router, "/knowledge")}
+        >
           Back To Knowledge
         </Button>
       </div>
@@ -473,7 +484,7 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
                 type="button"
                 size="sm"
                 disabled={isSaving}
-                onClick={() => void handleSave()}
+                onClick={() => void saveAndLeave()}
               >
                 {isSaving && <Spinner data-icon="inline-start" />}
                 Save Changes
