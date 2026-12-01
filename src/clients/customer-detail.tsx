@@ -52,7 +52,7 @@ import {
   primaryAddress,
 } from "@/lib/customer-facts";
 import { formatDate, formatPrice } from "@/lib/helpers";
-import { cn, returnToBack } from "@/lib/utils";
+import { cn, goBackOr } from "@/lib/utils";
 import {
   FetchCustomerDetails,
   FetchCustomerProfile,
@@ -535,6 +535,7 @@ function PlatformPanel({
 
 export default function CustomerDetail({ customerId }: { customerId: number }) {
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const customersHref = `/crm/customers${searchParams?.size ? `?${searchParams}` : ""}`;
   const storeCode = useAppSelector(
@@ -574,7 +575,10 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
           </EmptyDescription>
         </EmptyHeader>
         <Button variant="outline" asChild>
-          <Link href={customersHref} onClick={returnToBack}>
+          <Link
+            href={customersHref}
+            onClick={(event) => goBackOr(router, customersHref, event)}
+          >
             <IconArrowLeft />
             Back To Customers
           </Link>
@@ -607,7 +611,10 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
           aria-label="Back to Customers"
           asChild
         >
-          <Link href={customersHref} onClick={returnToBack}>
+          <Link
+            href={customersHref}
+            onClick={(event) => goBackOr(router, customersHref, event)}
+          >
             <IconArrowLeft />
           </Link>
         </Button>
@@ -616,7 +623,7 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
       <nav aria-label="Breadcrumb" className="hidden text-sm lg:flex">
         <Link
           href={customersHref}
-          onClick={returnToBack}
+          onClick={(event) => goBackOr(router, customersHref, event)}
           className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
         >
           <IconChevronLeft className="size-4" />

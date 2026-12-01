@@ -24,7 +24,7 @@ import {
   KNOWLEDGE_TITLE_MIN_LENGTH,
 } from "@/lib/config";
 import { richTextToPlainText } from "@/lib/rich-text";
-import { cn } from "@/lib/utils";
+import { cn, goBackOr } from "@/lib/utils";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import {
   CreateKnowledgeItemsBulk,
@@ -343,7 +343,7 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
   // Back asks first when there are edits that are not saved.
   const unsavedChanges = useRef<UnsavedChangesDialogHandle>(null);
   const goBack = () =>
-    unsavedChanges.current?.confirmLeave(() => router.back());
+    unsavedChanges.current?.confirmLeave(() => goBackOr(router, "/knowledge"));
   // True from the moment leaving starts saving what is pending until it is
   // done, so Back is off (and shows it is working) even before the request
   // has started. It stays on once the save worked, as the page is going away.
@@ -385,7 +385,7 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
         // knowledge; publishing changes to a live one goes back to where the
         // user came from.
         if (isLive) {
-          router.back();
+          goBackOr(router, "/knowledge");
         } else {
           setPublishOpen(false);
           setJustPublished(true);
@@ -432,7 +432,10 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
         <p className="text-sm text-muted-foreground">
           It may have been deleted, or it belongs to another store.
         </p>
-        <Button variant="outline" onClick={() => router.back()}>
+        <Button
+          variant="outline"
+          onClick={() => goBackOr(router, "/knowledge")}
+        >
           Back To Knowledge
         </Button>
       </div>

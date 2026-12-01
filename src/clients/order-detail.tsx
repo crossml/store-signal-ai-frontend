@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   IconArrowLeft,
   IconCash,
@@ -46,7 +46,7 @@ import {
 } from "@/components/ui/empty";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatDateTime, formatPrice } from "@/lib/helpers";
-import { cn, returnToBack } from "@/lib/utils";
+import { cn, goBackOr } from "@/lib/utils";
 import {
   FetchOrderDetails,
   FetchOrderProfile,
@@ -439,6 +439,7 @@ function ShippingPanel({
 
 export default function OrderDetail({ orderId }: { orderId: number }) {
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const ordersHref = `/crm/orders${searchParams?.size ? `?${searchParams}` : ""}`;
   const storeCode = useAppSelector(
@@ -476,7 +477,10 @@ export default function OrderDetail({ orderId }: { orderId: number }) {
           </EmptyDescription>
         </EmptyHeader>
         <Button variant="outline" asChild>
-          <Link href={ordersHref} onClick={returnToBack}>
+          <Link
+            href={ordersHref}
+            onClick={(event) => goBackOr(router, ordersHref, event)}
+          >
             <IconArrowLeft />
             Back To Orders
           </Link>
@@ -501,7 +505,10 @@ export default function OrderDetail({ orderId }: { orderId: number }) {
           aria-label="Back to Orders"
           asChild
         >
-          <Link href={ordersHref} onClick={returnToBack}>
+          <Link
+            href={ordersHref}
+            onClick={(event) => goBackOr(router, ordersHref, event)}
+          >
             <IconArrowLeft />
           </Link>
         </Button>
@@ -510,7 +517,7 @@ export default function OrderDetail({ orderId }: { orderId: number }) {
       <nav aria-label="Breadcrumb" className="hidden text-sm lg:flex">
         <Link
           href={ordersHref}
-          onClick={returnToBack}
+          onClick={(event) => goBackOr(router, ordersHref, event)}
           className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
         >
           <IconChevronLeft className="size-4" />

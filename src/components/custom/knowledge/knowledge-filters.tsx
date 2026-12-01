@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { IconFilter } from "@tabler/icons-react";
 
 import { Button } from "@/components/ui/button";
@@ -68,6 +69,21 @@ const APPLIES_TO_OPTIONS: Option<KnowledgeType>[] = [
   { value: "product", label: "Specific Products" },
 ];
 
+/** Whether two selections tick the same options, whatever the order. */
+function sameSelection(
+  a: KnowledgeFilterSelection,
+  b: KnowledgeFilterSelection,
+) {
+  const same = (x: string[], y: string[]) =>
+    x.length === y.length && x.every((value) => y.includes(value));
+  return (
+    same(a.status, b.status) &&
+    same(a.aiScope, b.aiScope) &&
+    same(a.type, b.type) &&
+    same(a.createdBy, b.createdBy)
+  );
+}
+
 /** `list` with `value` removed if it is there, added if it is not. */
 function toggle<T extends string>(list: T[], value: T): T[] {
   return list.includes(value)
@@ -117,7 +133,9 @@ function FilterSection<T extends string>({
 /**
  * The "Filter" button and the panel it opens: status, which AI uses the
  * knowledge, what it applies to, and who added it. Every option is a toggle,
- * and an item that matches any ticked option in a section is kept.
+ * and an item that matches any ticked option in a section is kept. Ticking
+ * options changes nothing until Apply is pressed; Cancel, or closing the
+ * panel any other way, drops the ticks.
  */
 export function KnowledgeFilterPopover({
   filters,
@@ -130,21 +148,29 @@ export function KnowledgeFilterPopover({
   onFiltersChange: (filters: KnowledgeFilterSelection) => void;
 }) {
   const activeCount = countActiveKnowledgeFilters(filters);
+  const [open, setOpen] = useState(false);
+  // What is ticked in the panel, which is not applied until Apply.
+  const [draft, setDraft] = useState(filters);
+  const draftCount = countActiveKnowledgeFilters(draft);
   const creatorOptions: Option<string>[] = creators.map(({ id, name }) => ({
     value: String(id),
     label: name,
   }));
 
   return (
-    <Popover>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        // Each time it opens it starts from what is applied now.
+        if (next) setDraft(filters);
+        setOpen(next);
+      }}
+    >
       <PopoverTrigger asChild>
         <Button
           type="button"
           variant="outline"
-          className={cn(
-            "shrink-0 data-[state=open]:border-dashed data-[state=open]:border-primary",
-            activeCount > 0 && ACTIVE_FILTER_STYLE,
-          )}
+          className={cn("shrink-0", activeCount > 0 && ACTIVE_FILTER_STYLE)}
         >
           <IconFilter className="size-4" />
           Filter
@@ -160,13 +186,16 @@ export function KnowledgeFilterPopover({
           <h3 className="font-semibold">Filter</h3>
           <button
             type="button"
-            disabled={activeCount === 0}
-            onClick={() =>
-              onFiltersChange({
+            disabled={activeCount === 0 && draftCount === 0}
+            onClick={() => {
+              // Clearing needs no Apply: nothing is left to choose.
+              const cleared = {
                 ...EMPTY_KNOWLEDGE_FILTERS,
                 source: filters.source,
-              })
-            }
+              };
+              setDraft(cleared);
+              onFiltersChange(cleared);
+            }}
             className="text-sm font-medium text-primary hover:underline disabled:pointer-events-none disabled:opacity-50"
           >
             Clear All
@@ -176,29 +205,52 @@ export function KnowledgeFilterPopover({
         <FilterSection
           title="Status"
           options={STATUS_OPTIONS}
-          selected={filters.status}
-          onChange={(status) => onFiltersChange({ ...filters, status })}
+          selected={draft.status}
+          onChange={(status) => setDraft({ ...draft, status })}
         />
         <FilterSection
           title="Used By"
           options={AI_SCOPE_FILTER_OPTIONS}
-          selected={filters.aiScope}
-          onChange={(aiScope) => onFiltersChange({ ...filters, aiScope })}
+          selected={draft.aiScope}
+          onChange={(aiScope) => setDraft({ ...draft, aiScope })}
         />
         <FilterSection
           title="Applies To"
           options={APPLIES_TO_OPTIONS}
-          selected={filters.type}
-          onChange={(type) => onFiltersChange({ ...filters, type })}
+          selected={draft.type}
+          onChange={(type) => setDraft({ ...draft, type })}
         />
         {creatorOptions.length > 0 && (
           <FilterSection
             title="Added By"
             options={creatorOptions}
-            selected={filters.createdBy}
-            onChange={(createdBy) => onFiltersChange({ ...filters, createdBy })}
+            selected={draft.createdBy}
+            onChange={(createdBy) => setDraft({ ...draft, createdBy })}
           />
         )}
+
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="flex-1"
+            onClick={() => setOpen(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            className="flex-1"
+            disabled={sameSelection(draft, filters)}
+            onClick={() => {
+              // The tabs above the list own `source`; keep whatever it is now.
+              onFiltersChange({ ...draft, source: filters.source });
+              setOpen(false);
+            }}
+          >
+            Apply
+          </Button>
+        </div>
       </PopoverContent>
     </Popover>
   );
