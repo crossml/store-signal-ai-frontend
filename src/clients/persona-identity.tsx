@@ -167,13 +167,14 @@ export default function PersonaIdentity() {
     },
   });
 
-  // Follows the form as it is typed, like the Persona Summary beside it. A
-  // step counts once its field holds something the server would accept — a
-  // name that fails validation isn't ready just because it isn't blank.
+  // Follows what is saved, not what is typed: the fetch fills this data and a
+  // successful save replaces it (see createPersonaIdentity.fulfilled), so a
+  // step only turns done once the server has accepted it. A failed save
+  // leaves it as it was.
   const personaSteps: BrandVoiceStep[] = PERSONA_STEPS.map((field) => ({
     key: field,
     label: FIELD_LABEL[field],
-    done: (formik.values[field] ?? "").trim() !== "" && !formik.errors[field],
+    done: (FetchPersonaIdentityData[field] ?? "").trim() !== "",
   }));
 
   return (
