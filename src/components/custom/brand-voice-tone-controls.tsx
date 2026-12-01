@@ -118,7 +118,9 @@ function ToneRadioField({
         onValueChange={onChange}
         aria-label={label}
         className="grid gap-1 rounded-lg bg-muted p-1"
-        style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+        style={{
+          gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))`,
+        }}
       >
         {options.map((option) => (
           <RadioGroupPrimitive.Item
@@ -164,7 +166,9 @@ export default function BrandVoiceToneControls({
           <CardTitle className="text-sm font-semibold">
             Fine-tune the tone
           </CardTitle>
-          <CardDescription>What each setting changes in replies.</CardDescription>
+          <CardDescription>
+            What each setting changes in replies.
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-1 flex-col justify-between gap-6">
           {TONE_SLIDERS.map((slider) => (
