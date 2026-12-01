@@ -10,6 +10,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 
 /**
  * A floating "Preview" button that opens the live preview in a modal, for
@@ -21,9 +22,12 @@ import {
  */
 export function PreviewModalButton({
   title = "Preview",
+  className,
   children,
 }: {
   title?: string;
+  /** For the floating button, e.g. to lift it above a pinned save bar. */
+  className?: string;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -33,7 +37,10 @@ export function PreviewModalButton({
       <Button
         type="button"
         size="lg"
-        className="fixed right-6 bottom-6 z-30 rounded-full shadow-lg"
+        className={cn(
+          "fixed right-6 bottom-6 z-30 rounded-full shadow-lg",
+          className,
+        )}
         onClick={() => setOpen(true)}
       >
         <IconEye data-icon="inline-start" />

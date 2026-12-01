@@ -3,18 +3,8 @@
 import { useEffect } from "react";
 import { useFormik } from "formik";
 import z from "zod";
-import {
-  IconBook2,
-  IconBriefcase,
-  IconDeviceFloppy,
-  IconIdBadge2,
-  IconMessages,
-  IconSignature,
-  IconSparkles,
-  IconUserCircle,
-} from "@tabler/icons-react";
+import { IconDeviceFloppy } from "@tabler/icons-react";
 
-import { InfoIcon } from "@/components/custom/info-icon";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -23,7 +13,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import {
   Field,
   FieldContent,
@@ -32,12 +21,17 @@ import {
   FieldTitle,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { LoadingState } from "@/components/custom/loading-state";
 import { UnsavedChangesDialog } from "@/components/custom/unsaved-changes-dialog";
 import { Spinner } from "@/components/ui/spinner";
 
 import { PreviewModalButton } from "@/components/custom/preview-modal-button";
 import PersonaIdentityLivePreview from "@/components/custom/persona-identity-live-preview";
+import {
+  BrandVoiceProgressCard,
+  type BrandVoiceStep,
+} from "@/components/custom/brand-voice-progress-card";
 
 import {
   fetchPersonaIdentity,
@@ -87,6 +81,21 @@ const initialValues: PersonaIdentityData = {
   created_at: "",
   updated_at: "",
 };
+
+/**
+ * The form's fields in page order, under the headings they show. The
+ * progress card lists the same headings as its steps, so both read them
+ * from here instead of keeping two copies that can drift apart.
+ */
+const FIELD_LABEL = {
+  name: "Name",
+  role_description: "Role",
+  self_reference: "Speaks as",
+  backstory: "Backstory",
+  email_signature: "Email sign-off",
+} as const satisfies Partial<Record<keyof PersonaIdentityData, string>>;
+
+const PERSONA_STEPS = Object.keys(FIELD_LABEL) as (keyof typeof FIELD_LABEL)[];
 
 export default function PersonaIdentity() {
   const dispatch = useAppDispatch();
@@ -148,41 +157,46 @@ export default function PersonaIdentity() {
     },
   });
 
+  // Follows what is saved, not what is typed: the fetch fills this data and a
+  // successful save replaces it (see createPersonaIdentity.fulfilled), so a
+  // step only turns done once the server has accepted it. A failed save
+  // leaves it as it was.
+  const personaSteps: BrandVoiceStep[] = PERSONA_STEPS.map((field) => ({
+    key: field,
+    label: FIELD_LABEL[field],
+    done: (FetchPersonaIdentityData[field] ?? "").trim() !== "",
+  }));
+
   return (
     <div className="flex w-full flex-col gap-6">
+      {/* Shown from `md` up, alongside the docked sidebar; on phones, where
+          the sidebar gives way to the top bar, it is hidden with it. From
+          `desktop` its right edge lines up with the Persona Summary. */}
+      {!FetchPersonaIdentityIsLoading && (
+        <div className="hidden md:block desktop:mr-4">
+          <BrandVoiceProgressCard subject="Your persona" steps={personaSteps} />
+        </div>
+      )}
       {FetchPersonaIdentityIsLoading ? (
-        <LoadingState label="Loading Persona Identity…" />
+        <LoadingState label="Loading persona…" />
       ) : (
         <form
           onSubmit={formik.handleSubmit}
-          className="grid grid-cols-1 gap-6 desktop:grid-cols-[minmax(0,1fr)_400px] desktop:items-start"
+          className="grid grid-cols-1 gap-6 pb-20 desktop:grid-cols-[minmax(0,1fr)_400px] desktop:items-start"
         >
           <div className="flex flex-col gap-6">
             <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <IconUserCircle className="size-4" />
-                  Agent Identity
-                  <InfoIcon text="The basics of who your AI assistant is — shown to customers across chat, email, and WhatsApp." />
-                </CardTitle>
+              <CardHeader className="border-b bg-card">
+                <CardTitle>Who is talking</CardTitle>
                 <CardDescription>
-                  Name, role, and how the assistant speaks about itself.
+                  Shoppers see this name and role in every conversation.
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-6">
                 <Field className="gap-2">
-                  <div className="flex flex-col gap-1">
-                    <FieldLabel htmlFor="agent-name">
-                      <IconIdBadge2 className="size-4" />
-                      Agent Name
-                      <span className="-ml-1 text-xs text-destructive">*</span>
-                      <InfoIcon text="The name customers see in chat and email. Short, friendly names work best — e.g. Ellie, Max, or your brand name." />
-                    </FieldLabel>
-                    <FieldDescription>
-                      How the AI identifies itself — a persona name feels like a
-                      real teammate, your brand name gives a company voice.
-                    </FieldDescription>
-                  </div>
+                  <FieldLabel htmlFor="agent-name">
+                    {FIELD_LABEL.name}
+                  </FieldLabel>
                   <Input
                     id="agent-name"
                     name="name"
@@ -192,6 +206,10 @@ export default function PersonaIdentity() {
                     placeholder="Ellie"
                     maxLength={AGENT_NAME_MAX_LENGTH}
                   />
+                  <FieldDescription>
+                    A persona name feels like a teammate; your brand name sounds
+                    like the company.
+                  </FieldDescription>
                   {formik.touched.name && formik.errors.name && (
                     <p className="text-xs text-destructive">
                       {formik.errors.name}
@@ -199,21 +217,10 @@ export default function PersonaIdentity() {
                   )}
                 </Field>
 
-                <Separator />
-
                 <Field className="gap-2">
-                  <div className="flex flex-col gap-1">
-                    <FieldLabel htmlFor="role-description">
-                      <IconBriefcase className="size-4" />
-                      Role Description
-                      <span className="-ml-1 text-xs text-destructive">*</span>
-                      <InfoIcon text="One line describing the assistant's job. It frames how the AI presents its expertise when helping customers." />
-                    </FieldLabel>
-                    <FieldDescription>
-                      Frames how the AI sees its own job — shapes helpfulness
-                      and expertise.
-                    </FieldDescription>
-                  </div>
+                  <FieldLabel htmlFor="role-description">
+                    {FIELD_LABEL.role_description}
+                  </FieldLabel>
                   <Input
                     id="role-description"
                     name="role_description"
@@ -222,6 +229,10 @@ export default function PersonaIdentity() {
                     onBlur={formik.handleBlur}
                     placeholder="A friendly product expert who knows our catalog inside out"
                   />
+                  <FieldDescription>
+                    One sentence about the job. It shapes how helpful and how
+                    pushy the assistant is.
+                  </FieldDescription>
                   {formik.touched.role_description &&
                     formik.errors.role_description && (
                       <p className="text-xs text-destructive">
@@ -230,22 +241,15 @@ export default function PersonaIdentity() {
                     )}
                 </Field>
 
-                <Separator />
-
                 <Field className="gap-2">
-                  <div className="flex flex-col gap-1">
-                    <FieldLabel>
-                      <IconMessages className="size-4" />
-                      Self-Reference
-                      <InfoIcon text="'I' reads as a single teammate; 'We' speaks for the whole company. Pick whichever matches your brand voice." />
-                    </FieldLabel>
-                    <FieldDescription>
-                      How the AI refers to itself in conversations.
-                    </FieldDescription>
-                  </div>
+                  <FieldLabel id="speaks-as-label">
+                    {FIELD_LABEL.self_reference}
+                  </FieldLabel>
+                  {/* Controlled, so Discard puts the selection back too. */}
                   <RadioGroup
-                    defaultValue={formik.values.self_reference}
-                    className="flex w-full"
+                    value={formik.values.self_reference}
+                    aria-labelledby="speaks-as-label"
+                    className="grid w-full grid-cols-2 gap-3"
                     onValueChange={(value) =>
                       formik.setFieldValue("self_reference", value)
                     }
@@ -256,60 +260,52 @@ export default function PersonaIdentity() {
                         key={option.value}
                       >
                         <Field orientation="horizontal">
+                          <RadioGroupItem
+                            value={option.value}
+                            id={`${option.value}-reference`}
+                          />
                           <FieldContent>
                             <FieldTitle>{option.label}</FieldTitle>
                             <FieldDescription>
                               {option.description}
                             </FieldDescription>
                           </FieldContent>
-                          <RadioGroupItem
-                            value={option.value}
-                            id={`${option.value}-reference`}
-                          />
                         </Field>
                       </FieldLabel>
                     ))}
                   </RadioGroup>
+                  <FieldDescription>
+                    Pick one and keep the backstory consistent with it.
+                  </FieldDescription>
                 </Field>
               </CardContent>
             </Card>
 
             <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <IconSparkles className="size-4" />
-                  Voice &amp; Sign-Off
-                  <InfoIcon text="Optional touches that shape how the assistant sounds and how its email replies end." />
-                </CardTitle>
+              <CardHeader className="border-b bg-card">
+                <CardTitle>Personality and sign-off</CardTitle>
                 <CardDescription>
-                  Personality color and the sign-off used in emails.
+                  Background the assistant draws on, and how emails end.
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-6">
                 <Field className="gap-2">
-                  <div className="flex flex-col gap-1">
-                    <FieldLabel htmlFor="backstory">
-                      <IconBook2 className="size-4" />
-                      Backstory
-                      <span className="text-xs font-normal text-muted-foreground">
-                        (optional)
-                      </span>
-                      <InfoIcon text="A little history and attitude makes replies feel human — experience, what the persona cares about, how it treats customers." />
-                    </FieldLabel>
-                    <FieldDescription>
-                      Adds personality and context to guide how the AI responds.
-                    </FieldDescription>
-                  </div>
-                  <textarea
+                  <FieldLabel htmlFor="backstory">
+                    {FIELD_LABEL.backstory}
+                  </FieldLabel>
+                  <Textarea
                     id="backstory"
                     name="backstory"
                     value={formik.values.backstory ?? ""}
                     onChange={formik.handleChange}
                     onBlur={formik.handleBlur}
                     placeholder="Ellie has helped thousands of shoppers pick the right product. Warm and knowledgeable, she gives honest recommendations without the hard sell."
-                    rows={4}
-                    className="w-full min-w-0 resize-y rounded-md border border-input bg-transparent px-2.5 py-2 text-base shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+                    rows={3}
+                    className="min-h-18"
                   />
+                  <FieldDescription>
+                    Optional. Write it in the same voice you picked above.
+                  </FieldDescription>
                   {formik.touched.backstory && formik.errors.backstory && (
                     <p className="text-xs text-destructive">
                       {formik.errors.backstory}
@@ -317,33 +313,26 @@ export default function PersonaIdentity() {
                   )}
                 </Field>
 
-                <Separator />
-
                 <Field className="gap-2">
-                  <div className="flex flex-col gap-1">
-                    <FieldLabel htmlFor="email-signature">
-                      <IconSignature className="size-4" />
-                      Email Signature
-                      <span className="text-xs font-normal text-muted-foreground">
-                        (optional)
-                      </span>
-                      <InfoIcon text="Added to the end of email replies only — chat and WhatsApp skip it automatically." />
-                    </FieldLabel>
-                    <FieldDescription>
-                      Appended to email replies. Chat and WhatsApp skip this
-                      automatically.
-                    </FieldDescription>
-                  </div>
-                  <textarea
+                  <FieldLabel htmlFor="email-signature">
+                    {FIELD_LABEL.email_signature}
+                  </FieldLabel>
+                  {/* One line tall like the inputs, but still a textarea: a
+                      sign-off can span lines, and an input would flatten a
+                      saved one. It grows with what is typed. */}
+                  <Textarea
                     id="email-signature"
                     name="email_signature"
                     value={formik.values.email_signature ?? ""}
                     onChange={formik.handleChange}
                     onBlur={formik.handleBlur}
                     placeholder="Warmly, Ellie — Customer Care Team"
-                    rows={3}
-                    className="w-full min-w-0 resize-y rounded-md border border-input bg-transparent px-2.5 py-2 text-base shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+                    rows={1}
+                    className="min-h-9"
                   />
+                  <FieldDescription>
+                    Added to email replies only. Chat and WhatsApp skip it.
+                  </FieldDescription>
                   {formik.touched.email_signature &&
                     formik.errors.email_signature && (
                       <p className="text-xs text-destructive">
@@ -353,38 +342,51 @@ export default function PersonaIdentity() {
                 </Field>
               </CardContent>
             </Card>
-            <div className="flex justify-start border-t border-border py-3">
-              <Button
-                type="submit"
-                size="lg"
-                disabled={CreatePersonaIdentityIsLoading}
-              >
-                {CreatePersonaIdentityIsLoading ? (
-                  <Spinner data-icon="inline-start" />
-                ) : (
-                  <IconDeviceFloppy data-icon="inline-start" />
-                )}
-                {CreatePersonaIdentityIsLoading ? "Saving..." : "Save Changes"}
-              </Button>
-            </div>
           </div>
           {/* Docked beside the form from `lg`; below that it opens in a
               modal from the Preview button instead of sitting at the bottom
               of the page. */}
-          <div className="hidden desktop:block">
+          <div className="hidden desktop:mr-4 desktop:block">
             <PersonaIdentityLivePreview
               name={formik.values.name}
               roleDescription={formik.values.role_description}
               selfReference={formik.values.self_reference}
             />
           </div>
-          <PreviewModalButton title="Persona summary">
+          <PreviewModalButton title="Persona summary" className="bottom-20">
             <PersonaIdentityLivePreview
               name={formik.values.name}
               roleDescription={formik.values.role_description}
               selfReference={formik.values.self_reference}
             />
           </PreviewModalButton>
+
+          <div className="fixed right-0 bottom-2 left-0 z-[5] flex items-center gap-3 border-t border-border bg-background px-4 py-3 transition-[left] duration-200 ease-linear md:left-[var(--sidebar-gap-width,var(--sidebar-width-icon))] desktop:pr-8">
+            <div role="status" className="min-w-0 flex-1">
+              {formik.dirty && (
+                <span className="flex items-center gap-2 text-sm font-medium">
+                  <span
+                    aria-hidden
+                    className="size-2 shrink-0 rounded-full bg-amber-500"
+                  />
+                  You have unsaved changes
+                </span>
+              )}
+            </div>
+            <Button
+              type="submit"
+              size="lg"
+              className="shrink-0"
+              disabled={CreatePersonaIdentityIsLoading}
+            >
+              {CreatePersonaIdentityIsLoading ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <IconDeviceFloppy data-icon="inline-start" />
+              )}
+              {CreatePersonaIdentityIsLoading ? "Saving..." : "Save changes"}
+            </Button>
+          </div>
         </form>
       )}
 
