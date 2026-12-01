@@ -10,6 +10,7 @@ export default async function Page({
   params: Promise<{ segmentId: string }>;
 }) {
   const { segmentId } = await params;
-  // proxy.ts lets only a valid token reach this page (lib/public-ids).
+  // proxy.ts lets only a valid id token reach this page
+  // (lib/encryption-middleware).
   return <SegmentCreate segmentId={segmentId} />;
 }

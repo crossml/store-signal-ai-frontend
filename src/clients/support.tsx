@@ -1048,7 +1048,7 @@ const useNotificationSound = (soundUrl: string = "/notification_sound.mp3") => {
   return play;
 };
 
-/** A thread's id reaches the dashboard as a token (lib/public-ids);
+/** A thread's id reaches the dashboard as a token (lib/encryption-middleware);
  *  anything else cannot be a thread. */
 const THREAD_ID_PATTERN = /^id_[A-Za-z0-9_-]+$/;
 

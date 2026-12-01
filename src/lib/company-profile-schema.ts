@@ -18,13 +18,8 @@ const LOGO_MAX_SIZE_MB = 8;
 export const LOGO_ACCEPT = LOGO_EXTENSIONS.join(",");
 export const LOGO_HINT = `PNG, JPG or SVG, up to ${LOGO_MAX_SIZE_MB} MB.`;
 
-// Same as the backend's `LOGO_ALLOWED_EXTENSIONS` and `MAX_LOGO_SIZE_BYTES`.
-const LOGO_EXTENSIONS = [".png", ".jpg", ".jpeg", ".svg"];
-const LOGO_MAX_SIZE_MB = 8;
-export const LOGO_ACCEPT = LOGO_EXTENSIONS.join(",");
-export const LOGO_HINT = `PNG, JPG or SVG, up to ${LOGO_MAX_SIZE_MB} MB.`;
-
-const locationId = z.number().int().positive().nullable();
+// Location ids reach the form as tokens (lib/encryption-middleware).
+const locationId = z.string().min(1).nullable();
 
 export const companyProfileSchema = z
   .object({

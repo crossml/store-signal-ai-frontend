@@ -1319,7 +1319,8 @@ export async function get_user_metadata(
   };
 }
 
-/** An order as stored: its `id` reaches the client as a token (lib/public-ids). */
+/** An order as stored: its `id` reaches the client as a token
+ * (lib/encryption-middleware). */
 type OrderDataRow = Omit<OrderData, "id"> & { id: number };
 
 export async function get_order_data(

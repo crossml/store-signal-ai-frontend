@@ -283,11 +283,11 @@ export const ENDPOINTS = {
   // route above stays for the chat widget, which reads it unpaginated.
   fetchCustomerList: () => createAPIUrl("/chat/customers/list/", "django"),
   fetchCustomerTable: () => createAPIUrl("/chat/customers/table/", "django"),
-  fetchCustomerProfile: (customerId: number) =>
+  fetchCustomerProfile: (customerId: string) =>
     createAPIUrl(`/chat/customers/${customerId}/profile/`, "django"),
   fetchCustomerSummary: () =>
     createAPIUrl("/chat/customers/summary/", "django"),
-  fetchCustomerDetails: (customerId: number) =>
+  fetchCustomerDetails: (customerId: string) =>
     createAPIUrl(`/chat/customers/${customerId}/`, "django"),
   // POST — create a shopper from just an email, so a guest ticket can be
   // attached to a real record and filled in later from Catalog.
@@ -296,7 +296,7 @@ export const ENDPOINTS = {
   fetchOrders: () => createAPIUrl("/chat/orders/", "django"),
   fetchOrderTable: () => createAPIUrl("/chat/orders/table/", "django"),
   fetchOrderSummary: () => createAPIUrl("/chat/orders/summary/", "django"),
-  fetchOrderProfile: (orderId: number) =>
+  fetchOrderProfile: (orderId: string) =>
     createAPIUrl(`/chat/orders/${orderId}/profile/`, "django"),
   // One customer's stored orders. Read-only — it never calls the commerce
   // platform, so it is the cheap one to reach for.

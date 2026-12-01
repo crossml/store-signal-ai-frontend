@@ -274,7 +274,7 @@ export const FetchCustomerSummary = createAsyncThunk(
 export const FetchCustomerProfile = createAsyncThunk(
   "FetchCustomerProfile",
   async (
-    { storeCode, customerId }: { storeCode: string; customerId: number },
+    { storeCode, customerId }: { storeCode: string; customerId: string },
     thunkAPI,
   ) => {
     try {

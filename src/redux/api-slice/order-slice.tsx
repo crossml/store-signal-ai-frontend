@@ -9,7 +9,7 @@ import { axiosInstance } from "../axios-config";
 
 /** The shopper as the order endpoints nest them — an identity, not a full record. */
 export type OrderCustomerSummary = {
-  id: string;
+  id: number;
   first_name: string;
   last_name: string;
   email: string;
@@ -25,9 +25,9 @@ export type OrderCustomerSummary = {
  * render a confident zero.
  */
 export type OrderListRow = {
-  id: string;
+  id: number;
   /** Nested object in practice; a bare id is tolerated. Read via `orderCustomer`. */
-  customer: OrderCustomerSummary | string | null;
+  customer: OrderCustomerSummary | number | null;
   order_id: string;
   order_number: string;
   /** Display label from the platform, e.g. "#1001". */
@@ -75,23 +75,6 @@ export type OrderRecord = OrderListRow &
     closed_at: string | null;
     updated_at: string | null;
   };
-
-/** One row of the Orders page table (GET /chat/orders/table/). */
-export type OrderTableRow = {
-  id: number;
-  /** The platform's own name, e.g. "#1001". */
-  label: string;
-  created_at: string;
-  /** Units in the order. */
-  items: number;
-  total_price: string;
-  total_refunded: string;
-  currency: string;
-  financial_status: string | null;
-  fulfillment_status: string | null;
-  cancelled_at: string | null;
-  customer: { id: number; name: string; email: string; vip: boolean } | null;
-};
 
 /** One row of the Orders page table (GET /chat/orders/table/). */
 export type OrderTableRow = {
@@ -170,9 +153,9 @@ export type OrderActivity = {
 
 /** The order page's extra blocks (GET /chat/orders/<id>/profile/). */
 export type OrderProfile = {
-  id: number;
+  id: string;
   customer: {
-    id: number;
+    id: string;
     name: string;
     email: string;
     vip: boolean;
@@ -199,7 +182,7 @@ export function orderCustomer(order: OrderListRow) {
 
   return {
     id:
-      typeof order.customer === "string"
+      typeof order.customer === "number"
         ? order.customer
         : (nested?.id ?? null),
     name: nested
@@ -377,48 +360,7 @@ export const FetchOrderSummary = createAsyncThunk(
 export const FetchOrderProfile = createAsyncThunk(
   "FetchOrderProfile",
   async (
-    { storeCode, orderId }: { storeCode: string; orderId: number },
-    thunkAPI,
-  ) => {
-    try {
-      const response = await axiosInstance.get(
-        `${ENDPOINTS.fetchOrderProfile(orderId)}?store_code=${storeCode}`,
-        { useBackend: true },
-      );
-      return (response.data?.data ?? null) as OrderProfile | null;
-    } catch (error) {
-      const response = isAxiosError(error) ? error.response : undefined;
-      // The page still shows the order without these blocks.
-      return thunkAPI.rejectWithValue(
-        response?.data || "Couldn't load this order's details.",
-      );
-    }
-  },
-);
-
-export const FetchOrderSummary = createAsyncThunk(
-  "FetchOrderSummary",
-  async ({ storeCode }: { storeCode: string }, thunkAPI) => {
-    try {
-      const response = await axiosInstance.get(
-        `${ENDPOINTS.fetchOrderSummary()}?store_code=${storeCode}`,
-        { useBackend: true },
-      );
-      return (response.data?.data ?? null) as OrderSummary | null;
-    } catch (error) {
-      const response = isAxiosError(error) ? error.response : undefined;
-      // The list still works without the counts, so no toast here.
-      return thunkAPI.rejectWithValue(
-        response?.data || "Couldn't load order counts.",
-      );
-    }
-  },
-);
-
-export const FetchOrderProfile = createAsyncThunk(
-  "FetchOrderProfile",
-  async (
-    { storeCode, orderId }: { storeCode: string; orderId: number },
+    { storeCode, orderId }: { storeCode: string; orderId: string },
     thunkAPI,
   ) => {
     try {

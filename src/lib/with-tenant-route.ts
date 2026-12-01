@@ -13,11 +13,12 @@ import {
 import type { Permission } from "@/lib/tenant-types";
 import { isSessionActive } from "@/lib/session-verify";
 import {
-  decodeQuery,
-  encodeData,
-  InvalidToken,
+  decodeQueryIds,
+  encodeIds,
+  InvalidIdToken,
+  loadIdKeys,
   toRawId,
-} from "@/lib/public-ids";
+} from "@/lib/encryption-middleware";
 
 /**
  * Wrap a Pages-Router API handler so it runs inside its session's tenant scope.
@@ -75,16 +76,26 @@ export function withTenantRoute(
         .json(createAPIResponse(false, "No tenant for this session.", null));
     }
 
-    // Record ids travel as tokens (lib/public-ids): the handler gets the real
-    // ids, and what it sends back carries tokens again.
+    // Record ids travel as tokens (lib/encryption-middleware): the handler
+    // gets the real ids, and what it sends back carries tokens again.
     try {
-      req.query = decodeQuery(req.query);
+      req.query = decodeQueryIds(req.query);
     } catch (err) {
-      if (!(err instanceof InvalidToken)) throw err;
+      if (!(err instanceof InvalidIdToken)) throw err;
       return res.status(404).json(createAPIResponse(false, "Not found.", null));
     }
+    // Which keys hold ids comes from the backend's models. Without those
+    // rules nothing is sent, rather than real ids.
+    try {
+      await loadIdKeys(session.user?.access_token ?? "");
+    } catch (err) {
+      console.error("Couldn't load the id key rules:", err);
+      return res
+        .status(503)
+        .json(createAPIResponse(false, "Service unavailable.", null));
+    }
     const json = res.json.bind(res);
-    res.json = (body) => json(encodeData(body));
+    res.json = (body) => json(encodeIds(body));
 
     // Central backstop: any error escaping the handler (or the tenant
     // transaction) is logged server-side and returned as a generic 500 — never

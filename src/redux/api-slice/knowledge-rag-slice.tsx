@@ -657,7 +657,7 @@ export const CreateKnowledgeItemsBulk = createAsyncThunk(
 );
 
 /** A document to upload, with the knowledge categories it is filed under. */
-export type DocumentToUpload = { file: File; categories: number[] };
+export type DocumentToUpload = { file: File; categories: string[] };
 
 /** Which of the files a server answer lists were saved, by position among
  * the files sent. The answer lists the saved items in order; if some files
