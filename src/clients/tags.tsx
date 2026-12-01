@@ -48,7 +48,6 @@ import {
   AlertDialogAction,
 } from "@/components/ui/alert-dialog";
 import { ACTIVE_FILTER_STYLE } from "@/lib/config";
-import { limitReachedMessage } from "@/lib/input-limit";
 import { cn } from "@/lib/utils";
 
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
@@ -656,15 +655,11 @@ export default function Tags() {
                     )}
                   </Field>
                   {/* Error and counter share one row, as on the description.
-                      The field stops at the limit and says so once it is
-                      full. A longer saved name (from before the limit) still
+                      The field stops at the limit, where the counter turns
+                      red. A longer saved name (from before the limit) still
                       shows the length error. */}
                   <div className="flex items-start justify-between gap-3">
-                    {values.name.length === TAG_NAME_MAX ? (
-                      <p className="text-xs text-destructive">
-                        {limitReachedMessage(TAG_NAME_MAX)}
-                      </p>
-                    ) : values.name.length > TAG_NAME_MAX ? (
+                    {values.name.length > TAG_NAME_MAX ? (
                       <p className="text-xs text-destructive">
                         {NAME_MAX_MESSAGE}
                       </p>
@@ -758,11 +753,7 @@ export default function Tags() {
                   {/* Error and counter share one row, so the message sits
                       right under the field instead of below a gap. */}
                   <div className="flex items-start justify-between gap-3">
-                    {values.description.length === TAG_DESCRIPTION_MAX ? (
-                      <p className="text-xs text-destructive">
-                        {limitReachedMessage(TAG_DESCRIPTION_MAX)}
-                      </p>
-                    ) : values.description.length > TAG_DESCRIPTION_MAX ? (
+                    {values.description.length > TAG_DESCRIPTION_MAX ? (
                       <p className="text-xs text-destructive">
                         {DESCRIPTION_MAX_MESSAGE}
                       </p>
