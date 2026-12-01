@@ -1,21 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { IconSearch, IconX } from "@tabler/icons-react";
-import type { OnChangeFn, PaginationState } from "@tanstack/react-table";
-import type { ReadonlyURLSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { IconArrowsSort, IconSearch, IconX } from "@tabler/icons-react";
+import type { PaginationState } from "@tanstack/react-table";
 
+import { CountTabs, type CountTab } from "@/components/custom/count-tabs";
 import { DataTable } from "@/components/custom/data-table";
+import { PAGE_SIZE_OPTIONS } from "@/components/custom/threads-data-table-pagination";
 import { getOrderColumns } from "@/components/custom/crm/orders-columns";
-import {
-  EMPTY_ORDER_FILTERS,
-  FINANCIAL_STATUSES,
-  FULFILLMENT_STATUSES,
-  OrderFilterBar,
-  countActiveOrderFilters,
-  type OrderFilterSelection,
-} from "@/components/custom/crm/order-filters";
+import { DateRangePicker } from "@/components/custom/date-range-picker";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -25,73 +20,51 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useDebounce } from "@/hooks/use-debounce";
+import { ACTIVE_FILTER_STYLE } from "@/lib/config";
 import { endOfDay, startOfDay } from "@/lib/helpers";
+import { cn } from "@/lib/utils";
 import {
+  FetchOrderSummary,
   FetchOrders,
   type OrderFilters,
   type OrderOrdering,
+  type OrderPayment,
+  type OrderTab,
 } from "@/redux/api-slice/order-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
-import { ACTIVE_FILTER_STYLE } from "@/lib/config";
-import { cn } from "@/lib/utils";
-
-const PER_PAGE = 25;
 
 const SORT_OPTIONS: { value: OrderOrdering; label: string }[] = [
   { value: "-created_at", label: "Newest First" },
   { value: "created_at", label: "Oldest First" },
-  { value: "-total_price", label: "Highest Value" },
-  { value: "total_price", label: "Lowest Value" },
-  { value: "-order_number", label: "Order Number" },
+  { value: "-total_price", label: "Total: High To Low" },
+  { value: "total_price", label: "Total: Low To High" },
 ];
 
-function numeric(value: string) {
-  if (!value.trim()) return undefined;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : undefined;
-}
+const PAYMENT_OPTIONS: { value: OrderPayment | "all"; label: string }[] = [
+  { value: "all", label: "All Payments" },
+  { value: "paid", label: "Paid" },
+  { value: "pending", label: "Pending" },
+  { value: "refunded", label: "Refunded" },
+];
 
-// The applied filters live in the URL (same names the API takes), so they can
-// be seen, shared and survive a refresh.
-function filtersFromParams(
-  params: ReadonlyURLSearchParams | null,
-): OrderFilterSelection {
-  if (!params) return EMPTY_ORDER_FILTERS;
-  const known = (list: readonly { value: string }[], key: string) =>
-    params.getAll(key).filter((v) => list.some((o) => o.value === v));
-  return {
-    financialStatuses: known(FINANCIAL_STATUSES, "financial_status"),
-    fulfillmentStatuses: known(FULFILLMENT_STATUSES, "fulfillment_status"),
-    totalMin: params.get("total_min") ?? "",
-    totalMax: params.get("total_max") ?? "",
-    createdFrom: params.get("created_from") ?? "",
-    createdTo: params.get("created_to") ?? "",
-    money:
-      params.get("has_outstanding") === "true"
-        ? "outstanding"
-        : params.get("has_refund") === "true"
-          ? "refunded"
-          : "any",
-    cancelled:
-      params.get("cancelled") === "true"
-        ? "yes"
-        : params.get("cancelled") === "false"
-          ? "no"
-          : "any",
-  };
-}
+/** A picked placed date range, as the picker gives it ("" when open). */
+type DateRange = { from: string; to: string };
+
+const NO_RANGE: DateRange = { from: "", to: "" };
+
+const ORDER_TABS = [
+  "all",
+  "unfulfilled",
+  "partial",
+  "fulfilled",
+  "cancelled",
+] as const;
+const ORDER_PAYMENTS = ["all", "paid", "pending", "refunded"] as const;
 
 export default function Orders() {
   const dispatch = useAppDispatch();
   const router = useRouter();
-  const pathname = usePathname();
-  const safePathname = pathname ?? "/crm/orders";
   const searchParams = useSearchParams();
-
-  // Set when arriving from a customer's page, so the list opens scoped to
-  // that shopper rather than making you search for them again.
-  // proxy.ts lets only a valid customer token through (lib/public-ids).
-  const customerId = searchParams?.get("customer") || undefined;
 
   const storeCode = useAppSelector(
     (state) => state.GetStoresReducer.selectedStore,
@@ -99,139 +72,163 @@ export default function Orders() {
   const { FetchOrdersData, FetchOrdersIsLoading } = useAppSelector(
     (state) => state.GetOrderReducer.FetchOrdersState,
   );
+  const summary = useAppSelector(
+    (state) =>
+      state.GetOrderReducer.FetchOrderSummaryState.FetchOrderSummaryData,
+  );
 
-  const [page, setPage] = useState(1);
-  // Arriving from a customer's page fills the search with their email, so
-  // the list opens scoped to that shopper and the filter shows in the box.
+  const [pagination, setPagination] = useState<PaginationState>(() => {
+    const page = Number(searchParams?.get("page"));
+    const pageSize = Number(searchParams?.get("pageSize"));
+    return {
+      pageIndex: page > 1 ? Math.floor(page) - 1 : 0,
+      pageSize: PAGE_SIZE_OPTIONS.includes(pageSize) ? pageSize : 25,
+    };
+  });
+  // "View All Orders" links (customer page, Live Support, Help Desk) open
+  // the list searched by the customer's email.
   const [searchInput, setSearchInput] = useState(
     () => searchParams?.get("search")?.trim() ?? "",
   );
-  const [debouncedSearch, setDebouncedSearch] = useState(
-    () => searchParams?.get("search")?.trim() ?? "",
+  const [ordering, setOrdering] = useState<OrderOrdering>(
+    () =>
+      (SORT_OPTIONS.some(
+        (option) => option.value === searchParams?.get("ordering"),
+      )
+        ? searchParams?.get("ordering")
+        : "-created_at") as OrderOrdering,
   );
-  const [ordering, setOrdering] = useState<OrderOrdering>(() => {
-    const value = searchParams?.get("ordering");
-    return SORT_OPTIONS.some((o) => o.value === value)
-      ? (value as OrderOrdering)
-      : "-created_at";
-  });
-
-  // Filters apply as they change; the request uses the debounced copy so
-  // half-typed bounds don't fire a query on every keystroke.
-  const [filters, setFilters] = useState<OrderFilterSelection>(() =>
-    filtersFromParams(searchParams),
+  const [tab, setTab] = useState<OrderTab | "all">(() =>
+    ORDER_TABS.includes(searchParams?.get("tab") as OrderTab | "all")
+      ? (searchParams?.get("tab") as OrderTab | "all")
+      : "all",
   );
-  const appliedFilters = useDebounce(filters);
+  const [payment, setPayment] = useState<OrderPayment | "all">(() =>
+    ORDER_PAYMENTS.includes(
+      searchParams?.get("payment") as OrderPayment | "all",
+    )
+      ? (searchParams?.get("payment") as OrderPayment | "all")
+      : "all",
+  );
+  const [placed, setPlaced] = useState<DateRange>(() => ({
+    from: searchParams?.get("placed_from") ?? "",
+    to: searchParams?.get("placed_to") ?? "",
+  }));
+  // Search waits for typing to pause, so a request isn't fired per keystroke.
+  const search = useDebounce(searchInput.trim());
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(searchInput.trim());
-      setPage(1);
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [searchInput]);
+  // Back to page 1 whenever the selection changes (render-phase, so the
+  // fetch below never asks for a page past the end).
+  const querySignature = JSON.stringify([
+    storeCode,
+    search,
+    ordering,
+    tab,
+    payment,
+    placed,
+  ]);
+  const [prevSignature, setPrevSignature] = useState(querySignature);
+  if (querySignature !== prevSignature) {
+    setPrevSignature(querySignature);
+    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+  }
 
-  const requestFilters: OrderFilters = useMemo(
+  const requestFilters = useMemo<OrderFilters>(
     () => ({
-      ...(debouncedSearch ? { search: debouncedSearch } : {}),
-      ...(customerId ? { customer: customerId } : {}),
-      ...(appliedFilters.financialStatuses.length
-        ? { financial_status: appliedFilters.financialStatuses }
-        : {}),
-      ...(appliedFilters.fulfillmentStatuses.length
-        ? { fulfillment_status: appliedFilters.fulfillmentStatuses }
-        : {}),
-      total_min: numeric(appliedFilters.totalMin),
-      total_max: numeric(appliedFilters.totalMax),
-      ...(appliedFilters.money === "outstanding"
-        ? { has_outstanding: true }
-        : {}),
-      ...(appliedFilters.money === "refunded" ? { has_refund: true } : {}),
-      ...(appliedFilters.cancelled === "any"
-        ? {}
-        : { cancelled: appliedFilters.cancelled === "yes" }),
-      // The picker yields whole days; the range has to cover all of its
-      // last one or "up to today" would stop at midnight.
-      ...(appliedFilters.createdFrom
-        ? { created_from: startOfDay(appliedFilters.createdFrom) }
-        : {}),
-      ...(appliedFilters.createdTo
-        ? { created_to: endOfDay(appliedFilters.createdTo) }
-        : {}),
+      ...(search ? { search } : {}),
+      ...(tab !== "all" ? { tab } : {}),
+      ...(payment !== "all" ? { payment } : {}),
+      // The picker gives whole days; the range covers all of its last one.
+      ...(placed.from ? { placed_from: startOfDay(placed.from) } : {}),
+      ...(placed.to ? { placed_to: endOfDay(placed.to) } : {}),
       ordering,
     }),
-    [appliedFilters, customerId, debouncedSearch, ordering],
+    [search, tab, payment, placed, ordering],
   );
 
-  // Mirror the search, sort and applied filters into the URL.
-  useEffect(() => {
-    const params = new URLSearchParams();
-    if (customerId) params.set("customer", String(customerId));
-    if (debouncedSearch) params.set("search", debouncedSearch);
-    if (ordering !== "-created_at") params.set("ordering", ordering);
-    for (const [key, value] of Object.entries(requestFilters)) {
-      if (["search", "customer", "ordering"].includes(key)) continue;
-      if (value === undefined) continue;
-      if (Array.isArray(value)) value.forEach((v) => params.append(key, v));
-      else params.set(key, String(value));
-    }
-
-    // The request carries whole-day timestamps; the URL keeps the picked day.
-    if (appliedFilters.createdFrom)
-      params.set("created_from", appliedFilters.createdFrom);
-    if (appliedFilters.createdTo)
-      params.set("created_to", appliedFilters.createdTo);
-    const query = params.toString();
-    if (query === (searchParams?.toString() ?? "")) return;
-    router.replace(query ? `${safePathname}?${query}` : safePathname, {
-      scroll: false,
-    });
-  }, [
-    appliedFilters,
-    customerId,
-    debouncedSearch,
-    ordering,
-    safePathname,
-    requestFilters,
-    router,
-    searchParams,
-  ]);
   useEffect(() => {
     if (!storeCode) return;
     dispatch(
       FetchOrders({
         storeCode,
-        page,
-        limit: PER_PAGE,
+        page: pagination.pageIndex + 1,
+        limit: pagination.pageSize,
         filters: requestFilters,
       }),
     );
-  }, [dispatch, storeCode, page, requestFilters]);
+  }, [dispatch, storeCode, pagination, requestFilters]);
 
-  const columns = useMemo(() => getOrderColumns(), []);
-  const activeFilterCount = countActiveOrderFilters(appliedFilters);
+  // The tab counts are for the whole store, so they only reload with it.
+  useEffect(() => {
+    if (!storeCode) return;
+    dispatch(FetchOrderSummary({ storeCode }));
+  }, [dispatch, storeCode]);
 
-  const pagination: PaginationState = {
-    pageIndex: page - 1,
-    pageSize: PER_PAGE,
-  };
-  const handlePaginationChange: OnChangeFn<PaginationState> = (updater) => {
-    const next = typeof updater === "function" ? updater(pagination) : updater;
-    setPage(next.pageIndex + 1);
-  };
+  // A column that would say the same on every row is left out.
+  const columns = useMemo(
+    () =>
+      getOrderColumns({
+        // Pending and Refunded each cover several states (authorized,
+        // partially refunded…), so only Paid makes the column redundant.
+        showPayment: payment !== "paid",
+        showFulfillment: tab === "all",
+      }),
+    [payment, tab],
+  );
 
+  const tabs: CountTab<OrderTab | "all">[] = [
+    { key: "all", label: "All Orders", count: summary?.total },
+    {
+      key: "unfulfilled",
+      label: "Unfulfilled",
+      count: summary?.tabs.unfulfilled,
+    },
+    {
+      key: "partial",
+      label: "Partially Fulfilled",
+      count: summary?.tabs.partial,
+    },
+    { key: "fulfilled", label: "Fulfilled", count: summary?.tabs.fulfilled },
+    { key: "cancelled", label: "Cancelled", count: summary?.tabs.cancelled },
+  ];
+
+  const hasRange = Boolean(placed.from || placed.to);
   const hasQuery =
-    Boolean(debouncedSearch) || activeFilterCount > 0 || Boolean(customerId);
+    Boolean(search) || tab !== "all" || payment !== "all" || hasRange;
+
+  const listQuery = useMemo(() => {
+    const params = new URLSearchParams();
+    if (search) params.set("search", search);
+    if (ordering !== "-created_at") params.set("ordering", ordering);
+    if (tab !== "all") params.set("tab", tab);
+    if (payment !== "all") params.set("payment", payment);
+    if (placed.from) params.set("placed_from", placed.from);
+    if (placed.to) params.set("placed_to", placed.to);
+    if (pagination.pageIndex > 0)
+      params.set("page", String(pagination.pageIndex + 1));
+    if (pagination.pageSize !== 25)
+      params.set("pageSize", String(pagination.pageSize));
+    return params.toString();
+  }, [search, ordering, tab, payment, placed, pagination]);
+
+  useEffect(() => {
+    if (listQuery === (searchParams?.toString() ?? "")) return;
+    router.replace(listQuery ? `/crm/orders?${listQuery}` : "/crm/orders", {
+      scroll: false,
+    });
+  }, [listQuery, router, searchParams]);
 
   return (
     <div className="flex flex-col gap-4">
+      <CountTabs tabs={tabs} tab={tab} onChange={setTab} />
+
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-64 flex-1">
+        <div className="relative min-w-56 flex-1 sm:max-w-sm">
           <IconSearch className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
-            placeholder="Search order number, email, phone or tracking…"
+            placeholder="Search order, customer or email"
             aria-label="Search orders"
             className={cn("h-8 pl-9", searchInput && ACTIVE_FILTER_STYLE)}
           />
@@ -247,19 +244,57 @@ export default function Orders() {
           ) : null}
         </div>
 
+        <DateRangePicker
+          from={placed.from}
+          to={placed.to}
+          placeholder="Placed"
+          disabled={{ after: new Date() }}
+          onRangeChange={(from, to) => setPlaced({ from, to })}
+        />
+        {hasRange ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground"
+            onClick={() => setPlaced(NO_RANGE)}
+          >
+            <IconX />
+            Clear
+          </Button>
+        ) : null}
+
         <Select
-          value={ordering}
-          onValueChange={(value) => {
-            setOrdering(value as OrderOrdering);
-            setPage(1);
-          }}
+          value={payment}
+          onValueChange={(value) => setPayment(value as OrderPayment | "all")}
         >
           <SelectTrigger
             size="sm"
-            // A sort order is always applied, including the default.
-            className={cn("w-44", ACTIVE_FILTER_STYLE)}
+            className={cn("w-auto", payment !== "all" && ACTIVE_FILTER_STYLE)}
+            aria-label="Filter by payment"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {PAYMENT_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={ordering}
+          onValueChange={(value) => setOrdering(value as OrderOrdering)}
+        >
+          {/* Phones keep the default sort, as on Customers. */}
+          <SelectTrigger
+            size="sm"
+            className="w-auto max-sm:hidden"
             aria-label="Sort orders"
           >
+            <IconArrowsSort className="text-muted-foreground" />
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -270,19 +305,6 @@ export default function Orders() {
             ))}
           </SelectContent>
         </Select>
-
-        <OrderFilterBar
-          filters={filters}
-          onChange={(next) => {
-            setFilters(next);
-            setPage(1);
-          }}
-          activeCount={countActiveOrderFilters(filters)}
-          onClear={() => {
-            setFilters(EMPTY_ORDER_FILTERS);
-            setPage(1);
-          }}
-        />
       </div>
 
       <DataTable
@@ -290,9 +312,10 @@ export default function Orders() {
         data={FetchOrdersData.results}
         totalCount={FetchOrdersData.count}
         pagination={pagination}
-        onPaginationChange={handlePaginationChange}
+        onPaginationChange={setPagination}
         isLoading={FetchOrdersIsLoading}
         noun="order"
+        headerClassName="bg-muted/50 max-md:hidden"
         onRowClick={(order) => router.push(`/crm/orders/${order.id}`)}
         emptyTitle={hasQuery ? "No Matching Orders" : "No Orders Yet"}
         emptyDescription={

@@ -104,8 +104,9 @@ const HEX_REGEX = /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/;
 // so the rows-per-page dropdown always shows a real option.
 const DEFAULT_PER_PAGE = 25;
 
-// Limits shared by the schema and the inputs, so the fields stop accepting
-// text at the same point validation would reject it.
+// Limits shared by the schema and the inputs, matching the backend: a value
+// of exactly this length is valid. The inputs allow one character more, so
+// going over shows the length error instead of silently stopping.
 const TAG_NAME_MAX = 30;
 const TAG_DESCRIPTION_MAX = 120;
 
@@ -626,7 +627,14 @@ export default function Tags() {
             validate={validateWithZod}
             onSubmit={handleSubmitTag}
           >
-            {({ isSubmitting, values, setFieldValue, errors, touched }) => (
+            {({
+              isSubmitting,
+              isValid,
+              values,
+              setFieldValue,
+              errors,
+              touched,
+            }) => (
               <Form className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="name">
@@ -637,7 +645,7 @@ export default function Tags() {
                       <Input
                         id="name"
                         placeholder="e.g. Shipping"
-                        maxLength={TAG_NAME_MAX}
+                        maxLength={TAG_NAME_MAX + 1}
                         {...field}
                         onChange={(event) => {
                           field.onChange(event);
@@ -646,18 +654,28 @@ export default function Tags() {
                       />
                     )}
                   </Field>
-                  {/* The input stops accepting text at the limit, so the
-                      schema's length error can never fire; say so here. */}
-                  {values.name.length >= TAG_NAME_MAX ? (
-                    <p className="text-xs text-destructive">
-                      {NAME_MAX_MESSAGE}
-                    </p>
-                  ) : (
-                    errors.name &&
-                    touched.name && (
+                  {/* Error and counter share one row, as on the description.
+                      The length error shows once the name goes past the
+                      limit (the input allows one character over). */}
+                  <div className="flex items-start justify-between gap-3">
+                    {values.name.length > TAG_NAME_MAX ? (
+                      <p className="text-xs text-destructive">
+                        {NAME_MAX_MESSAGE}
+                      </p>
+                    ) : errors.name && touched.name ? (
                       <p className="text-xs text-destructive">{errors.name}</p>
-                    )
-                  )}
+                    ) : (
+                      <span />
+                    )}
+                    <p
+                      className={cn(
+                        "shrink-0 text-xs text-muted-foreground",
+                        values.name.length > TAG_NAME_MAX && "text-destructive",
+                      )}
+                    >
+                      {values.name.length}/{TAG_NAME_MAX}
+                    </p>
+                  </div>
                   {matchedTags.length > 0 && (
                     <div className="space-y-2 rounded-md border bg-muted/40 p-3">
                       <p className="text-xs text-muted-foreground">
@@ -725,7 +743,7 @@ export default function Tags() {
                         placeholder="When should agents use this tag?"
                         className="resize-none"
                         rows={3}
-                        maxLength={TAG_DESCRIPTION_MAX}
+                        maxLength={TAG_DESCRIPTION_MAX + 1}
                         {...field}
                       />
                     )}
@@ -733,7 +751,7 @@ export default function Tags() {
                   {/* Error and counter share one row, so the message sits
                       right under the field instead of below a gap. */}
                   <div className="flex items-start justify-between gap-3">
-                    {values.description.length >= TAG_DESCRIPTION_MAX ? (
+                    {values.description.length > TAG_DESCRIPTION_MAX ? (
                       <p className="text-xs text-destructive">
                         {DESCRIPTION_MAX_MESSAGE}
                       </p>
@@ -747,7 +765,7 @@ export default function Tags() {
                     <p
                       className={cn(
                         "shrink-0 text-xs text-muted-foreground",
-                        values.description.length >= TAG_DESCRIPTION_MAX &&
+                        values.description.length > TAG_DESCRIPTION_MAX &&
                           "text-destructive",
                       )}
                     >
@@ -780,6 +798,11 @@ export default function Tags() {
                     disabled={
                       isSubmitting ||
                       isDuplicate ||
+                      // Any failed validation blocks saving, including a
+                      // name or description over its length limit.
+                      !isValid ||
+                      values.name.length > TAG_NAME_MAX ||
+                      values.description.length > TAG_DESCRIPTION_MAX ||
                       // Editing with nothing changed: there is nothing to save.
                       (!!editingTag &&
                         values.name.trim() === editingTag.name &&
