@@ -1608,7 +1608,7 @@ export default function Support() {
     const loadThreadData = () => {
       setThreadMessages([]);
       setHandlerEvents([]);
-      void dispatch(FetchThreadDetails(activeThreadId))
+      void dispatch(FetchThreadDetails({ threadId: activeThreadId, storeCode }))
         .unwrap()
         .then((result) => {
           // Ignore late responses after the user has switched threads.
