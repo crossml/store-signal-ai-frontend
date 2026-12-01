@@ -166,13 +166,11 @@ export default function PersonaIdentity() {
     label: FIELD_LABEL[field],
     done: (FetchPersonaIdentityData[field] ?? "").trim() !== "",
   }));
+  const personaComplete = personaSteps.every((step) => step.done);
 
   return (
     <div className="flex w-full flex-col gap-6">
-      {/* Shown from `md` up, alongside the docked sidebar; on phones, where
-          the sidebar gives way to the top bar, it is hidden with it. From
-          `desktop` its right edge lines up with the Persona Summary. */}
-      {!FetchPersonaIdentityIsLoading && (
+      {!FetchPersonaIdentityIsLoading && !personaComplete && (
         <div className="hidden md:block desktop:mr-4">
           <BrandVoiceProgressCard subject="Your persona" steps={personaSteps} />
         </div>
@@ -361,22 +359,10 @@ export default function PersonaIdentity() {
             />
           </PreviewModalButton>
 
-          <div className="fixed right-0 bottom-2 left-0 z-[5] flex items-center gap-3 border-t border-border bg-background px-4 py-3 transition-[left] duration-200 ease-linear md:left-[var(--sidebar-gap-width,var(--sidebar-width-icon))] desktop:pr-8">
-            <div role="status" className="min-w-0 flex-1">
-              {formik.dirty && (
-                <span className="flex items-center gap-2 text-sm font-medium">
-                  <span
-                    aria-hidden
-                    className="size-2 shrink-0 rounded-full bg-amber-500"
-                  />
-                  You have unsaved changes
-                </span>
-              )}
-            </div>
+          <div className="fixed right-0 bottom-4 left-0 z-[5] flex items-center justify-end border-t border-border bg-background px-4 py-3 transition-[left] duration-200 ease-linear md:left-[var(--sidebar-gap-width,var(--sidebar-width-icon))] desktop:pr-8">
             <Button
               type="submit"
               size="lg"
-              className="shrink-0"
               disabled={CreatePersonaIdentityIsLoading}
             >
               {CreatePersonaIdentityIsLoading ? (
