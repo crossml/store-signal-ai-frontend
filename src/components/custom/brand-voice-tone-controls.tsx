@@ -1,6 +1,5 @@
 "use client";
 
-import { Fragment } from "react";
 import { cn } from "@/lib/utils";
 import type { useFormik } from "formik";
 import { type ToneStylePayload } from "@/db/chat";
@@ -13,8 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Separator } from "@/components/ui/separator";
+import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
 import { Slider } from "@/components/ui/slider";
 import {
   TONE_SLIDERS,
@@ -22,10 +20,12 @@ import {
   EMOJI_POLICY_CHOICES,
   EXCLAMATION_POLICY_CHOICES,
   REGIONAL_SPELLING_CHOICES,
+  TONE_SLIDER_DESCRIPTIONS,
+  WRITING_RULE_DESCRIPTION_OVERRIDES,
+  REGIONAL_SPELLING_NOTE,
   type DescribedOption,
 } from "@/lib/config";
 import { Switch } from "@/components/ui/switch";
-import { IconAdjustments, IconGauge } from "@tabler/icons-react";
 import { InfoIcon } from "@/components/custom/info-icon";
 
 function ToneMetricSlider({
@@ -35,6 +35,7 @@ function ToneMetricSlider({
   value,
   minLabel,
   maxLabel,
+  description,
   onChange,
   className,
 }: {
@@ -44,22 +45,31 @@ function ToneMetricSlider({
   value: number;
   minLabel: string;
   maxLabel: string;
+  description?: string;
   onChange: (val: number) => void;
   onBlur: (event: React.FocusEvent<HTMLInputElement>) => void;
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col gap-2", className)}>
+    <div className={cn("flex flex-col gap-2.5", className)}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-1.5">
-          <Label htmlFor={name} className="text-sm font-medium">
+          <Label htmlFor={name} className="text-sm font-semibold">
             {label}
           </Label>
           <InfoIcon text={info} />
         </div>
-        <Badge variant="ghost" className="font-normal tabular-nums">
-          {value}%
-        </Badge>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground">
+            {value === 50 ? "Balanced" : value > 50 ? maxLabel : minLabel}
+          </span>
+          <Badge
+            variant="secondary"
+            className="bg-primary/10 font-medium text-primary tabular-nums"
+          >
+            {value}%
+          </Badge>
+        </div>
       </div>
 
       <Slider
@@ -72,10 +82,9 @@ function ToneMetricSlider({
         className="w-full"
       />
 
-      <div className="flex items-center justify-between text-xs text-muted-foreground mt-1">
-        <span>{minLabel}</span>
-        <span>{maxLabel}</span>
-      </div>
+      {description && (
+        <p className="text-xs text-muted-foreground">{description}</p>
+      )}
     </div>
   );
 }
@@ -95,41 +104,42 @@ function ToneRadioField({
   options: readonly DescribedOption[];
   onChange: (value: string) => void;
 }) {
+  const selected = options.find((option) => option.value === value);
+
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
+    <div className="flex flex-col gap-2.5">
       <div className="flex items-center gap-1.5">
-        <Label className="text-sm font-medium">{label}</Label>
+        <Label className="text-sm font-semibold">{label}</Label>
         <InfoIcon text={info} />
       </div>
-      <RadioGroup
+      {/* Segmented control; Radix keeps radio semantics + arrow-key nav. */}
+      <RadioGroupPrimitive.Root
         value={value}
         onValueChange={onChange}
-        className={cn(
-          "grid gap-x-4 gap-y-2.5",
-          options.length > 3 && "grid-cols-2",
-        )}
+        aria-label={label}
+        className="grid gap-1 rounded-lg bg-muted p-1"
+        style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
       >
         {options.map((option) => (
-          <div key={option.value} className="flex items-start gap-2">
-            <RadioGroupItem
-              value={option.value}
-              id={`${name}-${option.value}`}
-              className="mt-0.5"
-            />
-            <div className="flex flex-col gap-0.5">
-              <Label
-                htmlFor={`${name}-${option.value}`}
-                className="text-sm font-normal"
-              >
-                {option.label}
-              </Label>
-              <span className="text-xs text-muted-foreground">
-                {option.description}
-              </span>
-            </div>
-          </div>
+          <RadioGroupPrimitive.Item
+            key={option.value}
+            value={option.value}
+            id={`${name}-${option.value}`}
+            className={cn(
+              "cursor-pointer rounded-md px-1 py-1.5 text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 sm:text-sm",
+              "data-[state=checked]:bg-background data-[state=checked]:text-foreground data-[state=checked]:shadow-xs",
+            )}
+          >
+            {option.label}
+          </RadioGroupPrimitive.Item>
         ))}
-      </RadioGroup>
+      </RadioGroupPrimitive.Root>
+      <p className="text-xs text-muted-foreground">
+        {name === "regional_spelling"
+          ? REGIONAL_SPELLING_NOTE
+          : (WRITING_RULE_DESCRIPTION_OVERRIDES[`${name}:${value}`] ??
+            selected?.description)}
+      </p>
     </div>
   );
 }
@@ -148,98 +158,74 @@ export default function BrandVoiceToneControls({
   const values = formik.values;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <IconGauge className="size-4" />
-            Tone Style
-            <InfoIcon text="Five dials that shape the personality of the assistant's replies. The live preview updates as you adjust them." />
+        <CardHeader className="border-b bg-transparent">
+          <CardTitle className="text-sm font-semibold">
+            Fine-tune the tone
           </CardTitle>
-          <CardDescription>
-            Adjust the dimensions of your assistant&apos;s tone.
-          </CardDescription>
+          <CardDescription>What each setting changes in replies.</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-6 md:flex-row md:gap-8">
-          {[
-            TONE_SLIDERS.slice(0, Math.ceil(TONE_SLIDERS.length / 2)),
-            TONE_SLIDERS.slice(Math.ceil(TONE_SLIDERS.length / 2)),
-          ].map((column, columnIndex) => (
-            <Fragment key={columnIndex}>
-              {columnIndex > 0 && (
-                <Separator
-                  orientation="vertical"
-                  className="hidden h-auto self-stretch md:block"
-                />
-              )}
-              <div className="flex flex-1 flex-col gap-6">
-                {column.map((slider) => (
-                  <ToneMetricSlider
-                    key={slider.key}
-                    name={slider.key}
-                    label={slider.label}
-                    info={slider.info}
-                    value={Number(values[slider.key] ?? 50)}
-                    minLabel={slider.minLabel}
-                    maxLabel={slider.maxLabel}
-                    onChange={(val) => onSliderChange(slider.key, val)}
-                    onBlur={formik.handleBlur}
-                  />
-                ))}
-              </div>
-            </Fragment>
+        <CardContent className="flex flex-1 flex-col justify-between gap-6">
+          {TONE_SLIDERS.map((slider) => (
+            <ToneMetricSlider
+              key={slider.key}
+              name={slider.key}
+              label={slider.label}
+              info={slider.info}
+              value={Number(values[slider.key] ?? 50)}
+              minLabel={slider.minLabel}
+              maxLabel={slider.maxLabel}
+              description={TONE_SLIDER_DESCRIPTIONS[slider.key]}
+              onChange={(val) => onSliderChange(slider.key, val)}
+              onBlur={formik.handleBlur}
+            />
           ))}
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <IconAdjustments className="size-4" />
-            Writing Preferences
-            <InfoIcon text="Formatting preferences the assistant follows when writing — length, emojis, punctuation, and spelling." />
-          </CardTitle>
+        <CardHeader className="border-b bg-transparent">
+          <CardTitle className="text-sm font-semibold">Writing rules</CardTitle>
           <CardDescription>
-            Set preferences for how your assistant writes.
+            Length, emoji, punctuation and spelling.
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-6">
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <ToneRadioField
-              name="answer_length"
-              label="Answer Length"
-              info="How much detail replies contain — from quick one-liners to full explanations."
-              value={values.answer_length}
-              options={ANSWER_LENGTH_CHOICES}
-              onChange={(val) => formik.setFieldValue("answer_length", val)}
-            />
-            <ToneRadioField
-              name="emoji_policy"
-              label="Emoji Usage"
-              info="How often emojis appear in replies, across chat, email, and social."
-              value={values.emoji_policy}
-              options={EMOJI_POLICY_CHOICES}
-              onChange={(val) => formik.setFieldValue("emoji_policy", val)}
-            />
-            <ToneRadioField
-              name="exclamation_marks_policy"
-              label="Exclamation Marks"
-              info="How much upbeat punctuation the assistant uses for emphasis."
-              value={values.exclamation_marks_policy}
-              options={EXCLAMATION_POLICY_CHOICES}
-              onChange={(val) =>
-                formik.setFieldValue("exclamation_marks_policy", val)
-              }
-            />
-            <ToneRadioField
-              name="regional_spelling"
-              label="Regional Spelling"
-              info="Which English spelling convention replies follow."
-              value={values.regional_spelling}
-              options={REGIONAL_SPELLING_CHOICES}
-              onChange={(val) => formik.setFieldValue("regional_spelling", val)}
-            />
-          </div>
+        <CardContent className="flex flex-1 flex-col justify-between gap-6">
+          <ToneRadioField
+            name="answer_length"
+            label="Answer length"
+            info="How much detail replies contain — from quick one-liners to full explanations."
+            value={values.answer_length}
+            options={ANSWER_LENGTH_CHOICES}
+            onChange={(val) => formik.setFieldValue("answer_length", val)}
+          />
+          <ToneRadioField
+            name="emoji_policy"
+            label="Emoji"
+            info="How often emojis appear in replies, across chat, email, and social."
+            value={values.emoji_policy}
+            options={EMOJI_POLICY_CHOICES}
+            onChange={(val) => formik.setFieldValue("emoji_policy", val)}
+          />
+          <ToneRadioField
+            name="exclamation_marks_policy"
+            label="Exclamation marks"
+            info="How much upbeat punctuation the assistant uses for emphasis."
+            value={values.exclamation_marks_policy}
+            options={EXCLAMATION_POLICY_CHOICES}
+            onChange={(val) =>
+              formik.setFieldValue("exclamation_marks_policy", val)
+            }
+          />
+          <ToneRadioField
+            name="regional_spelling"
+            label="Spelling"
+            info="Which English spelling convention replies follow."
+            value={values.regional_spelling}
+            options={REGIONAL_SPELLING_CHOICES}
+            onChange={(val) => formik.setFieldValue("regional_spelling", val)}
+          />
 
           {/* Bullet-point controls are temporarily disabled. */}
           {/*
