@@ -55,7 +55,11 @@ export type KnowledgeStatus =
 export type KnowledgeFailureReason =
   | "storage_limit"
   | "record_limit"
-  | "no_content";
+  | "no_content"
+  | "entry_too_long"
+  | "unreadable_file"
+  | "temporary_error"
+  | "processing_error";
 
 export type AIScope = "sales" | "support" | "social" | "internal";
 

@@ -43,3 +43,40 @@ export function randomId(): string {
     hex.slice(10).join(""),
   ].join("-");
 }
+
+/**
+ * Whether the browser has an earlier page of this app to go back to.
+ *
+ * `history.length` cannot say: a tab opened straight onto a page already has
+ * two entries in Chrome (its New Tab page is the first), so "back" would leave
+ * the app. The Navigation API only lists this app's own entries, so for a page
+ * opened directly it is false. Browsers without it fall back to the referrer.
+ */
+export function canGoBackInApp(): boolean {
+  const navigation = (
+    window as Window & { navigation?: { canGoBack: boolean } }
+  ).navigation;
+  if (navigation) return navigation.canGoBack;
+  return (
+    document.referrer.startsWith(window.location.origin) &&
+    window.history.length > 1
+  );
+}
+
+/**
+ * Goes back to the page this one was opened from (so a list keeps its search,
+ * filters and page), or to `fallbackHref` when there is none: a page opened
+ * directly or in a new tab.
+ *
+ * @param event - Pass a link's click event so the link is not also followed;
+ *   a button has no link to stop and needs none.
+ */
+export function goBackOr(
+  router: { back: () => void; push: (href: string) => void },
+  fallbackHref: string,
+  event?: { preventDefault: () => void },
+) {
+  event?.preventDefault();
+  if (canGoBackInApp()) router.back();
+  else router.push(fallbackHref);
+}
