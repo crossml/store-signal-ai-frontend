@@ -334,10 +334,10 @@ export const NAV_AREAS = {
     sections: [
       {
         href: "/brand-voice/persona-identity",
-        title: "Persona Identity",
+        title: "Persona",
         description: "Who the AI is — its name, role, and how it signs off.",
         pageDescription:
-          "Who the AI is when it talks to your customers — its name, role, how it refers to itself, and how it signs off.",
+          "Who the assistant is when it talks to your customers.",
         icon: IconUserHexagon,
       },
       {
