@@ -490,7 +490,9 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
     if (!storeCode || !threadId) return;
 
     const loadData = async () => {
-      const action = await dispatch(FetchThreadDetails(threadId));
+      const action = await dispatch(
+        FetchThreadDetails({ threadId, storeCode }),
+      );
 
       // Failed, or no thread for this id: the redirect effect below sends the
       // user back to /threads.
@@ -546,7 +548,9 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
         setIsLinkCustomerOpen(false);
         // Identity, order history and tickets all change with the link, so
         // refetch rather than patching a guess into three places.
-        const detail = await dispatch(FetchThreadDetails(threadId)).unwrap();
+        const detail = await dispatch(
+          FetchThreadDetails({ threadId, storeCode }),
+        ).unwrap();
         setThreadMessages(detail.messages ?? []);
         dispatch(FetchOrders(threadId));
         dispatch(

@@ -89,14 +89,16 @@ export function queueScope(assigneeColumn: Column): SQL | null {
  * threads whose store the caller may access, and for a support agent to chats
  * they hold or nobody holds. For an unrestricted caller this is just the plain
  * equality, so admins/superuser are unaffected. Pass either a `thread_id`
- * column or chat_thread's own `id` column.
+ * column or chat_thread's own `id` column. With `storeCode`, the thread must
+ * also belong to that store (validated against the caller's access).
  */
 export function scopedThreadFilter(
   threadColumn: Column,
   threadId: string,
+  storeCode?: string | null,
 ): SQL {
   const conditions = [eq(threadColumn, threadId)];
-  const scope = threadIdScope(threadColumn);
+  const scope = threadIdScope(threadColumn, storeCode);
   if (scope) conditions.push(scope);
   const queue = threadQueueScope(threadColumn);
   if (queue) conditions.push(queue);
