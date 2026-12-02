@@ -2572,9 +2572,6 @@ export default function HelpDesk() {
   // Only owners and managers assign tickets to others, and only they may read the
   // staff list; fetching it as anyone else would only fail with an error toast.
   const canAssign = can(session?.user, "reassignment", { write: true });
-  // Everyone else who works tickets may take an unassigned one for themselves.
-  const canTakeTicket =
-    !canAssign && can(session?.user, "conversations", { write: true });
   useEffect(() => {
     if (!storeCode || !canAssign) return;
 
@@ -3968,11 +3965,6 @@ export default function HelpDesk() {
             staff={assignableStaff}
             canAssign={canAssign}
             onAssign={handleStaffAssign}
-            onTake={
-              canTakeTicket && session?.user?.user_id
-                ? () => handleStaffAssign(session.user.user_id ?? null)
-                : undefined
-            }
             onLanguageSentimentChange={
               handleSupportTicketLanguageSentimentUpdate
             }

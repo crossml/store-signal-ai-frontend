@@ -848,8 +848,6 @@ export type TicketDetailsProps = TagProps & {
   staff: StaffMember[];
   canAssign: boolean;
   onAssign: (staffId: number | null) => void;
-  /** Set for a support agent: takes an unassigned ticket for themselves. */
-  onTake?: () => void;
   onLanguageSentimentChange: (payload: {
     language?: TicketLanguage;
     sentiment?: TicketSentiment;
@@ -871,23 +869,10 @@ export type TicketDetailsProps = TagProps & {
 function AssigneePicker({
   ticket,
   staff,
-  canAssign,
   isClosed,
   onAssign,
-  onTake,
-}: Pick<
-  TicketDetailsProps,
-  "ticket" | "staff" | "canAssign" | "isClosed" | "onAssign" | "onTake"
->) {
+}: Pick<TicketDetailsProps, "ticket" | "staff" | "isClosed" | "onAssign">) {
   const assignee = ticket.internal_assignee;
-  // A support agent may only take an unassigned ticket, for themselves.
-  if (!canAssign && onTake && !assignee && !isClosed) {
-    return (
-      <Button size="sm" variant="outline" className="h-8" onClick={onTake}>
-        Take Ticket
-      </Button>
-    );
-  }
   return (
     <AssigneeSelect
       noun="ticket"
@@ -905,7 +890,7 @@ function AssigneePicker({
       }))}
       currentAgent={assignee?.email ?? null}
       currentAgentName={assignee?.name}
-      disabled={!canAssign || isClosed}
+      disabled={isClosed}
       onReassign={(email) =>
         onAssign(staff.find((member) => member.email === email)?.id ?? null)
       }
@@ -1088,11 +1073,12 @@ function TicketTab(props: TicketDetailsProps) {
     </FieldRow>
   );
 
-  const assigneeRow = (
+  // Only owners and managers (who may reassign) see the assignee; agents don't.
+  const assigneeRow = props.canAssign ? (
     <FieldRow label="Assignee">
       <AssigneePicker {...props} />
     </FieldRow>
-  );
+  ) : null;
 
   // The newest language change in the activity (newest first), if an agent
   // made one: then the note says who, instead of the AI having detected it.
