@@ -5,6 +5,7 @@ import Image from "next/image";
 import { toast } from "sonner";
 import { IconCheck, IconCopy, IconExternalLink } from "@tabler/icons-react";
 
+import { BADGE_TONE_STYLES } from "@/lib/badge-tones";
 import { STORE_PLATFORMS, WIDGET_INSTALL_STEPS } from "@/lib/config";
 import { widgetSnippet } from "@/lib/helpers";
 import { useAdvanceOnboarding } from "@/hooks/use-advance-onboarding";
@@ -13,6 +14,8 @@ import {
   FetchOnboardingStatus,
   type OnboardingStore,
 } from "@/redux/api-slice/onboarding-slice";
+import { FetchWidgetStatus } from "@/redux/api-slice/stores-slice";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -42,12 +45,18 @@ export function GoLiveCard() {
     (state) => state.GetOnboardingReducer.UpdateOnboardingStepState,
   );
   const [pressed, setPressed] = useState<"added" | "skip" | null>(null);
+  const widgetLive = useAppSelector(
+    (state) => state.GetStoresReducer.WidgetLive,
+  );
 
   useEffect(() => {
     dispatch(FetchOnboardingStatus());
   }, [dispatch]);
 
   const stores = status?.stores ?? [];
+  // Every store's widget seen live: no need to say "I've added it".
+  const allLive =
+    stores.length > 0 && stores.every((store) => widgetLive[store.code]);
 
   const next = async (button: "added" | "skip") => {
     setPressed(button);
@@ -84,7 +93,7 @@ export function GoLiveCard() {
           ) : (
             <IconCheck data-icon="inline-start" />
           )}
-          I&apos;ve Added It — Continue
+          {allLive ? "Continue" : <>I&apos;ve Added It — Continue</>}
         </Button>
         <Button
           variant="ghost"
@@ -104,7 +113,20 @@ export function GoLiveCard() {
     else the embed tag with a copy button. Shared with Settings → Stores'
     "Install Widget" dialog. */
 export function StoreSnippet({ store }: { store: OnboardingStore }) {
+  const dispatch = useAppDispatch();
   const [copied, setCopied] = useState(false);
+  const live = useAppSelector(
+    (state) => state.GetStoresReducer.WidgetLive[store.code],
+  );
+
+  // The chat is switched on in another tab (Shopify's theme editor), so
+  // check again when the merchant comes back to this one.
+  useEffect(() => {
+    const check = () => void dispatch(FetchWidgetStatus(store.code));
+    check();
+    window.addEventListener("focus", check);
+    return () => window.removeEventListener("focus", check);
+  }, [dispatch, store.code]);
   const platform = STORE_PLATFORMS.find((p) => p.value === store.platform);
   const snippet = widgetSnippet(store.widget_key, store.platform);
   const steps = store.embed_url
@@ -145,6 +167,7 @@ export function StoreSnippet({ store }: { store: OnboardingStore }) {
           <Typography variant="muted" className="text-xs">
             {platform?.label ?? store.platform} · {store.code}
           </Typography>
+          <WidgetLiveBadge live={live} />
         </div>
         {store.embed_url ? (
           <Button asChild variant="outline" size="sm">
@@ -191,5 +214,21 @@ export function StoreSnippet({ store }: { store: OnboardingStore }) {
         </pre>
       )}
     </div>
+  );
+}
+
+/** Live / not on yet / checking; nothing when it can't be told. */
+function WidgetLiveBadge({ live }: { live: boolean | null | undefined }) {
+  if (live === null) return null;
+  const [tone, label] =
+    live === undefined
+      ? (["neutral", "Checking…"] as const)
+      : live
+        ? (["success", "Live"] as const)
+        : (["warning", "Not on yet"] as const);
+  return (
+    <Badge variant="outline" className={BADGE_TONE_STYLES[tone]}>
+      {label}
+    </Badge>
   );
 }

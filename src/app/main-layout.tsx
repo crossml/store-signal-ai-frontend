@@ -11,7 +11,7 @@ import {
   sidebarMenus,
   SubSidebarMenuItem,
 } from "@/lib/sidebar-navs";
-import { Suspense, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { useSession } from "next-auth/react";
 import { useIsBelowLg, useIsBelowXl } from "@/hooks/use-narrow-viewport";
 import { SubSidebarContext } from "@/hooks/use-sub-sidebar";
@@ -26,7 +26,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { isAuthPage } from "@/lib/auth-routes";
 import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/redux/hooks";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 const noopSubscribe = () => () => {};
 
@@ -75,7 +75,19 @@ export default function MainLayout({
   // A role that cannot open the area gets no area menu beside its lock
   // screen. Checked only after hydration: the server renders without a
   // session, so hiding it there would flash for everyone who may open it.
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
+
+  // The proxy's rule again, in the browser, for a sign-in page served from
+  // a cache: a logged-in user goes to the dashboard. The other way round is
+  // left to the proxy and to axios' 401 → sign-out: next-auth also reads a
+  // failed session check (a network blip on tab focus) as "unauthenticated",
+  // so acting on that here would throw logged-in users out.
+  const router = useRouter();
+  const authPage = isAuthPage(pathname);
+  const loggedInOnAuthPage = status === "authenticated" && authPage;
+  useEffect(() => {
+    if (loggedInOnAuthPage) router.replace("/");
+  }, [loggedInOnAuthPage, router]);
   const hydrated = useSyncExternalStore(
     noopSubscribe,
     () => true,
@@ -109,7 +121,8 @@ export default function MainLayout({
   const toggleSubSidebar = () =>
     setToggled({ atNarrow: startsHidden, hidden: !subSidebarHidden });
 
-  if (isAuthPage(pathname)) {
+  if (loggedInOnAuthPage) return null;
+  if (authPage) {
     return <>{children}</>;
   }
 
