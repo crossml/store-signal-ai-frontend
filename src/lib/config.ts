@@ -800,6 +800,28 @@ export const REGIONAL_SPELLING_CHOICES: readonly DescribedOption[] = [
   },
 ];
 
+// Helper text under each tone slider (keyed by TONE_SLIDERS `key`).
+export const TONE_SLIDER_DESCRIPTIONS: Record<string, string> = {
+  warmth: "Uses the shopper\u2019s name and acknowledges feelings.",
+  formality: "Contractions and everyday words, no jargon.",
+  energy: "Short, upbeat sentences.",
+  playfulness: "Light jokes when the moment allows.",
+  directness: "Suggests rather than tells.",
+};
+
+// Overrides for an option's helper text on the Tone & Style writing rules,
+// keyed `<field>:<value>`. Options not listed fall back to their
+// `description` in the *_CHOICES lists above.
+export const WRITING_RULE_DESCRIPTION_OVERRIDES: Record<string, string> = {
+  "answer_length:thorough":
+    "Full, detailed explanations. Good for sizing and returns questions.",
+  "emoji_policy:free": "Whenever it feels natural.",
+};
+
+// Spelling shows one shared note whichever option is selected.
+export const REGIONAL_SPELLING_NOTE =
+  "\u201cColour\u201d, \u201corganise\u201d. Auto matches each shopper.";
+
 // Mirrors `onboarding_step` on the session user (Django user_context), in
 // the order the user walks through them.
 export const ONBOARDING_STEPS = [
