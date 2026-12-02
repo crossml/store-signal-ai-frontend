@@ -715,7 +715,7 @@ export const ANSWER_LENGTH_CHOICES: readonly DescribedOption[] = [
 ];
 
 export const EMOJI_POLICY_CHOICES: readonly DescribedOption[] = [
-  { value: "none", label: "None", description: "Whenever it feels natural." },
+  { value: "none", label: "None", description: "Avoids emojis." },
   {
     value: "sparing",
     label: "Sparing",
@@ -762,7 +762,7 @@ export const EXCLAMATION_POLICY_CHOICES: readonly DescribedOption[] = [
   {
     value: "free",
     label: "Free",
-    description: "Big moments only.",
+    description: "Unrestricted!",
   },
 ];
 
