@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 
-import { InfoIcon } from "@/components/custom/info-icon";
 import {
   Card,
   CardContent,
@@ -10,7 +9,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { IconMoodSmile } from "@tabler/icons-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type { TonePresetRecord } from "@/db/chat";
 import { cn } from "@/lib/utils";
@@ -39,11 +37,7 @@ export default function BrandVoiceTonePresetSelector({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <IconMoodSmile className="size-4" />
-          Start from a preset
-          <InfoIcon text="One-click starting points for the five tone dials. Adjust any dial afterwards and the preset becomes Custom; writing preferences are set separately." />
-        </CardTitle>
+        <CardTitle>Start from a preset</CardTitle>
         <CardDescription>
           Pick a starter voice. If the store already has a saved profile, the
           preview will stay synced to that data.

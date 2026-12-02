@@ -26,12 +26,10 @@ import {
   type DescribedOption,
 } from "@/lib/config";
 import { Switch } from "@/components/ui/switch";
-import { InfoIcon } from "@/components/custom/info-icon";
 
 function ToneMetricSlider({
   name,
   label,
-  info,
   value,
   minLabel,
   maxLabel,
@@ -41,7 +39,6 @@ function ToneMetricSlider({
 }: {
   name: string;
   label: string;
-  info: string;
   value: number;
   minLabel: string;
   maxLabel: string;
@@ -53,12 +50,9 @@ function ToneMetricSlider({
   return (
     <div className={cn("flex flex-col gap-2.5", className)}>
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5">
-          <Label htmlFor={name} className="text-sm font-semibold">
-            {label}
-          </Label>
-          <InfoIcon text={info} />
-        </div>
+        <Label htmlFor={name} className="text-sm font-semibold">
+          {label}
+        </Label>
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">
             {value === 50 ? "Balanced" : value > 50 ? maxLabel : minLabel}
@@ -92,14 +86,12 @@ function ToneMetricSlider({
 function ToneRadioField({
   name,
   label,
-  info,
   value,
   options,
   onChange,
 }: {
   name: string;
   label: string;
-  info: string;
   value: string;
   options: readonly DescribedOption[];
   onChange: (value: string) => void;
@@ -108,10 +100,7 @@ function ToneRadioField({
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="flex items-center gap-1.5">
-        <Label className="text-sm font-semibold">{label}</Label>
-        <InfoIcon text={info} />
-      </div>
+      <Label className="text-sm font-semibold">{label}</Label>
       {/* Segmented control; Radix keeps radio semantics + arrow-key nav. */}
       <RadioGroupPrimitive.Root
         value={value}
@@ -176,7 +165,6 @@ export default function BrandVoiceToneControls({
               key={slider.key}
               name={slider.key}
               label={slider.label}
-              info={slider.info}
               value={Number(values[slider.key] ?? 50)}
               minLabel={slider.minLabel}
               maxLabel={slider.maxLabel}
@@ -199,7 +187,6 @@ export default function BrandVoiceToneControls({
           <ToneRadioField
             name="answer_length"
             label="Answer length"
-            info="How much detail replies contain — from quick one-liners to full explanations."
             value={values.answer_length}
             options={ANSWER_LENGTH_CHOICES}
             onChange={(val) => formik.setFieldValue("answer_length", val)}
@@ -207,7 +194,6 @@ export default function BrandVoiceToneControls({
           <ToneRadioField
             name="emoji_policy"
             label="Emoji"
-            info="How often emojis appear in replies, across chat, email, and social."
             value={values.emoji_policy}
             options={EMOJI_POLICY_CHOICES}
             onChange={(val) => formik.setFieldValue("emoji_policy", val)}
@@ -215,7 +201,6 @@ export default function BrandVoiceToneControls({
           <ToneRadioField
             name="exclamation_marks_policy"
             label="Exclamation marks"
-            info="How much upbeat punctuation the assistant uses for emphasis."
             value={values.exclamation_marks_policy}
             options={EXCLAMATION_POLICY_CHOICES}
             onChange={(val) =>
@@ -225,7 +210,6 @@ export default function BrandVoiceToneControls({
           <ToneRadioField
             name="regional_spelling"
             label="Spelling"
-            info="Which English spelling convention replies follow."
             value={values.regional_spelling}
             options={REGIONAL_SPELLING_CHOICES}
             onChange={(val) => formik.setFieldValue("regional_spelling", val)}
