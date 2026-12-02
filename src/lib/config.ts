@@ -657,7 +657,7 @@ export const TONE_SLIDERS: ToneSliderDef[] = [
   {
     key: "warmth",
     label: "Warmth",
-    minLabel: "Warm",
+    minLabel: "Reserved",
     maxLabel: "Warm",
     info: "How emotionally friendly replies feel. Low keeps it businesslike and neutral; high adds empathy and personal touches.",
   },
@@ -665,7 +665,7 @@ export const TONE_SLIDERS: ToneSliderDef[] = [
     key: "formality",
     label: "Formality",
     minLabel: "Casual",
-    maxLabel: "Casual",
+    maxLabel: "Formal",
     info: "The register of the language. Low sounds like a friend texting; high reads like professional correspondence.",
   },
   {
@@ -686,7 +686,7 @@ export const TONE_SLIDERS: ToneSliderDef[] = [
     key: "directness",
     label: "Directness",
     minLabel: "Gentle",
-    maxLabel: "Balanced",
+    maxLabel: "Direct",
     info: "How quickly the assistant gets to the point. Low cushions messages softly; high answers first and skips the padding.",
   },
 ];
