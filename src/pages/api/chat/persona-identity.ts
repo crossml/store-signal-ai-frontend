@@ -30,7 +30,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse<APIResponse>) {
       .json(createAPIResponse(false, "store_code is required", null));
   }
 
-  const identity = await getPersonaIdentity(storeCode);
+  const identity = (await getPersonaIdentity(storeCode)) ?? {};
   return res
     .status(200)
     .json(
