@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { toast } from "sonner";
-import { IconCheck, IconCopy } from "@tabler/icons-react";
+import { IconCheck, IconCopy, IconExternalLink } from "@tabler/icons-react";
 
 import { STORE_PLATFORMS, WIDGET_INSTALL_STEPS } from "@/lib/config";
 import { widgetSnippet } from "@/lib/helpers";
@@ -27,8 +27,9 @@ import { Spinner } from "@/components/ui/spinner";
 import { Typography } from "@/components/ui/typography";
 
 /**
- * Go-live step: the widget embed tag for every connected store, copied and
- * pasted by the merchant. Either button moves onboarding on to brand voice.
+ * Go-live step: how to add the widget to every connected store — the theme
+ * editor link for stores on the StoreSignal Shopify app, the embed tag to
+ * paste for the rest. Either button moves onboarding on to brand voice.
  */
 export function GoLiveCard() {
   const dispatch = useAppDispatch();
@@ -59,8 +60,7 @@ export function GoLiveCard() {
       <CardHeader className="shrink-0">
         <CardTitle>Install The Widget</CardTitle>
         <CardDescription>
-          Paste each store&apos;s snippet before &lt;/body&gt; on every page of
-          that storefront, then continue.
+          Add the chat widget to each store with the steps below, then continue.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
@@ -99,13 +99,19 @@ export function GoLiveCard() {
   );
 }
 
-/** One store's embed tag with a copy button — shared with Settings → Stores'
-    "Get widget script" dialog. */
+/** One store's install steps: the theme editor link when the store is on the
+    StoreSignal Shopify app (its embed is already there, just switched off),
+    else the embed tag with a copy button. Shared with Settings → Stores'
+    "Install Widget" dialog. */
 export function StoreSnippet({ store }: { store: OnboardingStore }) {
   const [copied, setCopied] = useState(false);
   const platform = STORE_PLATFORMS.find((p) => p.value === store.platform);
-  const isShopify = store.platform === "shopify";
   const snippet = widgetSnippet(store.widget_key, store.platform);
+  const steps = store.embed_url
+    ? WIDGET_INSTALL_STEPS.shopifyEmbed
+    : store.platform === "shopify"
+      ? WIDGET_INSTALL_STEPS.shopify
+      : WIDGET_INSTALL_STEPS.default;
 
   const copy = async () => {
     try {
@@ -140,18 +146,24 @@ export function StoreSnippet({ store }: { store: OnboardingStore }) {
             {platform?.label ?? store.platform} · {store.code}
           </Typography>
         </div>
-        <Button variant="outline" size="sm" onClick={copy}>
-          <IconCopy data-icon="inline-start" />
-          {copied ? "Copied" : "Copy Snippet"}
-        </Button>
+        {store.embed_url ? (
+          <Button asChild variant="outline" size="sm">
+            <a href={store.embed_url} target="_blank" rel="noopener noreferrer">
+              <IconExternalLink data-icon="inline-start" />
+              Open Theme Editor
+            </a>
+          </Button>
+        ) : (
+          <Button variant="outline" size="sm" onClick={copy}>
+            <IconCopy data-icon="inline-start" />
+            {copied ? "Copied" : "Copy Snippet"}
+          </Button>
+        )}
       </div>
       <div className="flex flex-col gap-2 rounded-md border border-border bg-muted/50 p-3">
         <Typography variant="small">How To Install</Typography>
         <ol className="flex flex-col gap-1.5">
-          {(isShopify
-            ? WIDGET_INSTALL_STEPS.shopify
-            : WIDGET_INSTALL_STEPS.default
-          ).map((step, index) => (
+          {steps.map((step, index) => (
             <li key={step} className="flex items-start gap-2">
               <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground">
                 {index + 1}
@@ -163,19 +175,21 @@ export function StoreSnippet({ store }: { store: OnboardingStore }) {
           ))}
         </ol>
       </div>
-      <pre
-        className="max-h-100 overflow-auto rounded-md bg-neutral-950 p-4 font-mono text-xs leading-relaxed text-neutral-50"
-        // The drawer's scroll lock reads shift+wheel as vertical (on Linux and
-        // Windows it arrives as deltaY with no deltaX) and cancels it, so the
-        // sideways scroll is done here by hand.
-        onWheel={(event) => {
-          if (event.shiftKey && !event.deltaX) {
-            event.currentTarget.scrollLeft += event.deltaY;
-          }
-        }}
-      >
-        {snippet}
-      </pre>
+      {!store.embed_url && (
+        <pre
+          className="max-h-100 overflow-auto rounded-md bg-neutral-950 p-4 font-mono text-xs leading-relaxed text-neutral-50"
+          // The drawer's scroll lock reads shift+wheel as vertical (on Linux and
+          // Windows it arrives as deltaY with no deltaX) and cancels it, so the
+          // sideways scroll is done here by hand.
+          onWheel={(event) => {
+            if (event.shiftKey && !event.deltaX) {
+              event.currentTarget.scrollLeft += event.deltaY;
+            }
+          }}
+        >
+          {snippet}
+        </pre>
+      )}
     </div>
   );
 }

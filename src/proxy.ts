@@ -45,9 +45,13 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(new URL("/", req.url));
   }
 
-  // Unauthenticated user trying to access protected route → redirect to /login
+  // Unauthenticated user trying to access protected route → redirect to /login.
+  // A Shopify-signed query (app launch or OAuth return, both carry `hmac`)
+  // rides along: the login page's ShopifyInstallNotice handles it there.
   if (!token && !isSignedOutRoute(pathname)) {
-    return NextResponse.redirect(new URL("/login", req.url));
+    const url = new URL("/login", req.url);
+    if (req.nextUrl.searchParams.has("hmac")) url.search = req.nextUrl.search;
+    return NextResponse.redirect(url);
   }
 
   // Onboarding not finished → the user is pinned to "/" where the onboarding
