@@ -657,7 +657,7 @@ export const TONE_SLIDERS: ToneSliderDef[] = [
   {
     key: "warmth",
     label: "Warmth",
-    minLabel: "Reserved",
+    minLabel: "Warm",
     maxLabel: "Warm",
     info: "How emotionally friendly replies feel. Low keeps it businesslike and neutral; high adds empathy and personal touches.",
   },
@@ -665,7 +665,7 @@ export const TONE_SLIDERS: ToneSliderDef[] = [
     key: "formality",
     label: "Formality",
     minLabel: "Casual",
-    maxLabel: "Formal",
+    maxLabel: "Casual",
     info: "The register of the language. Low sounds like a friend texting; high reads like professional correspondence.",
   },
   {
@@ -686,7 +686,7 @@ export const TONE_SLIDERS: ToneSliderDef[] = [
     key: "directness",
     label: "Directness",
     minLabel: "Gentle",
-    maxLabel: "Direct",
+    maxLabel: "Balanced",
     info: "How quickly the assistant gets to the point. Low cushions messages softly; high answers first and skips the padding.",
   },
 ];
@@ -715,7 +715,7 @@ export const ANSWER_LENGTH_CHOICES: readonly DescribedOption[] = [
 ];
 
 export const EMOJI_POLICY_CHOICES: readonly DescribedOption[] = [
-  { value: "none", label: "None", description: "Avoids emojis." },
+  { value: "none", label: "None", description: "Whenever it feels natural." },
   {
     value: "sparing",
     label: "Sparing",
@@ -762,7 +762,7 @@ export const EXCLAMATION_POLICY_CHOICES: readonly DescribedOption[] = [
   {
     value: "free",
     label: "Free",
-    description: "Unrestricted!",
+    description: "Big moments only.",
   },
 ];
 
