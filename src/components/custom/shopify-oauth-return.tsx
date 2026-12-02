@@ -1,46 +1,160 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 
-import { SHOPIFY_OAUTH_PENDING_KEY } from "@/lib/config";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { can } from "@/lib/access-rules";
+import {
+  SHOPIFY_INSTALL_FROM_SETTINGS_KEY,
+  SHOPIFY_OAUTH_PENDING_KEY,
+} from "@/lib/config";
+import {
+  forgetLaunch,
+  rememberLaunch,
+  shopifyQueryKind,
+  takeRememberedLaunch,
+} from "@/lib/shopify-install";
 import { useAppDispatch } from "@/redux/hooks";
 import {
   CompleteShopifyOauth,
   resetStartShopifyOauth,
+  StartShopifyOauth,
 } from "@/redux/api-slice/onboarding-slice";
 import { GetStores } from "@/redux/api-slice/stores-slice";
 
+/** Leave for Shopify's authorize page, noting we did. */
+function goToShopify(authorizeUrl: string) {
+  // The app is already installed, so Shopify answers the authorize hop
+  // straight away with a code and the return below runs.
+  sessionStorage.setItem(SHOPIFY_OAUTH_PENDING_KEY, "1");
+  window.location.assign(authorizeUrl);
+}
+
+/** Whether the page was opened with a Shopify query (launch or return). */
+function hasShopifyQuery() {
+  return shopifyQueryKind(new URLSearchParams(window.location.search)) !== null;
+}
+
 /**
- * Closes the Shopify OAuth loop from anywhere in the app: Shopify sends the
- * browser back with code/shop/state/hmac, this forwards that query to the
- * backend callback, strips it from the URL, then refreshes the session and
- * the store list. Also tells the user when they come back from Shopify
- * without finishing. Mounted in MainLayout — NOT in the onboarding drawer —
- * because connecting another store from Settings → Stores returns here too,
- * long after onboarding is over.
+ * Runs the Shopify connect from anywhere in the app, in two hops:
+ * 1. Launch: after the app install (or when it's opened from the Shopify
+ *    admin) Shopify opens our app URL with a signed shop/timestamp/hmac.
+ *    This sends that query to the backend, which verifies it and returns
+ *    Shopify's authorize URL; the browser goes there. A store already live
+ *    on the public app gets no URL and the user just stays here.
+ *    Only users who manage setup may connect, and a connect the user didn't
+ *    start in this tab (onboarding or Settings) is confirmed first, so
+ *    opening a client's Shopify admin can't silently connect their store
+ *    to this workspace. A launch whose session ran out mid-request is kept
+ *    and resumed here after the user logs in again.
+ * 2. Return: Shopify sends the browser back with code/shop/state/hmac. This
+ *    forwards that query to the backend callback (which only accepts the
+ *    user who started the connect), then refreshes the session and stores.
+ * Both strip their query from the URL. Also tells the user when they come
+ * back from Shopify without finishing. Mounted in MainLayout — NOT in the
+ * onboarding drawer — because connecting another store from Settings →
+ * Stores comes back here too, long after onboarding is over.
  */
 export function ShopifyOauthReturn() {
   const dispatch = useAppDispatch();
-  const { update } = useSession();
+  const { data: session, status, update } = useSession();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [confirm, setConfirm] = useState<{
+    shop: string;
+    authorizeUrl: string;
+  } | null>(null);
+  // Set when the user confirms: the page is leaving for Shopify, so closing
+  // the dialog must not reset the "Finishing" state.
+  const leaving = useRef(false);
 
   const search = searchParams?.toString() ?? "";
-  const isShopifyReturn = ["code", "shop", "state", "hmac"].every((key) =>
-    searchParams?.has(key),
-  );
+  const kind = shopifyQueryKind(searchParams);
   // The `state` is single-use server-side, so the callback must fire once —
   // not again on a re-render, and not on a refresh (hence the URL rewrite).
   const handled = useRef(false);
   useEffect(() => {
-    if (!isShopifyReturn || handled.current) return;
+    // Wait for the session: the permission check below needs it.
+    if (handled.current || status !== "authenticated") return;
+    // A launch kept when the session ran out mid-connect, resumed now that
+    // the user is back: it was started by this user, so no confirm.
+    const remembered = kind ? null : takeRememberedLaunch();
+    if (!kind && !remembered) return;
     handled.current = true;
+    const launchSearch = remembered ?? search;
+    // Read before clearing: the install started in this tab.
+    const startedHere =
+      !!remembered || !!sessionStorage.getItem(SHOPIFY_OAUTH_PENDING_KEY);
     sessionStorage.removeItem(SHOPIFY_OAUTH_PENDING_KEY);
-    router.replace(pathname ?? "/");
+    if (kind) router.replace(pathname ?? "/");
+
+    if (kind !== "return") {
+      // Read once: the flag only describes the install that just finished.
+      const fromSettings = !!sessionStorage.getItem(
+        SHOPIFY_INSTALL_FROM_SETTINGS_KEY,
+      );
+      sessionStorage.removeItem(SHOPIFY_INSTALL_FROM_SETTINGS_KEY);
+      if (!can(session?.user, "setup", { write: true })) {
+        toast.info("Only workspace owners and managers can connect a store", {
+          description:
+            "Ask your workspace owner to open StoreSignal from Shopify.",
+        });
+        return;
+      }
+      // Kept in case the session runs out mid-request: it is resumed here
+      // after the user logs in again.
+      rememberLaunch(launchSearch);
+      dispatch(
+        StartShopifyOauth({
+          // Every param Shopify signed, forwarded untouched for its HMAC.
+          launch: Object.fromEntries(new URLSearchParams(launchSearch)),
+          redirectToSetting: fromSettings,
+        }),
+      ).then((result) => {
+        if (StartShopifyOauth.rejected.match(result)) {
+          if (result.payload?.status !== 401) forgetLaunch();
+          return;
+        }
+        forgetLaunch();
+        const authorizeUrl = result.payload.authorize_url;
+        if (!authorizeUrl) {
+          // Already live on the public app. Opened from the Shopify admin,
+          // the user just stays here; from Settings → Connect Store, take
+          // them back there and say so.
+          if (fromSettings) {
+            toast.info("This Shopify store is already connected");
+            router.replace("/settings/store");
+          }
+          return;
+        }
+        // The owner finishing onboarding just installed the app themselves.
+        const onboarding =
+          session?.user?.onboarding_pending && session?.user?.is_staff;
+        if (startedHere || fromSettings || onboarding) {
+          goToShopify(authorizeUrl);
+          return;
+        }
+        setConfirm({
+          shop: new URLSearchParams(launchSearch).get("shop") ?? "this store",
+          authorizeUrl,
+        });
+      });
+      return;
+    }
+
     dispatch(CompleteShopifyOauth(search)).then((result) => {
       if (CompleteShopifyOauth.fulfilled.match(result)) {
         // Session first (onboarding step / accessible stores), then the
@@ -49,30 +163,66 @@ export function ShopifyOauthReturn() {
         dispatch(GetStores({}));
       }
     });
-  }, [isShopifyReturn, search, pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [kind, search, pathname, status]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Back from Shopify without its params: Shopify never redirects for a
-  // client ID that matches no app (it shows its own error page), so the
-  // user backed out. Runs after the effect above, which clears the flag
-  // on a real return. A Back either reloads the page (checked on mount) or
-  // restores it from the back/forward cache (`persisted`), spinner and all.
+  // Back from Shopify without its params: the user left the install or
+  // the authorize page without finishing. A Back either reloads the page
+  // (checked on mount) or restores it from the back/forward cache
+  // (`persisted`), spinner and all. A page opened WITH Shopify's params is
+  // a real return: the effect above handles it (once the session has
+  // loaded), so the flag is left for it.
   useEffect(() => {
     const cameBack = () => {
       if (!sessionStorage.getItem(SHOPIFY_OAUTH_PENDING_KEY)) return;
       sessionStorage.removeItem(SHOPIFY_OAUTH_PENDING_KEY);
+      sessionStorage.removeItem(SHOPIFY_INSTALL_FROM_SETTINGS_KEY);
       dispatch(resetStartShopifyOauth());
       toast.error("Your Shopify store wasn't connected", {
         description:
-          "If Shopify showed an error, the Client ID doesn't match your Shopify app. Check it and the store URL, then try again.",
+          "Install the StoreSignal app on Shopify and approve it, then you'll come back here.",
       });
     };
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) cameBack();
     };
-    cameBack();
+    if (!hasShopifyQuery()) cameBack();
     window.addEventListener("pageshow", onPageShow);
     return () => window.removeEventListener("pageshow", onPageShow);
   }, [dispatch]);
 
-  return null;
+  return (
+    <AlertDialog
+      open={confirm !== null}
+      onOpenChange={(open) => {
+        if (open) return;
+        setConfirm(null);
+        if (!leaving.current) dispatch(resetStartShopifyOauth());
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="break-all">
+            Connect {confirm?.shop}?
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            This Shopify store will be connected to the StoreSignal workspace
+            you are logged in to. Its products, orders and customers will be
+            read by this workspace.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              if (!confirm) return;
+              leaving.current = true;
+              goToShopify(confirm.authorizeUrl);
+            }}
+          >
+            Connect
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
 }
