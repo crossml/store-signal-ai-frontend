@@ -36,7 +36,7 @@ export default function BrandVoiceTonePresetSelector({
 }: BrandVoiceTonePresetSelectorProps) {
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="border-b bg-transparent">
         <CardTitle>Start from a preset</CardTitle>
         <CardDescription>
           Pick a starter voice. If the store already has a saved profile, the
