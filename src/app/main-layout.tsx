@@ -121,7 +121,6 @@ export default function MainLayout({
   const toggleSubSidebar = () =>
     setToggled({ atNarrow: startsHidden, hidden: !subSidebarHidden });
 
-  if (loggedInOnAuthPage) return null;
   if (authPage) {
     return <>{children}</>;
   }

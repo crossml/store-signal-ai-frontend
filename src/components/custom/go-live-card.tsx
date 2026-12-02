@@ -174,6 +174,7 @@ export function StoreSnippet({ store }: { store: OnboardingStore }) {
             <a href={store.embed_url} target="_blank" rel="noopener noreferrer">
               <IconExternalLink data-icon="inline-start" />
               Open Theme Editor
+              <span className="sr-only"> (opens in a new tab)</span>
             </a>
           </Button>
         ) : (
@@ -227,7 +228,7 @@ function WidgetLiveBadge({ live }: { live: boolean | null | undefined }) {
         ? (["success", "Live"] as const)
         : (["warning", "Not on yet"] as const);
   return (
-    <Badge variant="outline" className={BADGE_TONE_STYLES[tone]}>
+    <Badge variant="outline" role="status" className={BADGE_TONE_STYLES[tone]}>
       {label}
     </Badge>
   );
