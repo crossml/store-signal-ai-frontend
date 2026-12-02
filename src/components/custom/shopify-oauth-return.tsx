@@ -77,6 +77,8 @@ export function ShopifyOauthReturn() {
     shop: string;
     authorizeUrl: string;
   } | null>(null);
+  // Separate from `confirm`, so the title keeps the shop while it closes.
+  const [confirmOpen, setConfirmOpen] = useState(false);
   // Set when the user confirms: the page is leaving for Shopify, so closing
   // the dialog must not reset the "Finishing" state.
   const leaving = useRef(false);
@@ -89,23 +91,42 @@ export function ShopifyOauthReturn() {
   useEffect(() => {
     // Wait for the session: the permission check below needs it.
     if (handled.current || status !== "authenticated") return;
+    const userId = session?.user?.user_id ?? null;
+    if (session?.error) {
+      // Its refresh failed, so SessionGuard is signing the user out. Keep a
+      // launch, as it is, to resume once this same user logs in again.
+      if (kind === "launch") {
+        rememberLaunch({
+          search,
+          startedHere: !!sessionStorage.getItem(SHOPIFY_OAUTH_PENDING_KEY),
+          fromSettings: !!sessionStorage.getItem(
+            SHOPIFY_INSTALL_FROM_SETTINGS_KEY,
+          ),
+          userId,
+        });
+        sessionStorage.removeItem(SHOPIFY_OAUTH_PENDING_KEY);
+        sessionStorage.removeItem(SHOPIFY_INSTALL_FROM_SETTINGS_KEY);
+      }
+      return;
+    }
     // A launch kept when the session ran out mid-connect, resumed now that
-    // the user is back: it was started by this user, so no confirm.
-    const remembered = kind ? null : takeRememberedLaunch();
+    // the same user is back, as it was: confirm still asked if it was then.
+    const remembered = kind ? null : takeRememberedLaunch(userId);
     if (!kind && !remembered) return;
     handled.current = true;
-    const launchSearch = remembered ?? search;
+    const launchSearch = remembered?.search ?? search;
     // Read before clearing: the install started in this tab.
-    const startedHere =
-      !!remembered || !!sessionStorage.getItem(SHOPIFY_OAUTH_PENDING_KEY);
+    const startedHere = remembered
+      ? remembered.startedHere
+      : !!sessionStorage.getItem(SHOPIFY_OAUTH_PENDING_KEY);
     sessionStorage.removeItem(SHOPIFY_OAUTH_PENDING_KEY);
     if (kind) router.replace(pathname ?? "/");
 
     if (kind !== "return") {
       // Read once: the flag only describes the install that just finished.
-      const fromSettings = !!sessionStorage.getItem(
-        SHOPIFY_INSTALL_FROM_SETTINGS_KEY,
-      );
+      const fromSettings = remembered
+        ? remembered.fromSettings
+        : !!sessionStorage.getItem(SHOPIFY_INSTALL_FROM_SETTINGS_KEY);
       sessionStorage.removeItem(SHOPIFY_INSTALL_FROM_SETTINGS_KEY);
       if (!can(session?.user, "setup", { write: true })) {
         toast.info("Only workspace owners and managers can connect a store", {
@@ -116,7 +137,12 @@ export function ShopifyOauthReturn() {
       }
       // Kept in case the session runs out mid-request: it is resumed here
       // after the user logs in again.
-      rememberLaunch(launchSearch);
+      rememberLaunch({
+        search: launchSearch,
+        startedHere,
+        fromSettings,
+        userId,
+      });
       dispatch(
         StartShopifyOauth({
           // Every param Shopify signed, forwarded untouched for its HMAC.
@@ -151,6 +177,7 @@ export function ShopifyOauthReturn() {
           shop: new URLSearchParams(launchSearch).get("shop") ?? "this store",
           authorizeUrl,
         });
+        setConfirmOpen(true);
       });
       return;
     }
@@ -163,7 +190,7 @@ export function ShopifyOauthReturn() {
         dispatch(GetStores({}));
       }
     });
-  }, [kind, search, pathname, status]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [kind, search, pathname, status, session?.error]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Back from Shopify without its params: the user left the install or
   // the authorize page without finishing. A Back either reloads the page
@@ -192,10 +219,10 @@ export function ShopifyOauthReturn() {
 
   return (
     <AlertDialog
-      open={confirm !== null}
+      open={confirmOpen}
       onOpenChange={(open) => {
         if (open) return;
-        setConfirm(null);
+        setConfirmOpen(false);
         if (!leaving.current) dispatch(resetStartShopifyOauth());
       }}
     >

@@ -99,9 +99,21 @@ export async function finishShopifyInstall(
   }
 }
 
+/** A launch kept while a logged-in user's connect waits on a new login. */
+export type RememberedLaunch = {
+  /** Shopify's signed launch query. */
+  search: string;
+  /** The connect was started in this tab, so no confirm is needed. */
+  startedHere: boolean;
+  /** Started from Settings → Stores: go back there. */
+  fromSettings: boolean;
+  /** Who was connecting: only they may resume it. */
+  userId: number | null;
+};
+
 /** Keep a launch a logged-in user is connecting, in case their session ends. */
-export function rememberLaunch(search: string) {
-  sessionStorage.setItem(SHOPIFY_PENDING_LAUNCH_KEY, search);
+export function rememberLaunch(launch: RememberedLaunch) {
+  sessionStorage.setItem(SHOPIFY_PENDING_LAUNCH_KEY, JSON.stringify(launch));
 }
 
 /** Drop the kept launch: the connect went on (or failed for another reason). */
@@ -110,18 +122,41 @@ export function forgetLaunch() {
 }
 
 /**
- * The launch kept by `rememberLaunch`, handed out once, and only while
- * Shopify's signature on it is still accepted (the backend refuses older
- * launches anyway, so a stale one is dropped quietly).
+ * The launch kept by `rememberLaunch`, handed out once: only to the user who
+ * was connecting, and only while Shopify's signature on it is still
+ * accepted (the backend refuses older launches anyway).
  */
-export function takeRememberedLaunch(): string | null {
-  const search = sessionStorage.getItem(SHOPIFY_PENDING_LAUNCH_KEY);
+export function takeRememberedLaunch(
+  userId: number | null | undefined,
+): RememberedLaunch | null {
+  const raw = sessionStorage.getItem(SHOPIFY_PENDING_LAUNCH_KEY);
   forgetLaunch();
-  if (!search) return null;
-  const signedAt = Number(new URLSearchParams(search).get("timestamp"));
+  if (!raw) return null;
+  let launch: Partial<RememberedLaunch> | null = null;
+  try {
+    launch = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (
+    typeof launch?.search !== "string" ||
+    launch.userId == null ||
+    launch.userId !== userId
+  ) {
+    return null;
+  }
+  const signedAt = Number(new URLSearchParams(launch.search).get("timestamp"));
   const age = Date.now() / 1000 - signedAt;
-  return age > -SHOPIFY_LAUNCH_CLOCK_SKEW_SECONDS &&
-    age < SHOPIFY_LAUNCH_MAX_AGE_SECONDS
-    ? search
-    : null;
+  if (
+    age <= -SHOPIFY_LAUNCH_CLOCK_SKEW_SECONDS ||
+    age >= SHOPIFY_LAUNCH_MAX_AGE_SECONDS
+  ) {
+    return null;
+  }
+  return {
+    search: launch.search,
+    startedHere: !!launch.startedHere,
+    fromSettings: !!launch.fromSettings,
+    userId: launch.userId,
+  };
 }
