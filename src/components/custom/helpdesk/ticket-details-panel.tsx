@@ -869,9 +869,13 @@ export type TicketDetailsProps = TagProps & {
 function AssigneePicker({
   ticket,
   staff,
+  canAssign,
   isClosed,
   onAssign,
-}: Pick<TicketDetailsProps, "ticket" | "staff" | "isClosed" | "onAssign">) {
+}: Pick<
+  TicketDetailsProps,
+  "ticket" | "staff" | "canAssign" | "isClosed" | "onAssign"
+>) {
   const assignee = ticket.internal_assignee;
   return (
     <AssigneeSelect
@@ -890,7 +894,7 @@ function AssigneePicker({
       }))}
       currentAgent={assignee?.email ?? null}
       currentAgentName={assignee?.name}
-      disabled={isClosed}
+      disabled={!canAssign || isClosed}
       onReassign={(email) =>
         onAssign(staff.find((member) => member.email === email)?.id ?? null)
       }
@@ -1073,7 +1077,7 @@ function TicketTab(props: TicketDetailsProps) {
     </FieldRow>
   );
 
-  // Only owners and managers (who may reassign) see the assignee; agents don't.
+  // Only owners and managers (who can reassign) see the assignee; agents don't.
   const assigneeRow = props.canAssign ? (
     <FieldRow label="Assignee">
       <AssigneePicker {...props} />
