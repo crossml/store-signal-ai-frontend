@@ -23,9 +23,17 @@ async function handler(req: NextApiRequest, res: NextApiResponse<APIResponse>) {
       .json(createAPIResponse(false, "Method Not Allowed", null));
   }
 
+  const storeCode =
+    typeof req.query.store_code === "string" ? req.query.store_code : "";
+  if (!storeCode) {
+    return res
+      .status(400)
+      .json(createAPIResponse(false, "store_code is required", null));
+  }
+
   try {
-    const store_code = req.query.store_code as string | undefined;
-    const data = await getVocabulary(store_code ?? "");
+    // A store that hasn't saved this yet has no row: send {}, not null.
+    const data = (await getVocabulary(storeCode)) ?? {};
 
     return res
       .status(200)

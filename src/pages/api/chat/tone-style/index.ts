@@ -25,7 +25,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse<APIResponse>) {
 
   try {
     const store_code = req.query.store_code as string | undefined;
-    const data = await getToneStyle(store_code ?? "");
+    const data = (await getToneStyle(store_code ?? "")) ?? {};
 
     return res
       .status(200)
