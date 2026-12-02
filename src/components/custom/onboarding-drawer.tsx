@@ -55,6 +55,11 @@ export function OnboardingDrawer() {
   } = useAppSelector(
     (state) => state.GetOnboardingReducer.CompleteShopifyOauthState,
   );
+  // True from Shopify's post-install launch until the browser leaves for
+  // Shopify's authorize hop (it stays on through the redirect).
+  const { StartShopifyOauthIsLoading } = useAppSelector(
+    (state) => state.GetOnboardingReducer.StartShopifyOauthState,
+  );
 
   // Onboarding is the company admin's job; its endpoints are admin-only.
   if (!user?.onboarding_pending || !user.is_staff) return null;
@@ -69,9 +74,9 @@ export function OnboardingDrawer() {
     ? Math.max(sessionIndex, 1)
     : sessionIndex;
   const current = ONBOARDING_STEPS[currentIndex].value;
-  // The OAuth return itself is handled by ShopifyOauthReturn in the layout;
-  // this only renders the in-flight state it produces.
-  const finishing = CompleteShopifyOauthIsLoading;
+  // The launch and the OAuth return are handled by ShopifyOauthReturn in
+  // the layout; this only renders the in-flight state they produce.
+  const finishing = StartShopifyOauthIsLoading || CompleteShopifyOauthIsLoading;
 
   return (
     <Drawer open dismissible={false} repositionInputs={false}>
@@ -151,8 +156,8 @@ export function OnboardingDrawer() {
                 <CardHeader>
                   <CardTitle>Connect The Store</CardTitle>
                   <CardDescription>
-                    Choose your platform and point us at your store. You&apos;ll
-                    be sent to it to authorize access.
+                    Install the StoreSignal app on your Shopify store.
+                    You&apos;ll come back here to finish.
                   </CardDescription>
                 </CardHeader>
                 <CardContent>

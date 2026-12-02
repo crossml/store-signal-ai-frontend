@@ -97,6 +97,12 @@ export const FetchStoresList = createAsyncThunk(
   },
 );
 
+type WidgetScript = {
+  widget_key: string;
+  /** Theme editor link; set only for stores on the StoreSignal Shopify app. */
+  embed_url: string | null;
+};
+
 export const FetchWidgetScript = createAsyncThunk(
   "FetchWidgetScript",
   async (storeCode: string, thunkAPI) => {
@@ -105,17 +111,48 @@ export const FetchWidgetScript = createAsyncThunk(
         `${ENDPOINTS.storeWidgetInit()}?store_code=${storeCode}`,
         { useBackend: true },
       );
-      return response.data.data as { widget_key: string };
+      return response.data.data as WidgetScript;
     } catch (error) {
       const response = isAxiosError(error) ? error.response : undefined;
       const data = response?.data;
-      toast.error("Couldn't load the widget script.", {
+      toast.error("Couldn't load the install steps.", {
         description: data?.message || "Please try again later.",
       });
       return thunkAPI.rejectWithValue(
-        data || "Couldn't load the widget script.",
+        data || "Couldn't load the install steps.",
       );
     }
+  },
+);
+
+/** Whether a store's widget is live; null when it can't be told. */
+export const FetchWidgetStatus = createAsyncThunk<
+  boolean | null,
+  string,
+  {
+    state: {
+      GetStoresReducer: { WidgetLiveChecking: Record<string, boolean> };
+    };
+  }
+>(
+  "FetchWidgetStatus",
+  async (storeCode, thunkAPI) => {
+    try {
+      const response = await axiosInstance.get(
+        `${ENDPOINTS.storeWidgetStatus()}?store_code=${storeCode}`,
+        { useBackend: true },
+      );
+      return (response.data?.data?.live ?? null) as boolean | null;
+    } catch {
+      // A background check: no toast, the install steps still show.
+      return thunkAPI.rejectWithValue(null);
+    }
+  },
+  {
+    // One check per store at a time: no duplicates from several focus
+    // listeners, and no older answer landing after a newer one.
+    condition: (storeCode, { getState }) =>
+      !getState().GetStoresReducer.WidgetLiveChecking[storeCode],
   },
 );
 
@@ -160,8 +197,12 @@ const StoresSlice = createSlice({
       FetchWidgetScriptIsLoading: false,
       FetchWidgetScriptIsSuccess: false,
       FetchWidgetScriptIsError: null as null | string | object,
-      FetchWidgetScriptData: null as { widget_key: string } | null,
+      FetchWidgetScriptData: null as WidgetScript | null,
     },
+    // Widget live per store code; a code not in here is still being checked.
+    WidgetLive: {} as Record<string, boolean | null>,
+    // Store codes with a widget check in flight.
+    WidgetLiveChecking: {} as Record<string, boolean>,
     DeactivateStoreState: {
       DeactivateStoreIsLoading: false,
       DeactivateStoreIsSuccess: false,
@@ -230,6 +271,18 @@ const StoresSlice = createSlice({
         state.FetchWidgetScriptState.FetchWidgetScriptIsLoading = false;
         state.FetchWidgetScriptState.FetchWidgetScriptIsError =
           action.payload as string | object;
+      })
+      .addCase(FetchWidgetStatus.pending, (state, action) => {
+        state.WidgetLiveChecking[action.meta.arg] = true;
+      })
+      .addCase(FetchWidgetStatus.fulfilled, (state, action) => {
+        state.WidgetLiveChecking[action.meta.arg] = false;
+        state.WidgetLive[action.meta.arg] = action.payload;
+      })
+      .addCase(FetchWidgetStatus.rejected, (state, action) => {
+        state.WidgetLiveChecking[action.meta.arg] = false;
+        // Keep an earlier answer; else stop showing "Checking".
+        state.WidgetLive[action.meta.arg] ??= null;
       })
       .addCase(DeactivateStore.pending, (state) => {
         state.DeactivateStoreState.DeactivateStoreIsLoading = true;

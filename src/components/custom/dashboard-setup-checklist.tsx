@@ -87,7 +87,7 @@ const STEP_DESCRIPTION: Record<
   string
 > = {
   widget_live:
-    "Paste the widget script into your Shopify theme (layout/theme.liquid, just before </body>) so the chat widget shows on your storefront.",
+    "Turn on the StoreSignal chat in your Shopify theme editor so the chat widget shows on your storefront.",
   brand_voice:
     "Name your assistant and pick how it sounds. Until then it uses the default name and the Customer Support preset.",
   knowledge:
@@ -95,6 +95,11 @@ const STEP_DESCRIPTION: Record<
   social:
     "Sign in with Meta to connect Facebook, Instagram and WhatsApp. You choose which accounts to connect in the Meta window.",
 };
+
+// The go-live line for a store not on the StoreSignal Shopify app (an old
+// custom-app store or another platform): it adds the widget script.
+const WIDGET_LIVE_SCRIPT_DESCRIPTION =
+  "Add the StoreSignal widget script to your store so the chat widget shows on your storefront.";
 
 /** The extra line a finished step shows under its description. */
 const STEP_DONE_DETAIL: Record<
@@ -505,7 +510,9 @@ export function DashboardSetupChecklist() {
                       <p className="mt-0.5 text-sm font-medium text-muted-foreground">
                         {key === "connected"
                           ? `Connect your ${platformLabel} store so the assistant can read your products, orders and customers.`
-                          : STEP_DESCRIPTION[key]}
+                          : key === "widget_live" && !checklist.store.embed_url
+                            ? WIDGET_LIVE_SCRIPT_DESCRIPTION
+                            : STEP_DESCRIPTION[key]}
                       </p>
                       {key === "knowledge" && (
                         <KnowledgeImportNote
@@ -536,7 +543,7 @@ export function DashboardSetupChecklist() {
                         className={doneActionClass}
                         onClick={() => setScriptOpen(true)}
                       >
-                        View Script
+                        View Install Steps
                       </button>
                     )}
                     {step.done && key === "brand_voice" && (
@@ -581,7 +588,7 @@ export function DashboardSetupChecklist() {
                           size="sm"
                           onClick={() => setScriptOpen(true)}
                         >
-                          Get Widget Script
+                          Install Widget
                         </Button>
                       )}
                       {key === "knowledge" && (
@@ -630,9 +637,9 @@ export function DashboardSetupChecklist() {
       <Dialog open={scriptOpen} onOpenChange={setScriptOpen}>
         <DialogContent className="max-h-[calc(100svh-2rem)] grid-rows-[auto_minmax(0,1fr)] overflow-hidden sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>Widget Script</DialogTitle>
+            <DialogTitle>Install The Widget</DialogTitle>
             <DialogDescription>
-              Add this to the storefront so the chat widget loads.
+              Add the chat widget to the storefront so it loads.
             </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 overflow-y-auto">
