@@ -19,8 +19,8 @@ import {
 
 /**
  * "Get widget script" from a row on Settings → Stores: fetches the store's
- * widget key and shows the same embed block the onboarding go-live step
- * uses, copy button included.
+ * widget key (and theme editor link, for stores on the StoreSignal Shopify
+ * app) and shows the same install steps the onboarding go-live step uses.
  */
 export function StoreWidgetScriptDialog({
   store,
@@ -47,14 +47,14 @@ export function StoreWidgetScriptDialog({
           pushed the close button and the end of the code off screen. */}
       <DialogContent className="max-h-[calc(100svh-2rem)] grid-rows-[auto_minmax(0,1fr)] overflow-hidden sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Widget Script</DialogTitle>
+          <DialogTitle>Install The Widget</DialogTitle>
           <DialogDescription>
-            Add this to the storefront so the chat widget loads.
+            Add the chat widget to the storefront so it loads.
           </DialogDescription>
         </DialogHeader>
         <div className="min-h-0 overflow-y-auto">
           {FetchWidgetScriptIsLoading || !store ? (
-            <LoadingState label="Loading widget script…" />
+            <LoadingState label="Loading install steps…" />
           ) : FetchWidgetScriptData ? (
             <StoreSnippet
               store={{
@@ -62,6 +62,7 @@ export function StoreWidgetScriptDialog({
                 name: store.name,
                 platform: store.platform ?? "",
                 widget_key: FetchWidgetScriptData.widget_key,
+                embed_url: FetchWidgetScriptData.embed_url,
               }}
             />
           ) : null}

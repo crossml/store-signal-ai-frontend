@@ -97,6 +97,12 @@ export const FetchStoresList = createAsyncThunk(
   },
 );
 
+type WidgetScript = {
+  widget_key: string;
+  /** Theme editor link; set only for stores on the StoreSignal Shopify app. */
+  embed_url: string | null;
+};
+
 export const FetchWidgetScript = createAsyncThunk(
   "FetchWidgetScript",
   async (storeCode: string, thunkAPI) => {
@@ -105,15 +111,15 @@ export const FetchWidgetScript = createAsyncThunk(
         `${ENDPOINTS.storeWidgetInit()}?store_code=${storeCode}`,
         { useBackend: true },
       );
-      return response.data.data as { widget_key: string };
+      return response.data.data as WidgetScript;
     } catch (error) {
       const response = isAxiosError(error) ? error.response : undefined;
       const data = response?.data;
-      toast.error("Couldn't load the widget script.", {
+      toast.error("Couldn't load the install steps.", {
         description: data?.message || "Please try again later.",
       });
       return thunkAPI.rejectWithValue(
-        data || "Couldn't load the widget script.",
+        data || "Couldn't load the install steps.",
       );
     }
   },
@@ -160,7 +166,7 @@ const StoresSlice = createSlice({
       FetchWidgetScriptIsLoading: false,
       FetchWidgetScriptIsSuccess: false,
       FetchWidgetScriptIsError: null as null | string | object,
-      FetchWidgetScriptData: null as { widget_key: string } | null,
+      FetchWidgetScriptData: null as WidgetScript | null,
     },
     DeactivateStoreState: {
       DeactivateStoreIsLoading: false,

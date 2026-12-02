@@ -11,6 +11,10 @@ const LOCAL_BASE_URL = process.env.NEXT_PUBLIC_FRONTEND_URL || "";
 
 export type APITarget = "django" | "local";
 
+// Shopify's OAuth callback, finished with a session (connect) or without one
+// (install from Shopify).
+const SHOPIFY_OAUTH_CALLBACK_PATH = "/store/shopify/oauth/callback/";
+
 /**
  * Build an API URL against the requested backend.
  *  - target "django": the Django backend.
@@ -95,9 +99,18 @@ export const ENDPOINTS = {
   // Shopify connect (Django, OAuth). Start returns the consent URL to send
   // the browser to; Shopify then redirects back to this app with
   // code/shop/state/hmac/timestamp, which the callback GET forwards verbatim
-  // (the HMAC covers every param) — no auth header, tenant comes from `state`.
+  // (the HMAC covers every param). The user's token goes with it: only the
+  // user who started a connect may finish it.
+  // Shopify's install page for the public app, built by the backend from
+  // the app's client id (so each environment uses its own app).
+  shopifyInstallLink: () => "/store/shopify/install/link/",
   shopifyOauthStart: () => "/store/shopify/oauth/start/",
-  shopifyOauthCallback: () => "/store/shopify/oauth/callback/",
+  shopifyOauthCallback: () => SHOPIFY_OAUTH_CALLBACK_PATH,
+  // Install from Shopify with no StoreSignal session: public, absolute URLs.
+  shopifyInstallStart: () =>
+    createAPIUrl("/store/shopify/install/start/", "django"),
+  shopifyInstallCallback: () =>
+    createAPIUrl(SHOPIFY_OAUTH_CALLBACK_PATH, "django"),
   // Company onboarding (Django, company admin). GET (needs useBackend) is the
   // step + connected stores with their widget keys; PATCH sets
   // `onboarding_step` to "brand_voice", "completed" or "skipped".
@@ -800,6 +813,12 @@ export type OnboardingStep = (typeof ONBOARDING_STEPS)[number]["value"];
 // Where the widget embed code goes, per platform, shown as numbered steps
 // beside the snippet.
 export const WIDGET_INSTALL_STEPS = {
+  // Stores on the StoreSignal Shopify app: the chat is a theme app embed.
+  shopifyEmbed: [
+    "Click Open Theme Editor. Shopify opens your live theme with the StoreSignal chat switched on.",
+    "Check that the chat bubble shows in the preview, then click Save.",
+  ],
+  // Stores on their own custom Shopify app (connected before the public app).
   shopify: [
     "In your Shopify admin, open Online Store → Themes.",
     "On your live theme, choose Edit code.",
@@ -826,7 +845,7 @@ export const STORE_PLATFORMS = [
     label: "Shopify",
     icon: "/shopify.svg",
     description:
-      "Connect with your store alias. We'll send you to Shopify to authorize access.",
+      "Install the StoreSignal app on your Shopify store. You'll come back here when it's done.",
   },
   // Magento is commented out until its connect flow ships.
   // {
@@ -840,15 +859,19 @@ export const STORE_PLATFORMS = [
 
 export type StorePlatform = (typeof STORE_PLATFORMS)[number]["value"];
 
-// Same formats the backend's ShopifyOAuthStartSerializer enforces: the client
-// ID is 32 hex chars; the secret is shpss_ + 32 hex chars, or 32 hex chars
-// in the legacy format.
-export const SHOPIFY_CLIENT_ID_RE = /^[0-9a-fA-F]{32}$/;
-export const SHOPIFY_CLIENT_SECRET_RE =
-  /^(shpss_[0-9a-fA-F]{32}|[0-9a-fA-F]{32})$/;
-// Longest value each accepts, so the inputs stop taking characters there.
-export const SHOPIFY_CLIENT_ID_MAX_LENGTH = 32;
-export const SHOPIFY_CLIENT_SECRET_MAX_LENGTH = 38;
+// The signed params Shopify adds when it opens our app after an install (or
+// from the Shopify admin). No `code` among them, unlike the OAuth return.
+export const SHOPIFY_LAUNCH_PARAMS = ["shop", "timestamp", "hmac"] as const;
+
+// How long Shopify's signature on a launch is accepted (the backend's
+// SHOPIFY_LAUNCH_MAX_AGE_SECONDS).
+export const SHOPIFY_LAUNCH_MAX_AGE_SECONDS = 600;
+// Our clock may run a little behind Shopify's (backend allows the same).
+export const SHOPIFY_LAUNCH_CLOCK_SKEW_SECONDS = 60;
+
+// sessionStorage flag: the install started from Settings → Stores, so the
+// connect that follows returns there instead of to onboarding.
+export const SHOPIFY_INSTALL_FROM_SETTINGS_KEY = "shopifyInstallFromSettings";
 
 // Signup field limits, the same as the backend's register serializers; the
 // inputs stop taking characters there.
@@ -863,6 +886,15 @@ export const AGENT_NAME_MAX_LENGTH = 100;
 // sessionStorage flag set right before the hop to Shopify and cleared when
 // Shopify sends the user back; still set means they came back on their own.
 export const SHOPIFY_OAUTH_PENDING_KEY = "shopifyOauthPending";
+
+// sessionStorage flag set right before a logged-out install leaves for
+// Shopify's authorize page; still set on the login page means they came back
+// without finishing.
+export const SHOPIFY_INSTALL_PENDING_KEY = "shopifyInstallPending";
+
+// sessionStorage copy of a launch being connected by a logged-in user: when
+// their session runs out mid-connect, the login page picks it up.
+export const SHOPIFY_PENDING_LAUNCH_KEY = "shopifyPendingLaunch";
 
 export const SocialAIPlatformOptions: {
   readonly [key: string]: { label: string; icon: Icon; color: string };

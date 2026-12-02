@@ -15,7 +15,7 @@ import {
   AlertDialogTitle,
   AlertDialogAction,
 } from "@/components/ui/alert-dialog";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -211,8 +211,8 @@ export default function SettingsStore() {
           <DialogHeader>
             <DialogTitle>Connect A Store</DialogTitle>
             <DialogDescription>
-              Choose your platform and point us at your store. You&apos;ll be
-              sent to it to authorize access, then land back here.
+              Install the StoreSignal app on your Shopify store. You&apos;ll
+              land back here when it&apos;s done.
             </DialogDescription>
           </DialogHeader>
           <StoreSetupForm redirectToSetting />
