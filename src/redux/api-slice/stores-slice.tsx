@@ -126,19 +126,33 @@ export const FetchWidgetScript = createAsyncThunk(
 );
 
 /** Whether a store's widget is live; null when it can't be told. */
-export const FetchWidgetStatus = createAsyncThunk(
+export const FetchWidgetStatus = createAsyncThunk<
+  boolean | null,
+  string,
+  {
+    state: {
+      GetStoresReducer: { WidgetLiveChecking: Record<string, boolean> };
+    };
+  }
+>(
   "FetchWidgetStatus",
-  async (storeCode: string, thunkAPI) => {
+  async (storeCode, thunkAPI) => {
     try {
       const response = await axiosInstance.get(
         `${ENDPOINTS.storeWidgetStatus()}?store_code=${storeCode}`,
         { useBackend: true },
       );
-      return response.data.data as { code: string; live: boolean | null };
+      return (response.data?.data?.live ?? null) as boolean | null;
     } catch {
       // A background check: no toast, the install steps still show.
       return thunkAPI.rejectWithValue(null);
     }
+  },
+  {
+    // One check per store at a time: no duplicates from several focus
+    // listeners, and no older answer landing after a newer one.
+    condition: (storeCode, { getState }) =>
+      !getState().GetStoresReducer.WidgetLiveChecking[storeCode],
   },
 );
 
@@ -187,6 +201,8 @@ const StoresSlice = createSlice({
     },
     // Widget live per store code; a code not in here is still being checked.
     WidgetLive: {} as Record<string, boolean | null>,
+    // Store codes with a widget check in flight.
+    WidgetLiveChecking: {} as Record<string, boolean>,
     DeactivateStoreState: {
       DeactivateStoreIsLoading: false,
       DeactivateStoreIsSuccess: false,
@@ -256,10 +272,15 @@ const StoresSlice = createSlice({
         state.FetchWidgetScriptState.FetchWidgetScriptIsError =
           action.payload as string | object;
       })
+      .addCase(FetchWidgetStatus.pending, (state, action) => {
+        state.WidgetLiveChecking[action.meta.arg] = true;
+      })
       .addCase(FetchWidgetStatus.fulfilled, (state, action) => {
-        state.WidgetLive[action.payload.code] = action.payload.live;
+        state.WidgetLiveChecking[action.meta.arg] = false;
+        state.WidgetLive[action.meta.arg] = action.payload;
       })
       .addCase(FetchWidgetStatus.rejected, (state, action) => {
+        state.WidgetLiveChecking[action.meta.arg] = false;
         // Keep an earlier answer; else stop showing "Checking".
         state.WidgetLive[action.meta.arg] ??= null;
       })
