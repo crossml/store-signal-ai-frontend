@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getToken } from "next-auth/jwt";
 
-import { isPublicRoute, isSignedOutRoute } from "@/lib/auth-routes";
+import { isSignedOutRoute } from "@/lib/auth-routes";
 import { isDisabledRoute } from "@/lib/disabled-routes";
 
 // Next.js 16 renamed Middleware → Proxy (see node_modules/next/dist/docs/.../proxy.md).
@@ -32,11 +32,6 @@ export async function proxy(req: NextRequest) {
         { status: 401 },
       );
     }
-    return NextResponse.next();
-  }
-
-  // Password reset links work signed in or not (see auth-routes).
-  if (isPublicRoute(pathname)) {
     return NextResponse.next();
   }
 

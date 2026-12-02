@@ -92,6 +92,9 @@ export const ENDPOINTS = {
   fetchStoresDirectory: () => "/store/list/",
   // The store's widget key, for showing its embed script after onboarding.
   storeWidgetInit: () => "/store/widget-init/",
+  // Whether a store's widget is live (Shopify app stores: read from the
+  // live theme), for the install steps.
+  storeWidgetStatus: () => "/store/widget-status/",
   // Detail route for one store; PATCH { is_active: false } deactivates it.
   // NOTE: endpoint is still being finalised by the backend dev; adjust the
   // path here once it's confirmed.
@@ -817,6 +820,7 @@ export const WIDGET_INSTALL_STEPS = {
   shopifyEmbed: [
     "Click Open Theme Editor. Shopify opens your live theme with the StoreSignal chat switched on.",
     "Check that the chat bubble shows in the preview, then click Save.",
+    "Come back to this tab. It shows Live once the chat is on.",
   ],
   // Stores on their own custom Shopify app (connected before the public app).
   shopify: [

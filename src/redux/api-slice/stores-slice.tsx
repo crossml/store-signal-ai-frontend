@@ -125,6 +125,23 @@ export const FetchWidgetScript = createAsyncThunk(
   },
 );
 
+/** Whether a store's widget is live; null when it can't be told. */
+export const FetchWidgetStatus = createAsyncThunk(
+  "FetchWidgetStatus",
+  async (storeCode: string, thunkAPI) => {
+    try {
+      const response = await axiosInstance.get(
+        `${ENDPOINTS.storeWidgetStatus()}?store_code=${storeCode}`,
+        { useBackend: true },
+      );
+      return response.data.data as { code: string; live: boolean | null };
+    } catch {
+      // A background check: no toast, the install steps still show.
+      return thunkAPI.rejectWithValue(null);
+    }
+  },
+);
+
 export const DeactivateStore = createAsyncThunk(
   "DeactivateStore",
   async ({ code, name }: { code: string; name: string }, thunkAPI) => {
@@ -168,6 +185,8 @@ const StoresSlice = createSlice({
       FetchWidgetScriptIsError: null as null | string | object,
       FetchWidgetScriptData: null as WidgetScript | null,
     },
+    // Widget live per store code; a code not in here is still being checked.
+    WidgetLive: {} as Record<string, boolean | null>,
     DeactivateStoreState: {
       DeactivateStoreIsLoading: false,
       DeactivateStoreIsSuccess: false,
@@ -236,6 +255,13 @@ const StoresSlice = createSlice({
         state.FetchWidgetScriptState.FetchWidgetScriptIsLoading = false;
         state.FetchWidgetScriptState.FetchWidgetScriptIsError =
           action.payload as string | object;
+      })
+      .addCase(FetchWidgetStatus.fulfilled, (state, action) => {
+        state.WidgetLive[action.payload.code] = action.payload.live;
+      })
+      .addCase(FetchWidgetStatus.rejected, (state, action) => {
+        // Keep an earlier answer; else stop showing "Checking".
+        state.WidgetLive[action.meta.arg] ??= null;
       })
       .addCase(DeactivateStore.pending, (state) => {
         state.DeactivateStoreState.DeactivateStoreIsLoading = true;
