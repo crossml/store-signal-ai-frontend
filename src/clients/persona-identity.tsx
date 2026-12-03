@@ -40,7 +40,14 @@ import {
 } from "@/redux/api-slice/brand-voice-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { formikErrorsFromZod, applyServerFieldErrors } from "@/lib/form-errors";
-import { AGENT_NAME_MAX_LENGTH, SELF_REFERENCE_OPTIONS } from "@/lib/config";
+import {
+  AGENT_BACKSTORY_MAX_LENGTH,
+  AGENT_EMAIL_SIGNATURE_MAX_LENGTH,
+  AGENT_NAME_MAX_LENGTH,
+  AGENT_ROLE_MAX_LENGTH,
+  SELF_REFERENCE_OPTIONS,
+} from "@/lib/config";
+import { cn } from "@/lib/utils";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 // Validation schema for the form using Zod
@@ -66,10 +73,25 @@ const validationSchema = z.object({
     .string("Role description is required")
     .trim()
     .min(1, "Role description is required")
-    .max(160),
+    .max(
+      AGENT_ROLE_MAX_LENGTH,
+      `Role description must not exceed ${AGENT_ROLE_MAX_LENGTH} characters.`,
+    ),
   self_reference: z.enum(["i", "we"]).default("i"),
-  email_signature: z.string().max(255).optional(),
-  backstory: z.string().max(500).optional(),
+  email_signature: z
+    .string()
+    .max(
+      AGENT_EMAIL_SIGNATURE_MAX_LENGTH,
+      `Email sign-off must not exceed ${AGENT_EMAIL_SIGNATURE_MAX_LENGTH} characters.`,
+    )
+    .optional(),
+  backstory: z
+    .string()
+    .max(
+      AGENT_BACKSTORY_MAX_LENGTH,
+      `Backstory must not exceed ${AGENT_BACKSTORY_MAX_LENGTH} characters.`,
+    )
+    .optional(),
 });
 
 const initialValues: PersonaIdentityData = {
@@ -96,6 +118,47 @@ const FIELD_LABEL = {
 } as const satisfies Partial<Record<keyof PersonaIdentityData, string>>;
 
 const PERSONA_STEPS = Object.keys(FIELD_LABEL) as (keyof typeof FIELD_LABEL)[];
+
+/** The asterisk on a required field's label. */
+function RequiredMark() {
+  return (
+    <span className="-ml-1 text-destructive" aria-hidden>
+      *
+    </span>
+  );
+}
+
+/**
+ * A field's description with its character count on the right, e.g.
+ * "12/100". Typing stops at the limit; the count turns red there so the stop
+ * doesn't look like the field froze. Give the field `aria-describedby={id}`.
+ */
+function DescriptionWithCount({
+  id,
+  length,
+  max,
+  children,
+}: {
+  id: string;
+  length: number;
+  max: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <FieldDescription>{children}</FieldDescription>
+      <p
+        id={id}
+        className={cn(
+          "shrink-0 text-xs text-muted-foreground tabular-nums",
+          length >= max && "text-destructive",
+        )}
+      >
+        {length}/{max}
+      </p>
+    </div>
+  );
+}
 
 export default function PersonaIdentity() {
   const dispatch = useAppDispatch();
@@ -194,6 +257,7 @@ export default function PersonaIdentity() {
                 <Field className="gap-2">
                   <FieldLabel htmlFor="agent-name">
                     {FIELD_LABEL.name}
+                    <RequiredMark />
                   </FieldLabel>
                   <Input
                     id="agent-name"
@@ -203,11 +267,17 @@ export default function PersonaIdentity() {
                     onBlur={formik.handleBlur}
                     placeholder="Ellie"
                     maxLength={AGENT_NAME_MAX_LENGTH}
+                    aria-required
+                    aria-describedby="agent-name-count"
                   />
-                  <FieldDescription>
+                  <DescriptionWithCount
+                    id="agent-name-count"
+                    length={(formik.values.name ?? "").length}
+                    max={AGENT_NAME_MAX_LENGTH}
+                  >
                     A persona name feels like a teammate; your brand name sounds
                     like the company.
-                  </FieldDescription>
+                  </DescriptionWithCount>
                   {formik.touched.name && formik.errors.name && (
                     <p className="text-xs text-destructive">
                       {formik.errors.name}
@@ -218,6 +288,7 @@ export default function PersonaIdentity() {
                 <Field className="gap-2">
                   <FieldLabel htmlFor="role-description">
                     {FIELD_LABEL.role_description}
+                    <RequiredMark />
                   </FieldLabel>
                   <Input
                     id="role-description"
@@ -226,11 +297,18 @@ export default function PersonaIdentity() {
                     onChange={formik.handleChange}
                     onBlur={formik.handleBlur}
                     placeholder="A friendly product expert who knows our catalog inside out"
+                    maxLength={AGENT_ROLE_MAX_LENGTH}
+                    aria-required
+                    aria-describedby="role-description-count"
                   />
-                  <FieldDescription>
+                  <DescriptionWithCount
+                    id="role-description-count"
+                    length={(formik.values.role_description ?? "").length}
+                    max={AGENT_ROLE_MAX_LENGTH}
+                  >
                     One sentence about the job. It shapes how helpful and how
                     pushy the assistant is.
-                  </FieldDescription>
+                  </DescriptionWithCount>
                   {formik.touched.role_description &&
                     formik.errors.role_description && (
                       <p className="text-xs text-destructive">
@@ -300,10 +378,16 @@ export default function PersonaIdentity() {
                     placeholder="Ellie has helped thousands of shoppers pick the right product. Warm and knowledgeable, she gives honest recommendations without the hard sell."
                     rows={3}
                     className="min-h-18"
+                    maxLength={AGENT_BACKSTORY_MAX_LENGTH}
+                    aria-describedby="backstory-count"
                   />
-                  <FieldDescription>
+                  <DescriptionWithCount
+                    id="backstory-count"
+                    length={(formik.values.backstory ?? "").length}
+                    max={AGENT_BACKSTORY_MAX_LENGTH}
+                  >
                     Optional. Write it in the same voice you picked above.
-                  </FieldDescription>
+                  </DescriptionWithCount>
                   {formik.touched.backstory && formik.errors.backstory && (
                     <p className="text-xs text-destructive">
                       {formik.errors.backstory}
@@ -324,13 +408,19 @@ export default function PersonaIdentity() {
                     value={formik.values.email_signature ?? ""}
                     onChange={formik.handleChange}
                     onBlur={formik.handleBlur}
-                    placeholder="Warmly, Ellie — Customer Care Team"
+                    placeholder="Warmly, Ellie — Care Team"
                     rows={1}
                     className="min-h-9"
+                    maxLength={AGENT_EMAIL_SIGNATURE_MAX_LENGTH}
+                    aria-describedby="email-signature-count"
                   />
-                  <FieldDescription>
+                  <DescriptionWithCount
+                    id="email-signature-count"
+                    length={(formik.values.email_signature ?? "").length}
+                    max={AGENT_EMAIL_SIGNATURE_MAX_LENGTH}
+                  >
                     Added to email replies only. Chat and WhatsApp skip it.
-                  </FieldDescription>
+                  </DescriptionWithCount>
                   {formik.touched.email_signature &&
                     formik.errors.email_signature && (
                       <p className="text-xs text-destructive">
@@ -341,9 +431,9 @@ export default function PersonaIdentity() {
               </CardContent>
             </Card>
           </div>
-          {/* Docked beside the form from `lg`; below that it opens in a
-              modal from the Preview button instead of sitting at the bottom
-              of the page. */}
+          {/* Docked beside the form from `desktop`; below that it opens in
+              a modal from the Preview button in the save bar instead of
+              sitting at the bottom of the page. */}
           <div className="hidden desktop:mr-4 desktop:block">
             <PersonaIdentityLivePreview
               name={formik.values.name}
@@ -351,19 +441,31 @@ export default function PersonaIdentity() {
               selfReference={formik.values.self_reference}
             />
           </div>
-          <PreviewModalButton title="Persona summary" className="bottom-20">
-            <PersonaIdentityLivePreview
-              name={formik.values.name}
-              roleDescription={formik.values.role_description}
-              selfReference={formik.values.self_reference}
-            />
-          </PreviewModalButton>
 
-          <div className="fixed right-0 bottom-4 left-0 z-[5] flex items-center justify-end border-t border-border bg-background px-4 py-3 transition-[left] duration-200 ease-linear md:left-[var(--sidebar-gap-width,var(--sidebar-width-icon))] desktop:pr-8">
+          {/* Flush with the bottom edge, so no content shows below it, and
+              padded like the Tone & Style save bar so the buttons sit in
+              its middle and above a phone's home indicator. */}
+          <div className="fixed right-0 bottom-0 left-0 z-[5] flex items-center gap-3 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-[left] duration-200 ease-linear md:left-[var(--sidebar-gap-width,var(--sidebar-width-icon))] desktop:pr-8">
+            {/* Left of the bar, and only below `desktop`, where the
+                summary isn't docked beside the form. */}
+            <PreviewModalButton title="Persona summary" floating={false}>
+              <PersonaIdentityLivePreview
+                name={formik.values.name}
+                roleDescription={formik.values.role_description}
+                selfReference={formik.values.self_reference}
+              />
+            </PreviewModalButton>
             <Button
               type="submit"
               size="lg"
-              disabled={CreatePersonaIdentityIsLoading}
+              className="ml-auto"
+              // Off until something changed, and while anything is invalid
+              // (Name or Role empty included).
+              disabled={
+                CreatePersonaIdentityIsLoading ||
+                !formik.dirty ||
+                !formik.isValid
+              }
             >
               {CreatePersonaIdentityIsLoading ? (
                 <Spinner data-icon="inline-start" />
