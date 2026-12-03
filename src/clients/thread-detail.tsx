@@ -604,7 +604,21 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
   // response while a new one is in flight — right for a refetch, wrong on
   // navigation, where it left the last thread's customer, summary and score
   // on screen under the new thread's URL as though they were its own.
+  //
+  // The same goes for a company switch: what Redux holds then is this id as
+  // the previous company saw it. If the new company's request is rejected
+  // (another company's thread is "Invalid thread ID") it stays in Redux, and
+  // would keep the thread on screen and stop the redirect below.
+  const [detailsStoreCode, setDetailsStoreCode] = useState(storeCode);
+  const [previousStoreDetails, setPreviousStoreDetails] = useState<
+    typeof FetchThreadDetailsData | null
+  >(null);
+  if (storeCode !== detailsStoreCode) {
+    setDetailsStoreCode(storeCode);
+    setPreviousStoreDetails(FetchThreadDetailsData);
+  }
   const isThisThread =
+    FetchThreadDetailsData !== previousStoreDetails &&
     FetchThreadDetailsData?.id?.toLowerCase() === threadId.toLowerCase();
   const details = isThisThread ? FetchThreadDetailsData : null;
   // The thread's own request is still out — or what is in the store belongs
@@ -622,8 +636,9 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
   }, [details?.is_active, router, threadId]);
 
   // This page's thread request finished without a thread: it failed (a
-  // malformed id answers 400 "Invalid thread ID") or came back empty (an unknown or other
-  // store's id answers `{}`). Nothing to show, so back to the list.
+  // malformed id answers 400, an unknown or other store's id 404, both
+  // "Invalid thread ID", which the thunk shows as a toast). Nothing to show,
+  // so back to the list.
   // Only after this page's own request: the slice's flags outlive the
   // request that set them, and would otherwise bounce the next thread opened.
   useEffect(() => {

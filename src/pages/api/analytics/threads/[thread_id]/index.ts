@@ -51,6 +51,20 @@ async function handler(req: NextApiRequest, res: NextApiResponse<APIResponse>) {
 
   const data = await get_thread_details(thread_id as string, limit, storeCode);
 
+  // No such thread in the selected store: an unknown id, or one from another
+  // company (e.g. a thread left open while switching company). Not a success.
+  if (!("id" in data)) {
+    return res
+      .status(404)
+      .json(
+        createAPIResponse(
+          false,
+          "Invalid thread ID. Check the link and try again.",
+          {},
+        ),
+      );
+  }
+
   return res
     .status(200)
     .json(
