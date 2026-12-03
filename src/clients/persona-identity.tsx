@@ -131,6 +131,38 @@ function RequiredMark() {
   );
 }
 
+/**
+ * A field's description with its character count on the right, e.g.
+ * "12/100". Typing stops at the limit; the count turns red there so the stop
+ * doesn't look like the field froze. Give the field `aria-describedby={id}`.
+ */
+function DescriptionWithCount({
+  id,
+  length,
+  max,
+  children,
+}: {
+  id: string;
+  length: number;
+  max: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <FieldDescription>{children}</FieldDescription>
+      <p
+        id={id}
+        className={cn(
+          "shrink-0 text-xs text-muted-foreground tabular-nums",
+          length >= max && "text-destructive",
+        )}
+      >
+        {length}/{max}
+      </p>
+    </div>
+  );
+}
+
 export default function PersonaIdentity() {
   const dispatch = useAppDispatch();
   const storeCode = useAppSelector(
@@ -219,8 +251,6 @@ export default function PersonaIdentity() {
     return shown ? formik.errors[field] : undefined;
   };
 
-  const backstoryLength = (formik.values.backstory ?? "").length;
-
   return (
     <div className="flex w-full flex-col gap-6">
       {!FetchPersonaIdentityIsLoading && !personaComplete && (
@@ -258,11 +288,16 @@ export default function PersonaIdentity() {
                     placeholder="Ellie"
                     maxLength={AGENT_NAME_MAX_LENGTH}
                     aria-required
+                    aria-describedby="agent-name-count"
                   />
-                  <FieldDescription>
+                  <DescriptionWithCount
+                    id="agent-name-count"
+                    length={(formik.values.name ?? "").length}
+                    max={AGENT_NAME_MAX_LENGTH}
+                  >
                     A persona name feels like a teammate; your brand name sounds
                     like the company.
-                  </FieldDescription>
+                  </DescriptionWithCount>
                   {errorFor("name") && (
                     <p className="text-xs text-destructive">
                       {errorFor("name")}
@@ -284,11 +319,16 @@ export default function PersonaIdentity() {
                     placeholder="A friendly product expert who knows our catalog inside out"
                     maxLength={AGENT_ROLE_MAX_LENGTH}
                     aria-required
+                    aria-describedby="role-description-count"
                   />
-                  <FieldDescription>
+                  <DescriptionWithCount
+                    id="role-description-count"
+                    length={(formik.values.role_description ?? "").length}
+                    max={AGENT_ROLE_MAX_LENGTH}
+                  >
                     One sentence about the job. It shapes how helpful and how
                     pushy the assistant is.
-                  </FieldDescription>
+                  </DescriptionWithCount>
                   {errorFor("role_description") && (
                     <p className="text-xs text-destructive">
                       {errorFor("role_description")}
@@ -360,23 +400,13 @@ export default function PersonaIdentity() {
                     maxLength={AGENT_BACKSTORY_MAX_LENGTH}
                     aria-describedby="backstory-count"
                   />
-                  <div className="flex items-baseline justify-between gap-3">
-                    <FieldDescription>
-                      Optional. Write it in the same voice you picked above.
-                    </FieldDescription>
-                    {/* Typing stops at the limit; the count turns red there
-                        so the stop doesn't look like the field froze. */}
-                    <p
-                      id="backstory-count"
-                      className={cn(
-                        "shrink-0 text-xs text-muted-foreground tabular-nums",
-                        backstoryLength >= AGENT_BACKSTORY_MAX_LENGTH &&
-                          "text-destructive",
-                      )}
-                    >
-                      {backstoryLength}/{AGENT_BACKSTORY_MAX_LENGTH}
-                    </p>
-                  </div>
+                  <DescriptionWithCount
+                    id="backstory-count"
+                    length={(formik.values.backstory ?? "").length}
+                    max={AGENT_BACKSTORY_MAX_LENGTH}
+                  >
+                    Optional. Write it in the same voice you picked above.
+                  </DescriptionWithCount>
                   {errorFor("backstory") && (
                     <p className="text-xs text-destructive">
                       {errorFor("backstory")}

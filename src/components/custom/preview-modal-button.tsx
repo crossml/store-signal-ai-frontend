@@ -29,8 +29,8 @@ export function PreviewModalButton({
   title?: string;
   /**
    * Floats over the page's bottom-right corner. Turn it off to place the
-   * button yourself, e.g. in a save bar beside Save changes, where it is an
-   * outline button so Save stays the main action.
+   * button yourself, e.g. in a save bar beside Save changes, where it is a
+   * light purple tint so Save's solid purple stays the main action.
    */
   floating?: boolean;
   /** For the button, e.g. to lift a floating one above a pinned save bar. */
@@ -44,9 +44,11 @@ export function PreviewModalButton({
       <Button
         type="button"
         size="lg"
-        variant={floating ? "default" : "outline"}
+        variant={floating ? "default" : "ghost"}
         className={cn(
-          floating && "fixed right-6 bottom-6 z-30 rounded-full shadow-lg",
+          floating
+            ? "fixed right-6 bottom-6 z-30 rounded-full shadow-lg"
+            : "border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary dark:bg-primary/20 dark:hover:bg-primary/25",
           className,
         )}
         onClick={() => setOpen(true)}
