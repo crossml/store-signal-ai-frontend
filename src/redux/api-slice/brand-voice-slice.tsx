@@ -46,7 +46,7 @@ export const fetchPersonaIdentity = createAsyncThunk(
       const response = await axiosInstance.get(
         `${ENDPOINTS.personaIdentity()}?store_code=${storeCode}`,
       );
-      const data = response.data.data;
+      const data: PersonaIdentityData = response.data.data ?? {};
       return data;
     } catch (error) {
       const response = isAxiosError(error) ? error.response : undefined;
