@@ -66,6 +66,8 @@ import {
   HEADER_FORMATS,
   LOCATION_HEADER_FORMAT,
   HEADER_MEDIA_RULES,
+  exceedsHeaderMediaLimit,
+  formatMediaSize,
   isMediaHeaderFormat,
   languageLabel,
   renderPreviewText,
@@ -83,7 +85,7 @@ import {
   updateWhatsAppTemplate,
   type WhatsAppTemplateComponent,
 } from "@/redux/api-slice/social-ai-slice";
-import { randomId } from "@/lib/utils";
+import { cn, randomId } from "@/lib/utils";
 
 /**
  * The rules a submission must clear before it can go to Meta — the
@@ -255,6 +257,13 @@ export default function WhatsAppTemplateCreate({
   // True when the template being edited already has a stored sample, so a
   // media header is satisfied without picking a new file.
   const [hasStoredMedia, setHasStoredMedia] = useState(false);
+  // A picked file over its format's size limit. Only its name and size are
+  // kept, to show it and hold Save until it's removed or replaced; the file
+  // itself is dropped, so an oversized one never sits in the tab.
+  const [oversizedMedia, setOversizedMedia] = useState<{
+    name: string;
+    size: number;
+  } | null>(null);
 
   const [body, setBody] = useState("");
   const [footer, setFooter] = useState("");
@@ -356,6 +365,7 @@ export default function WhatsAppTemplateCreate({
       setHeaderPreviewUrl(null);
       setHeaderMediaFile(null);
       setHasStoredMedia(false);
+      setOversizedMedia(null);
     }
     setHeaderFormat(format);
   };
@@ -369,7 +379,8 @@ export default function WhatsAppTemplateCreate({
     if (!isMediaHeaderFormat(headerFormat)) return;
 
     // Refuse it here rather than spending an upload on a file the server
-    // will reject anyway — and never hold an oversized one in the tab.
+    // will reject anyway. An oversized one stays listed (name and size
+    // only) with Save held, so it's clear why the save can't go ahead.
     const { accept, formats, maxMB } = HEADER_MEDIA_RULES[headerFormat];
     if (!accept.split(",").includes(file.type)) {
       toast.error(
@@ -378,13 +389,16 @@ export default function WhatsAppTemplateCreate({
       );
       return;
     }
-    if (file.size > maxMB * 1024 * 1024) {
-      toast.error(
-        `${headerFormat} header samples must be ${maxMB} MB or smaller; ` +
-          `this one is ${(file.size / (1024 * 1024)).toFixed(1)} MB.`,
-      );
+    if (exceedsHeaderMediaLimit(file, headerFormat)) {
+      setOversizedMedia({ name: file.name, size: file.size });
+      toast.error("File too large", {
+        description:
+          `${file.name} is ${formatMediaSize(file.size)}. The ` +
+          `${headerFormat.toLowerCase()} sample limit is ${maxMB} MB.`,
+      });
       return;
     }
+    setOversizedMedia(null);
 
     // Kept local. Nothing reaches Meta or the bucket until the template
     // is submitted, so a template that is never finished costs nothing.
@@ -545,6 +559,9 @@ export default function WhatsAppTemplateCreate({
       hasMedia: Boolean(headerMediaFile || hasStoredMedia),
     });
     if (!result.success) return result.error.issues[0].message;
+    if (oversizedMedia) {
+      return `${oversizedMedia.name} is too large. Remove it or choose a smaller file.`;
+    }
     if (!account) return "No WhatsApp account connected for this store.";
     return null;
   }, [
@@ -556,6 +573,7 @@ export default function WhatsAppTemplateCreate({
     buttons,
     headerMediaFile,
     hasStoredMedia,
+    oversizedMedia,
     account,
   ]);
 
@@ -605,6 +623,10 @@ export default function WhatsAppTemplateCreate({
     if (await save()) router.push("/campaign/whatsapp-templates");
   };
 
+  // The file the media chip names: an oversized pick wins, so it's shown
+  // (with its size, in red) over the sample it would have replaced.
+  const shownMediaFile = oversizedMedia ?? headerMediaFile;
+
   return (
     <div className="flex flex-col gap-6 p-4">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -636,7 +658,11 @@ export default function WhatsAppTemplateCreate({
           <Button
             onClick={handleSubmit}
             disabled={
-              submitting || accountLoading || loadingTemplate || !hasChanges
+              submitting ||
+              accountLoading ||
+              loadingTemplate ||
+              !hasChanges ||
+              oversizedMedia !== null
             }
           >
             {submitting ? (
@@ -824,8 +850,13 @@ export default function WhatsAppTemplateCreate({
                       className="hidden"
                       onChange={handleFileChange}
                     />
-                    {headerPreviewUrl || hasStoredMedia ? (
-                      <div className="flex items-center gap-2 rounded-md border px-3 py-2">
+                    {oversizedMedia || headerPreviewUrl || hasStoredMedia ? (
+                      <div
+                        className={cn(
+                          "flex items-center gap-2 rounded-md border px-3 py-2",
+                          oversizedMedia && "border-destructive",
+                        )}
+                      >
                         {headerFormat === "IMAGE" ? (
                           <IconPhoto className="size-4 text-muted-foreground" />
                         ) : headerFormat === "VIDEO" ? (
@@ -834,16 +865,39 @@ export default function WhatsAppTemplateCreate({
                           <IconFileText className="size-4 text-muted-foreground" />
                         )}
                         <Typography variant="small">
-                          {headerMediaFile
-                            ? headerMediaFile.name
+                          {shownMediaFile
+                            ? shownMediaFile.name
                             : "Existing media attached"}
                         </Typography>
+                        {shownMediaFile && (
+                          <Typography
+                            variant="caption"
+                            as="span"
+                            className={cn(
+                              "tabular-nums",
+                              oversizedMedia && "text-destructive",
+                            )}
+                          >
+                            {formatMediaSize(shownMediaFile.size)}
+                            {oversizedMedia && " · over the limit"}
+                          </Typography>
+                        )}
+                        {/* An oversized pick is cleared on its own, so a
+                            sample attached before it comes back. */}
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon-xs"
-                          aria-label="Remove media sample"
-                          onClick={handleRemoveMedia}
+                          aria-label={
+                            oversizedMedia
+                              ? "Remove file that is too large"
+                              : "Remove media sample"
+                          }
+                          onClick={
+                            oversizedMedia
+                              ? () => setOversizedMedia(null)
+                              : handleRemoveMedia
+                          }
                         >
                           <IconX className="size-3.5" />
                         </Button>
