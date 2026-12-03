@@ -821,10 +821,6 @@ export const WRITING_RULE_DESCRIPTION_OVERRIDES: Record<string, string> = {
   "emoji_policy:free": "Whenever it feels natural.",
 };
 
-// Spelling shows one shared note whichever option is selected.
-export const REGIONAL_SPELLING_NOTE =
-  "\u201cColour\u201d, \u201corganise\u201d. Auto matches each shopper.";
-
 // Mirrors `onboarding_step` on the session user (Django user_context), in
 // the order the user walks through them.
 export const ONBOARDING_STEPS = [

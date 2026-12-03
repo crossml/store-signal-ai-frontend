@@ -22,7 +22,6 @@ import {
   REGIONAL_SPELLING_CHOICES,
   TONE_SLIDER_DESCRIPTIONS,
   WRITING_RULE_DESCRIPTION_OVERRIDES,
-  REGIONAL_SPELLING_NOTE,
   type DescribedOption,
 } from "@/lib/config";
 import { Switch } from "@/components/ui/switch";
@@ -126,10 +125,8 @@ function ToneRadioField({
         ))}
       </RadioGroupPrimitive.Root>
       <p className="text-xs text-muted-foreground">
-        {name === "regional_spelling"
-          ? REGIONAL_SPELLING_NOTE
-          : (WRITING_RULE_DESCRIPTION_OVERRIDES[`${name}:${value}`] ??
-            selected?.description)}
+        {WRITING_RULE_DESCRIPTION_OVERRIDES[`${name}:${value}`] ??
+          selected?.description}
       </p>
     </div>
   );
