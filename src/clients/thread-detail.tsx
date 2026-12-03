@@ -622,7 +622,7 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
   }, [details?.is_active, router, threadId]);
 
   // This page's thread request finished without a thread: it failed (a
-  // malformed id answers 500) or came back empty (an unknown or other
+  // malformed id answers 400 "Invalid thread ID") or came back empty (an unknown or other
   // store's id answers `{}`). Nothing to show, so back to the list.
   // Only after this page's own request: the slice's flags outlive the
   // request that set them, and would otherwise bounce the next thread opened.
