@@ -319,9 +319,10 @@ export type HeaderFormat =
  * What Meta accepts as a header sample, per media header format — the
  * mirror of campaign.constants.HEADER_MEDIA_TYPES / HEADER_MEDIA_MAX_BYTES.
  * Checked client-side so an oversized file is caught before it is uploaded
- * at all, rather than after a round-trip; the server enforces the same
- * limits regardless, since nothing client-side is a security boundary. Keep
- * the two in step.
+ * at all, rather than after a round-trip; the server enforces its limits
+ * regardless, since nothing client-side is a security boundary. `maxMB` is
+ * in decimal MB (see BYTES_PER_MB), so it is slightly stricter than the
+ * server's 1024-based HEADER_MEDIA_MAX_BYTES. Keep the two in step.
  */
 export const HEADER_MEDIA_RULES = {
   IMAGE: {
@@ -334,6 +335,32 @@ export const HEADER_MEDIA_RULES = {
 } as const;
 
 export type MediaHeaderFormat = keyof typeof HEADER_MEDIA_RULES;
+
+// Decimal MB, the way file managers show sizes: a "5 MB" image is at most
+// 5,000,000 bytes, so a file the file picker lists as 5.1 MB is refused.
+// (With 1024-based MB a 5.24 MB file passed as "5 MB", which looked wrong.)
+const BYTES_PER_MB = 1000 * 1000;
+const BYTES_PER_KB = 1000;
+
+/** Whether a file is over the size limit for its header format. */
+export const exceedsHeaderMediaLimit = (
+  file: File,
+  format: MediaHeaderFormat,
+): boolean => file.size > HEADER_MEDIA_RULES[format].maxMB * BYTES_PER_MB;
+
+/**
+ * A file's size in the same MB as the limits, e.g. "4.87 MB" or "312.5 KB".
+ * Rounded up, so a file just over a limit never reads as the limit itself:
+ * a 5,000,001-byte image is "5.01 MB", not "5.00 MB".
+ */
+export function formatMediaSize(bytes: number): string {
+  // Counted in whole tenths of a KB / hundredths of a MB before rounding up:
+  // (4_900_000 / 1e6) * 100 is 490.00000000000006, which would read 4.91.
+  const kb = Math.ceil(bytes / (BYTES_PER_KB / 10)) / 10;
+  // Rounding up can reach 1000 KB (999,999 bytes); that reads as 1.00 MB.
+  if (kb < 1000) return `${kb.toFixed(1)} KB`;
+  return `${(Math.ceil(bytes / (BYTES_PER_MB / 100)) / 100).toFixed(2)} MB`;
+}
 
 export const isMediaHeaderFormat = (
   format: HeaderFormat,
