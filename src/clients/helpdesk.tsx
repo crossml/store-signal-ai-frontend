@@ -2796,15 +2796,12 @@ export default function HelpDesk() {
       setActiveSupportTicket(FetchSupportTicketDetailsData);
       setSupportTicketMessages(FetchSupportTicketDetailsData.messages ?? []);
 
-      // Followed from a link, it may sit ten pages down. Put it at the head
-      // of the list so the open ticket is visible and selected there, rather
-      // than leaving the list with nothing highlighted while the pane shows a
-      // conversation. Only on its own status's tab: a ticket from another
-      // tab (a new ticket is open) opens in the pane but stays out of this
-      // list, and shows under its own tab.
+      // Followed from a link, it may belong to another queue or sit ten
+      // pages down. Put it at the head of the list so the open ticket is
+      // visible and selected there, rather than leaving the list with
+      // nothing highlighted while the pane shows a conversation.
       setTicketRows((rows) =>
-        rows.some((row) => row.id === FetchSupportTicketDetailsData.id) ||
-        !listStatuses.includes(FetchSupportTicketDetailsData.status)
+        rows.some((row) => row.id === FetchSupportTicketDetailsData.id)
           ? rows
           : [FetchSupportTicketDetailsData, ...rows],
       );
