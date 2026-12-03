@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import EmailTemplateForm from "@/clients/email-template-form";
 
 export const metadata = {
@@ -11,7 +10,7 @@ export default async function Page({
   params: Promise<{ templateId: string }>;
 }) {
   const { templateId } = await params;
-  const parsed = Number(templateId);
-  if (!Number.isInteger(parsed) || parsed <= 0) notFound();
-  return <EmailTemplateForm templateId={parsed} />;
+  // proxy.ts lets only a valid id token reach this page
+  // (lib/encryption-middleware).
+  return <EmailTemplateForm templateId={templateId} />;
 }

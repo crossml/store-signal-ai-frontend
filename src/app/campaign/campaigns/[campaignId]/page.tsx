@@ -1,5 +1,3 @@
-import { notFound } from "next/navigation";
-
 import CampaignDetail from "@/clients/campaign-detail";
 
 export const metadata = {
@@ -12,7 +10,7 @@ export default async function Page({
   params: Promise<{ campaignId: string }>;
 }) {
   const { campaignId } = await params;
-  const parsed = Number(campaignId);
-  if (!Number.isInteger(parsed) || parsed <= 0) notFound();
-  return <CampaignDetail campaignId={parsed} />;
+  // proxy.ts lets only a valid id token reach this page
+  // (lib/encryption-middleware).
+  return <CampaignDetail campaignId={campaignId} />;
 }

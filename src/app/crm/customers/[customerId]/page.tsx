@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
 
 import CustomerDetail from "@/clients/customer-detail";
 
@@ -13,15 +12,15 @@ export default async function Page({
   params: Promise<{ customerId: string }>;
 }) {
   const { customerId } = await params;
-  const id = Number(customerId);
-  if (!Number.isInteger(id) || id <= 0) notFound();
+  // proxy.ts lets only a valid id token reach this page
+  // (lib/encryption-middleware).
 
   // No SubPageShell here: its heading would sit directly above the
   // customer's name, which is the real heading of this page.
   return (
     <div className="flex flex-col gap-6 p-4">
       <Suspense fallback={null}>
-        <CustomerDetail customerId={id} />
+        <CustomerDetail customerId={customerId} />
       </Suspense>
     </div>
   );

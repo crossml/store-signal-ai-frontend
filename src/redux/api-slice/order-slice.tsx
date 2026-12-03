@@ -153,9 +153,9 @@ export type OrderActivity = {
 
 /** The order page's extra blocks (GET /chat/orders/<id>/profile/). */
 export type OrderProfile = {
-  id: number;
+  id: string;
   customer: {
-    id: number;
+    id: string;
     name: string;
     email: string;
     vip: boolean;
@@ -279,7 +279,7 @@ export const FetchCustomerOrders = createAsyncThunk(
       filters = {},
     }: {
       storeCode: string;
-      customerId: number;
+      customerId: string;
       page?: number;
       limit?: number;
       filters?: OrderFilters;
@@ -317,7 +317,7 @@ export const FetchCustomerOrders = createAsyncThunk(
 export const SyncCustomerOrders = createAsyncThunk(
   "SyncCustomerOrders",
   async (
-    { storeCode, customerId }: { storeCode: string; customerId: number },
+    { storeCode, customerId }: { storeCode: string; customerId: string },
     thunkAPI,
   ) => {
     try {
@@ -360,7 +360,7 @@ export const FetchOrderSummary = createAsyncThunk(
 export const FetchOrderProfile = createAsyncThunk(
   "FetchOrderProfile",
   async (
-    { storeCode, orderId }: { storeCode: string; orderId: number },
+    { storeCode, orderId }: { storeCode: string; orderId: string },
     thunkAPI,
   ) => {
     try {
@@ -382,7 +382,7 @@ export const FetchOrderProfile = createAsyncThunk(
 export const FetchOrderDetails = createAsyncThunk(
   "FetchOrderDetails",
   async (
-    { storeCode, orderId }: { storeCode: string; orderId: number },
+    { storeCode, orderId }: { storeCode: string; orderId: string },
     thunkAPI,
   ) => {
     try {

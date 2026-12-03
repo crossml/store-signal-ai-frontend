@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import WhatsAppTemplateCreate from "@/clients/whatsapp-template-create";
 
 export const metadata = {
@@ -11,8 +10,8 @@ export default async function Page({
   params: Promise<{ templateId: string }>;
 }) {
   const { templateId } = await params;
-  const parsed = Number(templateId);
-  if (!Number.isInteger(parsed) || parsed <= 0) notFound();
+  // proxy.ts lets only a valid id token reach this page
+  // (lib/encryption-middleware).
 
   // No AreaSubPage: same reasoning as the create page — this screen has its
   // own heading (with a back arrow to the templates list).
