@@ -28,6 +28,8 @@ import {
 import { ThreadCard } from "@/components/custom/thread-card";
 import { ConversationTranscript } from "@/components/custom/conversation-transcript";
 import ConversationMap from "@/components/custom/conversation-map";
+import type { MessageHighlight } from "@/components/custom/message-pan";
+import { ThreadResolutionsCard } from "@/components/custom/thread-resolutions-card";
 import { getInitials } from "@/components/custom/customer-avatar";
 import {
   CustomerDetailsButton,
@@ -79,6 +81,7 @@ import {
   FetchOrders,
   FetchTags,
   FetchThreadDetails,
+  FetchThreadResolutions,
   FetchUserMetadata,
   GenerateAIInsight,
   ThreadCustomerLink,
@@ -468,6 +471,13 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
   const { FetchOrderData } = useAppSelector(
     (state) => state.GetThreadReducer.FetchOrderDataState,
   );
+  const {
+    FetchThreadResolutionsData: resolutions,
+    FetchThreadResolutionsIsLoading: resolutionsLoading,
+    FetchThreadResolutionsIsError: resolutionsFailed,
+  } = useAppSelector(
+    (state) => state.GetThreadReducer.FetchThreadResolutionsState,
+  );
   const threadTags = useAppSelector(
     (state) =>
       (
@@ -485,6 +495,29 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
   const [isLinkingCustomer, setIsLinkingCustomer] = useState(false);
   const [isCreateTicketOpen, setIsCreateTicketOpen] = useState(false);
   const canCreateTicket = useCan("conversations", { write: true });
+  // The issue picked in the Resolutions card or on the map; the nonce makes
+  // a second click on the same issue scroll to it again.
+  const [selectedResolution, setSelectedResolution] = useState<{
+    id: number;
+    nonce: number;
+  } | null>(null);
+  // Phones show one tab at a time: picking an issue in AI Review opens Chat,
+  // where its messages are marked.
+  const [mobileTab, setMobileTab] = useState("chat");
+  // Opens an issue and makes its messages glow (the glow fades on its own).
+  // In the card a second click on the open issue closes it (its "Why");
+  // a map point always opens its issue.
+  const selectResolution = (id: number, toggle = false) => {
+    if (toggle && selectedResolution?.id === id) {
+      setSelectedResolution(null);
+      return;
+    }
+    setSelectedResolution((current) => ({
+      id,
+      nonce: (current?.nonce ?? 0) + 1,
+    }));
+    setMobileTab("chat");
+  };
 
   useEffect(() => {
     if (!storeCode || !threadId) return;
@@ -511,6 +544,7 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
 
       dispatch(FetchConversationSummary(threadId));
       dispatch(FetchAIInsight(threadId));
+      dispatch(FetchThreadResolutions(threadId));
       dispatch(FetchCart(threadId));
       dispatch(FetchUserMetadata(threadId));
       dispatch(FetchFeedbackSequence(threadId));
@@ -656,6 +690,20 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
   const actions = FetchAIInsightData?.next_actionable_items ?? [];
   // The endpoint answers `{}` until the insights are generated.
   const hasInsights = Object.keys(FetchAIInsightData ?? {}).length > 0;
+  const selectedIndex = resolutions.findIndex(
+    (resolution) => resolution.id === selectedResolution?.id,
+  );
+  const highlight: MessageHighlight | null =
+    selectedResolution && selectedIndex !== -1
+      ? {
+          questionId: resolutions[selectedIndex].first_message,
+          answerId: resolutions[selectedIndex].answer_message,
+          resolved: resolutions[selectedIndex].status === "resolved",
+          resolvedBy: resolutions[selectedIndex].resolved_by,
+          number: selectedIndex + 1,
+          nonce: selectedResolution.nonce,
+        }
+      : null;
   // The customer endpoint can include tickets from other conversations. Only
   // a ticket explicitly linked to this thread replaces its Create action.
   const existingThreadTicket = (FetchFreshdeskTicketIdData ?? []).find(
@@ -703,6 +751,7 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
       customerName={customerName}
       closedAt={details?.is_active ? null : details?.ended_at}
       closedCartItemCount={cartItems.length}
+      highlight={highlight}
     />
   );
   const review = (
@@ -808,6 +857,14 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
           )}
         </div>
       </ThreadCard>
+      <ThreadResolutionsCard
+        resolutions={resolutions}
+        loading={resolutionsLoading}
+        failed={resolutionsFailed}
+        isOpen={Boolean(details?.is_active)}
+        selectedId={selectedResolution?.id ?? null}
+        onSelect={(id) => selectResolution(id, true)}
+      />
       {actions.length > 0 && (
         <ThreadCard
           title={
@@ -1060,6 +1117,8 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
           endedAt={details?.ended_at}
           cartCount={cartItems.length}
           issueCount={improvements.length}
+          resolutions={resolutions}
+          onSelectResolution={(id) => selectResolution(id)}
         />
         <div className="mt-5 hidden gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
           {transcript}
@@ -1068,7 +1127,11 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
             {customer}
           </aside>
         </div>
-        <Tabs defaultValue="chat" className="lg:hidden">
+        <Tabs
+          value={mobileTab}
+          onValueChange={setMobileTab}
+          className="lg:hidden"
+        >
           <TabsList
             variant="line"
             className="sticky top-0 z-10 -mx-4 mb-4 flex h-12 w-[calc(100%+2rem)] justify-around border-y bg-background px-2"
