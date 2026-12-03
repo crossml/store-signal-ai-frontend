@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 
 import {
   DEFAULT_DASHBOARD_FILTERS,
@@ -32,7 +33,28 @@ export function useAnswerCoverage() {
   } = useAppSelector(
     (state) => state.GetKnowledgeTestAiReducer.FetchAnswerCoverageState,
   );
-  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const pathname = usePathname();
+  const [filters, setFiltersState] = useState(DEFAULT_FILTERS);
+  // Same as setting the filters, and shows them in the URL params.
+  const setFilters = (next: DashboardFilterState) => {
+    setFiltersState(next);
+    const params = new URLSearchParams(window.location.search);
+    ["range", "from", "to"].forEach((key) => params.delete(key));
+    // The default period stays out of the URL.
+    if (next.range !== DEFAULT_FILTERS.range) {
+      params.set("range", next.range);
+      if (next.range === "custom") {
+        params.set("from", next.from);
+        params.set("to", next.to);
+      }
+    }
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      query ? `${pathname}?${query}` : pathname,
+    );
+  };
   const range = resolveDashboardRange(filters);
 
   useEffect(() => {
