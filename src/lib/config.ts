@@ -912,6 +912,13 @@ export const SIGNUP_EMAIL_MAX_LENGTH = 254;
 // stop taking characters there.
 export const AGENT_NAME_MAX_LENGTH = 100;
 
+// The rest of the persona's limits. The inputs stop taking characters there
+// too. The server allows more (role 255, backstory unlimited), so these are
+// the stricter of the two; the sign-off matches the server's 255.
+export const AGENT_ROLE_MAX_LENGTH = 200;
+export const AGENT_BACKSTORY_MAX_LENGTH = 500;
+export const AGENT_EMAIL_SIGNATURE_MAX_LENGTH = 255;
+
 // sessionStorage flag set right before the hop to Shopify and cleared when
 // Shopify sends the user back; still set means they came back on their own.
 export const SHOPIFY_OAUTH_PENDING_KEY = "shopifyOauthPending";
