@@ -2199,15 +2199,6 @@ export default function HelpDesk() {
     setPortraitView("list");
   }
 
-  // A new tab starts the list over too, also when it is switched from outside
-  // the list (creating a ticket moves to Open).
-  const [lastActiveQueue, setLastActiveQueue] = useState(activeQueue);
-  if (lastActiveQueue !== activeQueue) {
-    setLastActiveQueue(activeQueue);
-    setPage(1);
-    setTicketRows([]);
-  }
-
   // A new filter or sort starts the list over, whether it came from the
   // controls or from the back button.
   const listParamsKey = JSON.stringify([appliedFilters, sortOrder]);
@@ -2805,12 +2796,15 @@ export default function HelpDesk() {
       setActiveSupportTicket(FetchSupportTicketDetailsData);
       setSupportTicketMessages(FetchSupportTicketDetailsData.messages ?? []);
 
-      // Followed from a link, it may belong to another queue or sit ten
-      // pages down. Put it at the head of the list so the open ticket is
-      // visible and selected there, rather than leaving the list with
-      // nothing highlighted while the pane shows a conversation.
+      // Followed from a link, it may sit ten pages down. Put it at the head
+      // of the list so the open ticket is visible and selected there, rather
+      // than leaving the list with nothing highlighted while the pane shows a
+      // conversation. Only on its own status's tab: a ticket from another
+      // tab (a new ticket is open) opens in the pane but stays out of this
+      // list, and shows under its own tab.
       setTicketRows((rows) =>
-        rows.some((row) => row.id === FetchSupportTicketDetailsData.id)
+        rows.some((row) => row.id === FetchSupportTicketDetailsData.id) ||
+        !listStatuses.includes(FetchSupportTicketDetailsData.status)
           ? rows
           : [FetchSupportTicketDetailsData, ...rows],
       );
