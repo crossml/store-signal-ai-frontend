@@ -133,7 +133,7 @@ export type VocabularyPayload = {
  */
 export async function getPersonaIdentity(
   storeCode: string,
-): Promise<PersonaIdentityRow | null> {
+): Promise<PersonaIdentityRow | Record<string, never>> {
   const db = getDb();
   const conditions: SQL[] = [];
   const scope = storeIdScope(personaIdentity.storeId, storeCode);
@@ -153,7 +153,8 @@ export async function getPersonaIdentity(
     .where(conditions.length ? and(...conditions) : undefined)
     .limit(1);
 
-  return (rows[0] as PersonaIdentityRow | undefined) ?? null;
+  // A store that hasn't saved a persona yet has no row: {}, not null.
+  return (rows[0] as PersonaIdentityRow | undefined) ?? {};
 }
 
 /**
@@ -161,7 +162,7 @@ export async function getPersonaIdentity(
  */
 export async function getNeverSayRules(
   storeCode: string,
-): Promise<NeverSayRulesRow | null> {
+): Promise<NeverSayRulesRow | Record<string, never>> {
   const db = getDb();
   const conditions: SQL[] = [];
   const scope = storeIdScope(neverSayRules.storeId, storeCode);
@@ -181,7 +182,8 @@ export async function getNeverSayRules(
     .where(conditions.length ? and(...conditions) : undefined)
     .limit(1);
 
-  return (rows[0] as NeverSayRulesRow | undefined) ?? null;
+  // A store that hasn't saved its rules yet has no row: {}, not null.
+  return (rows[0] as NeverSayRulesRow | undefined) ?? {};
 }
 
 /**
@@ -189,7 +191,7 @@ export async function getNeverSayRules(
  */
 export async function getToneStyle(
   store_code: string,
-): Promise<ToneStyleRecord | null> {
+): Promise<ToneStyleRecord | Record<string, never>> {
   const db = getDb();
   const conditions: SQL[] = [];
   const scope = storeIdScope(toneStyle.storeId, store_code);
@@ -215,7 +217,8 @@ export async function getToneStyle(
     .where(conditions.length ? and(...conditions) : undefined)
     .limit(1);
 
-  return rows[0] ?? null;
+  // A store that hasn't saved its tone yet has no row: {}, not null.
+  return rows[0] ?? {};
 }
 
 /**
@@ -251,7 +254,7 @@ export async function listTonePresets(): Promise<TonePresetRecord[]> {
  */
 export async function getVocabulary(
   store_code: string,
-): Promise<VocabularyRecord | null> {
+): Promise<VocabularyRecord | Record<string, never>> {
   const db = getDb();
   const conditions: SQL[] = [];
   const scope = storeIdScope(vocabulary.storeId, store_code);
@@ -271,7 +274,8 @@ export async function getVocabulary(
     .limit(1);
 
   const row = rows[0];
-  if (!row) return null;
+  // A store that hasn't saved its vocabulary yet has no row: {}, not null.
+  if (!row) return {};
   const vocabularyId = row.id;
 
   const replacements = await db

@@ -743,6 +743,53 @@ export const FetchThreadTagOptions = createAsyncThunk(
   },
 );
 
+/**
+ * One customer issue found when the chat closed, and how it ended. The two
+ * message ids point at the customer's question and the reply that settled it
+ * (the last reply when it wasn't settled).
+ */
+export type ThreadResolution = {
+  id: number;
+  query: string;
+  /** The workflow that answered, e.g. "order_status". */
+  resolution_type: string;
+  outcome:
+    | "answer"
+    | "action_done"
+    | "products"
+    | "policy_outcome"
+    | "question_back"
+    | "cannot_help"
+    | "nothing";
+  status: "resolved" | "not_resolved";
+  /** Empty when the issue was not resolved. */
+  resolved_by: "ai" | "agent" | "";
+  resolved_by_name: string | null;
+  first_message: number;
+  answer_message: number | null;
+  answer_text: string | null;
+  customer_turns: number;
+  reason: string;
+  confidence: number;
+  resolved_at: string | null;
+};
+
+export const FetchThreadResolutions = createAsyncThunk(
+  "ThreadResolutions",
+  async (threadId: string, thunkAPI) => {
+    try {
+      const response = await axiosInstance.get(
+        ENDPOINTS.fetchThreadResolutions(threadId),
+        { useBackend: true },
+      );
+      return (response.data?.data ?? []) as ThreadResolution[];
+    } catch {
+      // A side panel: it says it couldn't load, no toast over the page.
+      return thunkAPI.rejectWithValue(null);
+    }
+  },
+);
+
 export const FetchAIInsight = createAsyncThunk(
   "AIInsight",
   async (threadId: string, thunkAPI) => {
@@ -1035,6 +1082,11 @@ const ThreadSlice = createSlice({
       FetchThreadTagOptionsIsError: null as null | string | object | unknown,
       FetchThreadTagOptionsData: [] as ThreadTagOption[],
     },
+    FetchThreadResolutionsState: {
+      FetchThreadResolutionsIsLoading: false,
+      FetchThreadResolutionsIsError: false,
+      FetchThreadResolutionsData: [] as ThreadResolution[],
+    },
     FetchAIInsightState: {
       FetchAIInsightIsLoading: false,
       FetchAIInsightIsSuccess: false,
@@ -1225,6 +1277,21 @@ const ThreadSlice = createSlice({
         state.FetchThreadTagOptionsState.FetchThreadTagOptionsIsError =
           action.payload;
         state.FetchThreadTagOptionsState.FetchThreadTagOptionsIsSuccess = false;
+      })
+      .addCase(FetchThreadResolutions.pending, (state) => {
+        state.FetchThreadResolutionsState.FetchThreadResolutionsIsLoading = true;
+        state.FetchThreadResolutionsState.FetchThreadResolutionsIsError = false;
+        // Another thread's issues must not show while this one loads.
+        state.FetchThreadResolutionsState.FetchThreadResolutionsData = [];
+      })
+      .addCase(FetchThreadResolutions.fulfilled, (state, action) => {
+        state.FetchThreadResolutionsState.FetchThreadResolutionsIsLoading = false;
+        state.FetchThreadResolutionsState.FetchThreadResolutionsData =
+          action.payload;
+      })
+      .addCase(FetchThreadResolutions.rejected, (state) => {
+        state.FetchThreadResolutionsState.FetchThreadResolutionsIsLoading = false;
+        state.FetchThreadResolutionsState.FetchThreadResolutionsIsError = true;
       })
       .addCase(FetchAIInsight.pending, (state) => {
         state.FetchAIInsightState.FetchAIInsightIsLoading = true;

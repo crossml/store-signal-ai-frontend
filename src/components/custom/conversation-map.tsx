@@ -1,11 +1,18 @@
+import { IconCheck } from "@tabler/icons-react";
+
 import { cn } from "@/lib/utils";
-import type { ThreadMessage } from "@/redux/api-slice/thread-slice";
+import type {
+  ThreadMessage,
+  ThreadResolution,
+} from "@/redux/api-slice/thread-slice";
 
 type Marker = {
   minute: number;
   tone: string;
   label: string;
-  shape?: "diamond";
+  shape?: "diamond" | "check";
+  /** A resolved issue's marker: clicking it selects that issue. */
+  resolutionId?: number;
 };
 
 type ConversationMapProps = {
@@ -15,6 +22,9 @@ type ConversationMapProps = {
   endedAt?: string | null;
   cartCount: number;
   issueCount: number;
+  /** Judged issues (SA-542); only resolved ones get a marker. */
+  resolutions?: ThreadResolution[];
+  onSelectResolution?: (id: number) => void;
 };
 
 export default function ConversationMap({
@@ -24,6 +34,8 @@ export default function ConversationMap({
   endedAt,
   cartCount,
   issueCount,
+  resolutions = [],
+  onSelectResolution,
 }: ConversationMapProps) {
   const validDate = (value?: string | null) => {
     if (!value) return null;
@@ -127,6 +139,29 @@ export default function ConversationMap({
         (item) => item.minute === marker.minute && item.label === marker.label,
       ) === index,
   );
+  // A green check at the reply that settled each resolved issue, labelled
+  // with its number in the Resolutions card ("#2 Resolved") so several can
+  // be told apart; issues in the same minute spread across that minute.
+  const resolvedMarkers = resolutions.flatMap<Marker>((resolution, index) => {
+    const at = validDate(resolution.resolved_at);
+    if (resolution.status !== "resolved" || !at || !first) return [];
+    const minute = Math.min(
+      minutes - 1,
+      Math.max(0, Math.floor((at.getTime() - first.getTime()) / 60000)),
+    );
+    return [
+      {
+        minute,
+        tone: "bg-green-600 ring-green-600",
+        label:
+          resolution.resolved_by === "agent"
+            ? `#${index + 1} Resolved by Agent`
+            : `#${index + 1} Resolved`,
+        shape: "check",
+        resolutionId: resolution.id,
+      },
+    ];
+  });
   // AI issues carry no timestamp, so the diamond sits on the AI reply it was
   // least sure about (the last reply when none has a score), on a free minute.
   const issueReply = messages
@@ -138,6 +173,7 @@ export default function ConversationMap({
   if (issueCount > 0 && issueReply && first) {
     const taken = new Set([
       ...dedupedMarkers.map((marker) => marker.minute),
+      ...resolvedMarkers.map((marker) => marker.minute),
       minutes - 1, // the "Closed" marker
     ]);
     let minute = Math.min(
@@ -160,13 +196,15 @@ export default function ConversationMap({
       shape: "diamond",
     });
   }
-  const visibleMarkers = [...dedupedMarkers, ...issueMarkers].map(
-    (marker, _, all) => {
-      const sameMinute = all.filter((item) => item.minute === marker.minute);
-      const slot = (sameMinute.indexOf(marker) + 1) / (sameMinute.length + 1);
-      return { ...marker, position: ((marker.minute + slot) / minutes) * 100 };
-    },
-  );
+  const visibleMarkers = [
+    ...dedupedMarkers,
+    ...resolvedMarkers,
+    ...issueMarkers,
+  ].map((marker, _, all) => {
+    const sameMinute = all.filter((item) => item.minute === marker.minute);
+    const slot = (sameMinute.indexOf(marker) + 1) / (sameMinute.length + 1);
+    return { ...marker, position: ((marker.minute + slot) / minutes) * 100 };
+  });
   const removedCount = markers.filter(
     (marker) => marker.label === "Removed from cart",
   ).length;
@@ -208,6 +246,12 @@ export default function ConversationMap({
             <i className="mr-2 inline-block size-2 rounded-full bg-sky-500" />
             Cart viewed
           </span>
+          <span className="inline-flex items-center">
+            <i className="mr-1.5 inline-flex size-3 items-center justify-center rounded-full bg-green-600 text-white">
+              <IconCheck className="size-2" stroke={4} />
+            </i>
+            Resolved
+          </span>
           <span>
             <i className="mr-2 inline-block size-2 rotate-45 rounded-[2px] bg-red-600" />
             AI issue
@@ -241,10 +285,12 @@ export default function ConversationMap({
         ) : null}
         {visibleMarkers.map(({ position, ...marker }, index) => {
           const labelTop = [0, 22, 44][index % 3];
+          // Centre the label over its marker; only at the very edges
+          // pin it to one side so it isn't cut off.
           const labelClass =
-            position > 84
+            position > 94
               ? "right-0"
-              : position < 16
+              : position < 6
                 ? "left-0"
                 : "left-1/2 -translate-x-1/2";
 
@@ -267,15 +313,30 @@ export default function ConversationMap({
                 className="absolute bottom-1 w-px bg-border"
                 style={{ top: `${labelTop + 17}px` }}
               />
-              <span
-                title={marker.label}
-                aria-label={marker.label}
-                className={cn(
-                  "absolute bottom-0.5 left-1/2 size-4 -translate-x-1/2 rounded-[5px] border-2 border-background ring-1",
-                  marker.shape === "diamond" && "rotate-45 rounded-[2px]",
-                  marker.tone,
-                )}
-              />
+              {marker.resolutionId !== undefined && onSelectResolution ? (
+                <button
+                  type="button"
+                  title={`${marker.label} — show in conversation`}
+                  aria-label={`${marker.label}, show in conversation`}
+                  onClick={() => onSelectResolution(marker.resolutionId!)}
+                  className={cn(
+                    "absolute bottom-0 left-1/2 flex size-5 -translate-x-1/2 items-center justify-center rounded-full border-2 border-background text-white ring-1 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 motion-reduce:transition-none",
+                    marker.tone,
+                  )}
+                >
+                  <IconCheck className="size-3" stroke={3} />
+                </button>
+              ) : (
+                <span
+                  title={marker.label}
+                  aria-label={marker.label}
+                  className={cn(
+                    "absolute bottom-0.5 left-1/2 size-4 -translate-x-1/2 rounded-[5px] border-2 border-background ring-1",
+                    marker.shape === "diamond" && "rotate-45 rounded-[2px]",
+                    marker.tone,
+                  )}
+                />
+              )}
             </div>
           );
         })}
