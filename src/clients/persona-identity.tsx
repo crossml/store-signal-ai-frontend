@@ -427,14 +427,19 @@ export default function PersonaIdentity() {
                     value={formik.values.email_signature ?? ""}
                     onChange={formik.handleChange}
                     onBlur={formik.handleBlur}
-                    placeholder="Warmly, Ellie — Customer Care Team"
+                    placeholder="Warmly, Ellie — Care Team"
                     rows={1}
                     className="min-h-9"
                     maxLength={AGENT_EMAIL_SIGNATURE_MAX_LENGTH}
+                    aria-describedby="email-signature-count"
                   />
-                  <FieldDescription>
+                  <DescriptionWithCount
+                    id="email-signature-count"
+                    length={(formik.values.email_signature ?? "").length}
+                    max={AGENT_EMAIL_SIGNATURE_MAX_LENGTH}
+                  >
                     Added to email replies only. Chat and WhatsApp skip it.
-                  </FieldDescription>
+                  </DescriptionWithCount>
                   {errorFor("email_signature") && (
                     <p className="text-xs text-destructive">
                       {errorFor("email_signature")}
