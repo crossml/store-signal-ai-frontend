@@ -6,8 +6,12 @@ import { IconPlus } from "@tabler/icons-react";
 
 import { CreateTicketDialog } from "@/components/custom/create-ticket-dialog";
 import { Button } from "@/components/ui/button";
+import { DEFAULT_HELPDESK_QUEUE } from "@/lib/config";
 import { cn } from "@/lib/utils";
-import { CreateSupportTicket } from "@/redux/api-slice/support-ticket-slice";
+import {
+  CreateSupportTicket,
+  setHelpdeskQueue,
+} from "@/redux/api-slice/support-ticket-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { useCan } from "@/hooks/use-can";
 
@@ -16,8 +20,9 @@ import { useCan } from "@/hooks/use-can";
  *
  * The other two entry points sit inside a chat; this one sits in the help
  * desk for the problem that reached the agent by phone, email or in person.
- * On success the help desk opens the new ticket — the list picks it up over
- * its socket, so nothing here touches the queue.
+ * On success the help desk opens the new ticket on the Open tab, since a new
+ * ticket is open whichever tab was showing; the list picks it up over its
+ * socket.
  *
  * `variant` is only where it is drawn: the full-width button heading the
  * left panel, the round "+" of the phone layout, or no button at all
@@ -78,6 +83,7 @@ export function CreateTicketAction({
           if (!CreateSupportTicket.fulfilled.match(result)) {
             return { ok: false, payload: result.payload };
           }
+          dispatch(setHelpdeskQueue(DEFAULT_HELPDESK_QUEUE));
           router.push(`/helpdesk?ticket=${result.payload.id}`);
           return { ok: true };
         }}
