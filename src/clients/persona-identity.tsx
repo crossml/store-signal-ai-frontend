@@ -119,9 +119,6 @@ const FIELD_LABEL = {
 
 const PERSONA_STEPS = Object.keys(FIELD_LABEL) as (keyof typeof FIELD_LABEL)[];
 
-/** The fields typed into, which are the ones that can show an error. */
-type TextField = Exclude<keyof typeof FIELD_LABEL, "self_reference">;
-
 /** The asterisk on a required field's label. */
 function RequiredMark() {
   return (
@@ -234,23 +231,6 @@ export default function PersonaIdentity() {
   }));
   const personaComplete = personaSteps.every((step) => step.done);
 
-  // Save waits for a change, and stays off while anything is invalid, which
-  // includes Name or Role being empty.
-  const canSave =
-    formik.dirty && formik.isValid && !CreatePersonaIdentityIsLoading;
-
-  // With Save disabled the reason has to be on screen, not wait for a blur:
-  // a field's error shows once it is left or edited. A saved value that
-  // breaks a rule (one a looser rule let in) shows as soon as something
-  // else is edited, since that is when it starts blocking Save.
-  const errorFor = (field: TextField) => {
-    const shown =
-      formik.touched[field] ||
-      formik.values[field] !== formik.initialValues[field] ||
-      (formik.dirty && formik.initialValues[field] !== "");
-    return shown ? formik.errors[field] : undefined;
-  };
-
   return (
     <div className="flex w-full flex-col gap-6">
       {!FetchPersonaIdentityIsLoading && !personaComplete && (
@@ -298,9 +278,9 @@ export default function PersonaIdentity() {
                     A persona name feels like a teammate; your brand name sounds
                     like the company.
                   </DescriptionWithCount>
-                  {errorFor("name") && (
+                  {formik.touched.name && formik.errors.name && (
                     <p className="text-xs text-destructive">
-                      {errorFor("name")}
+                      {formik.errors.name}
                     </p>
                   )}
                 </Field>
@@ -329,11 +309,12 @@ export default function PersonaIdentity() {
                     One sentence about the job. It shapes how helpful and how
                     pushy the assistant is.
                   </DescriptionWithCount>
-                  {errorFor("role_description") && (
-                    <p className="text-xs text-destructive">
-                      {errorFor("role_description")}
-                    </p>
-                  )}
+                  {formik.touched.role_description &&
+                    formik.errors.role_description && (
+                      <p className="text-xs text-destructive">
+                        {formik.errors.role_description}
+                      </p>
+                    )}
                 </Field>
 
                 <Field className="gap-2">
@@ -407,9 +388,9 @@ export default function PersonaIdentity() {
                   >
                     Optional. Write it in the same voice you picked above.
                   </DescriptionWithCount>
-                  {errorFor("backstory") && (
+                  {formik.touched.backstory && formik.errors.backstory && (
                     <p className="text-xs text-destructive">
-                      {errorFor("backstory")}
+                      {formik.errors.backstory}
                     </p>
                   )}
                 </Field>
@@ -440,11 +421,12 @@ export default function PersonaIdentity() {
                   >
                     Added to email replies only. Chat and WhatsApp skip it.
                   </DescriptionWithCount>
-                  {errorFor("email_signature") && (
-                    <p className="text-xs text-destructive">
-                      {errorFor("email_signature")}
-                    </p>
-                  )}
+                  {formik.touched.email_signature &&
+                    formik.errors.email_signature && (
+                      <p className="text-xs text-destructive">
+                        {formik.errors.email_signature}
+                      </p>
+                    )}
                 </Field>
               </CardContent>
             </Card>
@@ -477,7 +459,13 @@ export default function PersonaIdentity() {
               type="submit"
               size="lg"
               className="ml-auto"
-              disabled={!canSave}
+              // Off until something changed, and while anything is invalid
+              // (Name or Role empty included).
+              disabled={
+                CreatePersonaIdentityIsLoading ||
+                !formik.dirty ||
+                !formik.isValid
+              }
             >
               {CreatePersonaIdentityIsLoading ? (
                 <Spinner data-icon="inline-start" />
