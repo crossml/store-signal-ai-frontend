@@ -25,7 +25,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -42,6 +41,7 @@ import {
   serverFieldErrors,
 } from "@/lib/form-errors";
 import { formatDate, formatPrice } from "@/lib/helpers";
+import { cn } from "@/lib/utils";
 import {
   DEFAULT_TICKET_LANGUAGE,
   SUPPORTED_LANGUAGES,
@@ -111,21 +111,80 @@ type FormValues = {
   language: TicketLanguage;
 };
 
+const SUBJECT_MAX = 100;
+const DESCRIPTION_MAX = 500;
+
+/** At least one letter, in any script: digits and symbols alone say nothing. */
+const HAS_LETTER = /\p{L}/u;
+
 const schema = z.object({
   subject: z
     .string()
     .trim()
     .min(3, "Give the ticket a subject of at least 3 characters.")
-    .max(500, "Keep the subject under 500 characters."),
+    .max(SUBJECT_MAX, `Keep the subject to ${SUBJECT_MAX} characters.`)
+    // Only once something is typed: an empty field gets the length message.
+    .refine(
+      (value) => !value || HAS_LETTER.test(value),
+      "The subject must contain letters, not only numbers or symbols.",
+    ),
   description: z
     .string()
     .trim()
-    .min(10, "Describe the problem in at least 10 characters."),
+    .min(10, "Describe the problem in at least 10 characters.")
+    .max(
+      DESCRIPTION_MAX,
+      `Keep the description to ${DESCRIPTION_MAX} characters.`,
+    )
+    .refine(
+      (value) => !value || HAS_LETTER.test(value),
+      "The description must contain letters, not only numbers or symbols.",
+    ),
   priority: z.enum(["low", "normal", "high", "urgent"]),
   orderId: z.string(),
   tagNames: z.array(z.string()).min(1, "Select at least one tag."),
   language: z.string(),
 });
+
+/**
+ * "42/100" just under the input's right edge, as on the tag form.
+ *
+ * Pinned rather than given a row of its own, so it sits in the gap the
+ * form already leaves between fields instead of widening it. The parent
+ * must be `relative` around the input alone.
+ */
+function CharacterCount({ length, max }: { length: number; max: number }) {
+  return (
+    <Typography
+      variant="caption"
+      as="p"
+      className={cn(
+        "absolute top-full right-0 mt-1 text-muted-foreground tabular-nums",
+        // The field stops at the limit, so reaching it is what turns red.
+        length >= max && "text-destructive",
+      )}
+    >
+      {length}/{max}
+    </Typography>
+  );
+}
+
+/**
+ * A field's error, on the counter's line: pulled up to the same 4px under
+ * the input, and kept clear of the counter on the right.
+ */
+function CountedFieldError({ children }: { children: React.ReactNode }) {
+  return (
+    <Typography
+      variant="caption"
+      as="p"
+      className="-mt-2 pr-16 text-destructive"
+      data-field-error
+    >
+      {children}
+    </Typography>
+  );
+}
 
 /** The chosen customer, or the search that finds one. */
 function CustomerField({
@@ -506,8 +565,13 @@ export function CreateTicketDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
+      {/* Closes only through Cancel: a stray click or Escape would throw
+          away a half-written ticket. */}
       <DialogContent
         ref={setContentEl}
+        showCloseButton={false}
+        onInteractOutside={(event) => event.preventDefault()}
+        onEscapeKeyDown={(event) => event.preventDefault()}
         className="max-h-[calc(100dvh-1rem)] gap-4 overflow-hidden p-3 sm:max-w-lg sm:gap-6 sm:p-6"
       >
         <DialogHeader>
@@ -581,23 +645,36 @@ export function CreateTicketDialog({
               Subject
               <span className="-ml-1 text-xs text-destructive">*</span>
             </FieldLabel>
-            <Input
-              id="ticket-subject"
-              name="subject"
-              value={formik.values.subject}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              placeholder="Refund not received for order #1042"
-            />
+            {/* A one-line field that wraps and grows, so a long subject
+                stays readable in full. Line breaks are kept out: a subject
+                is a single line everywhere it is shown. */}
+            <div className="relative">
+              <Textarea
+                id="ticket-subject"
+                name="subject"
+                rows={1}
+                maxLength={SUBJECT_MAX}
+                value={formik.values.subject}
+                onChange={(event) =>
+                  formik.setFieldValue(
+                    "subject",
+                    event.target.value.replace(/[\r\n]+/g, " "),
+                  )
+                }
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") event.preventDefault();
+                }}
+                onBlur={formik.handleBlur}
+                placeholder="Refund not received for order #1042"
+                className="min-h-9 resize-none"
+              />
+              <CharacterCount
+                length={formik.values.subject.length}
+                max={SUBJECT_MAX}
+              />
+            </div>
             {formik.touched.subject && formik.errors.subject && (
-              <Typography
-                variant="caption"
-                as="p"
-                className="text-destructive"
-                data-field-error
-              >
-                {formik.errors.subject}
-              </Typography>
+              <CountedFieldError>{formik.errors.subject}</CountedFieldError>
             )}
           </Field>
 
@@ -606,24 +683,27 @@ export function CreateTicketDialog({
               Description
               <span className="-ml-1 text-xs text-destructive">*</span>
             </FieldLabel>
-            <Textarea
-              id="ticket-description"
-              name="description"
-              rows={4}
-              value={formik.values.description}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              placeholder="What the customer asked for, and anything the next agent needs to know."
-            />
+            <div className="relative">
+              <Textarea
+                id="ticket-description"
+                name="description"
+                rows={4}
+                maxLength={DESCRIPTION_MAX}
+                value={formik.values.description}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                placeholder="What the customer asked for, and anything the next agent needs to know."
+                // Grows with the text, and can be dragged taller, up to a cap;
+                // past that it scrolls, so the dialog keeps its shape.
+                className="max-h-60 resize-y overflow-y-auto"
+              />
+              <CharacterCount
+                length={formik.values.description.length}
+                max={DESCRIPTION_MAX}
+              />
+            </div>
             {formik.touched.description && formik.errors.description && (
-              <Typography
-                variant="caption"
-                as="p"
-                className="text-destructive"
-                data-field-error
-              >
-                {formik.errors.description}
-              </Typography>
+              <CountedFieldError>{formik.errors.description}</CountedFieldError>
             )}
           </Field>
 
