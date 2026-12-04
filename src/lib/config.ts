@@ -200,6 +200,9 @@ export const ENDPOINTS = {
   // Django: the customer issues judged when the chat closed (SA-542).
   fetchThreadResolutions: (threadId: string) =>
     `/analytics/threads/${threadId}/resolutions/`,
+  // Django: what the AI spent on the chat, in USD (hidden cost card).
+  fetchThreadAICost: (threadId: string) =>
+    `/analytics/threads/${threadId}/ai-cost/`,
   // POST — run the AI analysis for an ended thread, on the merchant's request.
   generateAIInsight: (threadId: string) =>
     createAPIUrl(`/analytics/threads/${threadId}/ai-insights/`, "django"),
