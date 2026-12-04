@@ -917,6 +917,16 @@ export const AGENT_ROLE_MAX_LENGTH = 200;
 export const AGENT_BACKSTORY_MAX_LENGTH = 500;
 export const AGENT_EMAIL_SIGNATURE_MAX_LENGTH = 30;
 
+// The subject and description inputs stop taking characters at the maximum.
+export const TICKET_SUBJECT_MIN_LENGTH = 3;
+export const TICKET_SUBJECT_MAX_LENGTH = 100;
+export const TICKET_DESCRIPTION_MIN_LENGTH = 10;
+export const TICKET_DESCRIPTION_MAX_LENGTH = 500;
+
+// At least one letter, in any script: a ticket subject or description made
+// only of digits and symbols says nothing.
+export const HAS_LETTER = /\p{L}/u;
+
 // sessionStorage flag set right before the hop to Shopify and cleared when
 // Shopify sends the user back; still set means they came back on their own.
 export const SHOPIFY_OAUTH_PENDING_KEY = "shopifyOauthPending";
