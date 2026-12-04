@@ -790,9 +790,12 @@ function TicketListPanel({
           >
             Created
           </p>
+          {/* Opens rightward, toward the page: two months are wider than
+              the panel, and lined up on the right they covered the sidebar. */}
           <DateRangePicker
             from={filters.createdFrom}
             to={filters.createdTo}
+            align="start"
             disabled={{ after: new Date() }}
             onRangeChange={(createdFrom, createdTo) =>
               onFiltersChange({ ...filters, createdFrom, createdTo })
