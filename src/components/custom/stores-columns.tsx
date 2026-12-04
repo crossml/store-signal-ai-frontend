@@ -180,7 +180,7 @@ export function getStoreColumns({
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => onGetWidgetScript(store)}>
                   <IconCode />
-                  Get Widget Script
+                  Install Widget
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   disabled={isSelected}

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getToken } from "next-auth/jwt";
 
-import { isPublicRoute, isSignedOutRoute } from "@/lib/auth-routes";
+import { isSignedOutRoute } from "@/lib/auth-routes";
 import { isDisabledRoute } from "@/lib/disabled-routes";
 
 // Next.js 16 renamed Middleware → Proxy (see node_modules/next/dist/docs/.../proxy.md).
@@ -35,19 +35,18 @@ export async function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // Password reset links work signed in or not (see auth-routes).
-  if (isPublicRoute(pathname)) {
-    return NextResponse.next();
-  }
-
   // Authenticated user trying to access auth pages → redirect to /dashboard
   if (token && isSignedOutRoute(pathname)) {
     return NextResponse.redirect(new URL("/", req.url));
   }
 
-  // Unauthenticated user trying to access protected route → redirect to /login
+  // Unauthenticated user trying to access protected route → redirect to /login.
+  // A Shopify-signed query (app launch or OAuth return, both carry `hmac`)
+  // rides along: the login page's ShopifyInstallNotice handles it there.
   if (!token && !isSignedOutRoute(pathname)) {
-    return NextResponse.redirect(new URL("/login", req.url));
+    const url = new URL("/login", req.url);
+    if (req.nextUrl.searchParams.has("hmac")) url.search = req.nextUrl.search;
+    return NextResponse.redirect(url);
   }
 
   // Onboarding not finished → the user is pinned to "/" where the onboarding

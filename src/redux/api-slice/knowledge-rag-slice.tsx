@@ -5,6 +5,15 @@ import { isAxiosError } from "axios";
 import { axiosInstance } from "@/redux/axios-config";
 import { ENDPOINTS } from "@/lib/config";
 import { toPaginatedList } from "@/lib/helpers";
+import { bestErrorMessage } from "@/lib/api-errors";
+import { firstMessage } from "@/lib/form-errors";
+import {
+  uploadInGroups,
+  type BatchedUploadResult,
+  type FileOutcome,
+  type GroupReply,
+  type UploadSnapshot,
+} from "@/lib/knowledge-upload";
 
 // --- Types ------------------------------------------------------------
 // Kept flat (rather than a discriminated union) because the Add/Edit form
@@ -47,7 +56,24 @@ export type KnowledgeStatus =
 export type KnowledgeFailureReason =
   | "storage_limit"
   | "record_limit"
-  | "no_content";
+  | "no_content"
+  | "entry_too_long"
+  | "unreadable_file"
+  | "duplicate_content"
+  | "temporary_error"
+  | "processing_error";
+
+/** The item a failed item was refused for repeating. */
+export type DuplicateOf = {
+  id: number;
+  title: string;
+  source: KnowledgeSource;
+  /** How much of the matched item (0 to 100) is the same. */
+  percent: number;
+  /** The new item is almost the same text (`same`), is inside the existing one
+   * (`inside`), or holds all of it (`contains`). Absent on older records. */
+  relation?: "same" | "inside" | "contains";
+};
 
 export type AIScope = "sales" | "support" | "social" | "internal";
 
@@ -126,6 +152,15 @@ export type KnowledgeItem = {
   processingError?: string | null;
   /** Why a failed item failed, when known: plan storage full, too many records, or nothing to index. */
   failureReason?: KnowledgeFailureReason;
+  /** For a failed document or page: how many more times it can be tried again
+   * or given a new file or address. At 0 it can only be deleted. */
+  retriesLeft?: number;
+  /** A failed item's earlier content is still stored, so the assistant still
+   * answers from it. */
+  previousVersionLive?: boolean;
+  /** For an item refused as a copy: the item it repeats, and how much of one is
+   * the same as the other (a percentage). */
+  duplicateOf?: DuplicateOf;
   lastProcessedAt?: string | null;
 
   // Google Drive
@@ -264,6 +299,9 @@ type ApiKnowledgeItem = {
   updated_by: { name: string; username: string } | null;
   created_by: { name: string; username: string } | null;
   has_unpublished_changes?: boolean;
+  retries_left?: number | null;
+  previous_version_live?: boolean;
+  duplicate_of?: DuplicateOf | null;
   created_at: string;
   updated_at: string;
 };
@@ -288,6 +326,9 @@ function mapApiKnowledgeItem(api: ApiKnowledgeItem): KnowledgeItem {
     updatedBy: api.updated_by?.name || api.updated_by?.username || undefined,
     createdBy: api.created_by?.name || api.created_by?.username || undefined,
     hasUnpublishedChanges: api.has_unpublished_changes || undefined,
+    retriesLeft: api.retries_left ?? undefined,
+    previousVersionLive: api.previous_version_live || undefined,
+    duplicateOf: api.duplicate_of ?? undefined,
     content: api.content || undefined,
     knowledgeCategories: api.knowledge_categories ?? [],
     products: api.products ?? [],
@@ -312,8 +353,16 @@ type KnowledgeItemWritableInput = {
   question?: string;
   answer?: string;
   url?: string;
-  /** The raw file being uploaded — only present for `source: "file"`. */
+  /** The raw file being uploaded — only present for `source: "file"`. On an
+   * existing item it replaces the document, which is then processed again. */
   file?: File;
+  /** Processes the item again as it is: a website page's same address read
+   * again to pick up changes (the "read this page again" tick), or a failed
+   * document or page tried again. Only for an existing item. */
+  reprocess?: boolean;
+  /** Adds a document or page that failed as a copy of another item anyway, as
+   * it is. */
+  confirmDuplicate?: boolean;
   /** The products, categories and collections an item applies to. Left out
    * of the request when unset, so an edit that doesn't touch them keeps them. */
   productIds?: string[];
@@ -346,6 +395,14 @@ function buildKnowledgeItemPayload(
     (input.knowledgeCategoryIds ?? []).forEach((id) =>
       formData.append("knowledge_categories", String(id)),
     );
+    // The file travels with the rest of the edit, so where it applies goes too.
+    (input.productIds ?? []).forEach((id) => formData.append("products", id));
+    (input.categoryIds ?? []).forEach((id) =>
+      formData.append("categories", id),
+    );
+    (input.collectionIds ?? []).forEach((id) =>
+      formData.append("collections", id),
+    );
     formData.append("file", input.file);
     return formData;
   }
@@ -359,6 +416,8 @@ function buildKnowledgeItemPayload(
     question: input.question,
     answer: input.answer,
     url: input.url,
+    reprocess: input.reprocess,
+    confirm_duplicate: input.confirmDuplicate,
     products: input.productIds,
     categories: input.categoryIds,
     collections: input.collectionIds,
@@ -644,6 +703,140 @@ export const CreateKnowledgeItemsBulk = createAsyncThunk(
   },
 );
 
+/** A document to upload, with the knowledge categories it is filed under. */
+export type DocumentToUpload = { file: File; categories: number[] };
+
+/** Which of the files a server answer lists were saved, by position among
+ * the files sent. The answer lists the saved items in order; if some files
+ * were left out (no storage for them), they are found by name. */
+function savedPositions(
+  sent: DocumentToUpload[],
+  saved: { file_name?: string }[],
+): number[] {
+  if (saved.length === sent.length) return sent.map((_, position) => position);
+  const unmatched = sent.map((document, position) => ({
+    position,
+    name: document.file.name,
+  }));
+  const positions: number[] = [];
+  for (const item of saved) {
+    const at = unmatched.findIndex(({ name }) => name === item.file_name);
+    if (at >= 0) positions.push(unmatched.splice(at, 1)[0].position);
+  }
+  return positions;
+}
+
+/** Uploads documents in small groups instead of one request
+ * (`knowledge/views.py` `KnowledgeItemAPIView.post`, `source: "file"`), so a
+ * big upload doesn't outlast the browser's wait. Resolves with what became of
+ * each document (see `uploadInGroups`); it doesn't reject for a refused or
+ * unsent file, since the page shows each file's result itself. */
+export const UploadKnowledgeDocuments = createAsyncThunk(
+  "UploadKnowledgeDocuments",
+  async (
+    input: {
+      storeCode: string;
+      type: KnowledgeType;
+      aiScope: AIScope[];
+      productIds?: string[];
+      categoryIds?: string[];
+      collectionIds?: string[];
+      documents: DocumentToUpload[];
+      /** The outcomes of an earlier run: only the files still unsent are sent. */
+      previous?: FileOutcome[];
+      /** Send the files for processing now instead of saving them as drafts. */
+      publish?: boolean;
+    },
+    thunkAPI,
+  ): Promise<BatchedUploadResult> => {
+    const { storeCode, documents, publish = false } = input;
+
+    const send = async (positions: number[]): Promise<GroupReply> => {
+      // The page was left (and called this off): send nothing more.
+      if (thunkAPI.signal.aborted) {
+        return { kind: "failed", message: "The upload was cancelled." };
+      }
+      const group = positions.map((position) => documents[position]);
+      const formData = new FormData();
+      formData.append("type", input.type);
+      formData.append("source", "file");
+      formData.append("publish", String(publish));
+      input.aiScope.forEach((scope) => formData.append("ai_scope", scope));
+      (input.productIds ?? []).forEach((id) => formData.append("products", id));
+      (input.categoryIds ?? []).forEach((id) =>
+        formData.append("categories", id),
+      );
+      (input.collectionIds ?? []).forEach((id) =>
+        formData.append("collections", id),
+      );
+      group.forEach(({ file }) => formData.append("files", file));
+      // A document's own categories travel as `knowledge_categories_<n>`, n
+      // being its position among the `files` of this request.
+      group.forEach(({ categories }, n) =>
+        categories.forEach((id) =>
+          formData.append(`knowledge_categories_${n}`, String(id)),
+        ),
+      );
+
+      try {
+        const response = await axiosInstance.post(
+          `${ENDPOINTS.createKnowledgeItem()}?store_code=${storeCode}`,
+          formData,
+          {
+            timeout: BULK_CREATE_TIMEOUT_MS,
+            headers: { "Content-Type": "multipart/form-data" },
+          },
+        );
+        const saved: ApiKnowledgeItem[] = response.data?.data ?? [];
+        return {
+          kind: "saved",
+          savedIndexes: savedPositions(group, saved).map((at) => positions[at]),
+        };
+      } catch (error) {
+        const response = isAxiosError(error) ? error.response : undefined;
+        const body = response?.data;
+
+        // A list answers for each file in turn: `{}` for one that was fine.
+        if (response?.status === 400 && Array.isArray(body?.data)) {
+          const errors: Record<number, string> = {};
+          (body.data as unknown[]).forEach((entry, at) => {
+            const message = firstMessage(entry);
+            if (message && positions[at] !== undefined) {
+              errors[positions[at]] = message;
+            }
+          });
+          if (Object.keys(errors).length > 0)
+            return { kind: "invalid", errors };
+        }
+
+        const timedOut = isAxiosError(error) && error.code === "ECONNABORTED";
+        return {
+          kind: "failed",
+          message:
+            firstMessage(body?.data) ||
+            body?.message ||
+            (timedOut
+              ? "The upload took too long."
+              : "The connection was lost."),
+        };
+      }
+    };
+
+    return uploadInGroups({
+      sizes: documents.map(({ file }) => file.size),
+      initial: input.previous,
+      send,
+      // A call that was cancelled must not write its results back: the page
+      // that wanted them is gone, and the next one would show them as its own.
+      onChange: (snapshot) => {
+        if (!thunkAPI.signal.aborted) {
+          thunkAPI.dispatch(SetDocumentUploadSnapshot(snapshot));
+        }
+      },
+    });
+  },
+);
+
 /** One page found while scanning a website. `title` and `wordCount` are
  * best-effort — the crawler may not be able to read either. */
 export type DiscoveredPage = {
@@ -668,16 +861,19 @@ type ApiDiscoveredPage = {
   knowledge_category_ids?: number[];
 };
 
-/** The most specific message in a failed scan response: the `url` field error
- * (e.g. "can't be scanned" / "couldn't reach this website"), else the
- * envelope's `message`. */
+/** The most specific message in a failed scan response: the `url` or `urls`
+ * field error (e.g. "can't be scanned", "private links aren't allowed"), else
+ * any other error in `data`, else the envelope's `message`. The server may
+ * send a field's error as a string or a list. */
 function discoveryErrorMessage(payload: unknown): string | undefined {
   const body = payload as
-    | { message?: string; data?: { url?: unknown } }
+    | { message?: string; data?: Record<string, unknown> | null }
     | undefined;
-  const urlError = body?.data?.url;
+  const data = body?.data;
   return (
-    (Array.isArray(urlError) ? String(urlError[0]) : undefined) ||
+    firstMessage(data?.url) ||
+    firstMessage(data?.urls) ||
+    firstMessage(data) ||
     body?.message ||
     undefined
   );
@@ -741,9 +937,15 @@ export const DiscoverWebsiteUrls = createAsyncThunk(
 
       const response = isAxiosError(error) ? error.response : undefined;
       const data = response?.data;
-      toast.error("Couldn't scan the website.", {
-        description: discoveryErrorMessage(data) || "Please try again later.",
-      });
+      // A problem with the address is shown under the input, so it isn't
+      // toasted a second time; anything else (a server error) still is.
+      const fields = (data as { data?: { url?: unknown; urls?: unknown } })
+        ?.data;
+      if (!firstMessage(fields?.url) && !firstMessage(fields?.urls)) {
+        toast.error("Couldn't scan the website.", {
+          description: discoveryErrorMessage(data) || "Please try again later.",
+        });
+      }
       return thunkAPI.rejectWithValue(data || "Couldn't scan the website.");
     }
   },
@@ -846,7 +1048,7 @@ export const UpdateKnowledgeItem = createAsyncThunk(
       const response = isAxiosError(error) ? error.response : undefined;
       const data = response?.data;
       toast.error("Couldn't update knowledge.", {
-        description: data?.message || "Please try again later.",
+        description: bestErrorMessage(data, "Please try again later."),
       });
       return thunkAPI.rejectWithValue(data || "Couldn't update knowledge.");
     }
@@ -913,29 +1115,68 @@ export const DeleteKnowledgeItems = createAsyncThunk(
   },
 );
 
+/** Why a publish was refused as a copy: what to tell the person, and the item
+ * theirs repeats. */
+export type KnowledgeCopyRefusal = { message: string; duplicateOfId: string };
+
+/** Reads such a refusal from a failed publish's response body. */
+export function copyRefusal(
+  envelope: unknown,
+): KnowledgeCopyRefusal | undefined {
+  const fields = (envelope as { data?: Record<string, unknown> } | undefined)
+    ?.data;
+  const duplicateOfId = fields?.duplicate_of;
+  if (typeof duplicateOfId !== "string" || !duplicateOfId) return undefined;
+  return {
+    message: bestErrorMessage(envelope, "This looks like a copy."),
+    duplicateOfId,
+  };
+}
+
 /**
  * Publishes draft knowledge items one after another (there is no bulk
  * endpoint), which queues each for processing; they become "published" once
  * that finishes. Reports once rather than per item. It stops at the first
  * "storage limit reached" answer, since every item after it would get the
  * same one; items it did not publish come back in `failedIds`.
+ *
+ * An article refused as a copy of another item can be published anyway. With
+ * `askAboutCopy`, such a refusal is not reported here but returned in `copy`,
+ * for the caller to ask about and send again with `confirmDuplicate`.
  */
 export const PublishKnowledgeItems = createAsyncThunk(
   "PublishKnowledgeItems",
-  async ({ ids, storeCode }: { ids: string[]; storeCode: string }) => {
+  async ({
+    ids,
+    storeCode,
+    askAboutCopy = false,
+    confirmDuplicate = false,
+  }: {
+    ids: string[];
+    storeCode: string;
+    askAboutCopy?: boolean;
+    confirmDuplicate?: boolean;
+  }) => {
     const publishedIds: string[] = [];
     const failedIds: string[] = [];
     let errorMessage = "";
+    let copy: KnowledgeCopyRefusal | undefined;
 
     for (const [index, id] of ids.entries()) {
       try {
         await axiosInstance.post(
           `${ENDPOINTS.knowledgeItemPublish(Number(id))}?store_code=${storeCode}`,
+          confirmDuplicate ? { confirm_duplicate: true } : undefined,
         );
         publishedIds.push(id);
       } catch (error) {
         const response = isAxiosError(error) ? error.response : undefined;
-        errorMessage ||= response?.data?.message || "";
+        const refusal = copyRefusal(response?.data);
+        if (askAboutCopy && refusal) {
+          copy = refusal;
+          continue;
+        }
+        errorMessage ||= bestErrorMessage(response?.data, "");
         failedIds.push(id);
 
         if (response?.status === 403) {
@@ -958,7 +1199,7 @@ export const PublishKnowledgeItems = createAsyncThunk(
       );
     }
 
-    return { publishedIds, failedIds };
+    return { publishedIds, failedIds, copy };
   },
 );
 
@@ -1135,6 +1376,14 @@ const KnowledgeRagSlice = createSlice({
       CreateKnowledgeItemsBulkIsSuccess: false,
       CreateKnowledgeItemsBulkIsError: null as null | string | object,
     },
+    UploadKnowledgeDocumentsState: {
+      UploadKnowledgeDocumentsIsLoading: false,
+      /** What became of each document, as far as the upload has got (and what
+       * it ended with); null when no upload has run. */
+      UploadKnowledgeDocumentsOutcomes: null as null | FileOutcome[],
+      /** The documents in the request being sent right now. */
+      UploadKnowledgeDocumentsActive: [] as number[],
+    },
     DiscoverWebsiteUrlsState: {
       DiscoverWebsiteUrlsIsLoading: false,
       DiscoverWebsiteUrlsIsSuccess: false,
@@ -1191,6 +1440,19 @@ const KnowledgeRagSlice = createSlice({
     },
   },
   reducers: {
+    /** Records how far a document upload has got, so the page can show each
+     * file's result as it comes in. */
+    SetDocumentUploadSnapshot: (state, action: { payload: UploadSnapshot }) => {
+      const upload = state.UploadKnowledgeDocumentsState;
+      upload.UploadKnowledgeDocumentsOutcomes = action.payload.outcomes;
+      upload.UploadKnowledgeDocumentsActive = action.payload.active;
+    },
+    /** Forgets the last upload's results, for a fresh list of documents. */
+    ResetDocumentUpload: (state) => {
+      const upload = state.UploadKnowledgeDocumentsState;
+      upload.UploadKnowledgeDocumentsOutcomes = null;
+      upload.UploadKnowledgeDocumentsActive = [];
+    },
     /** Clears the website-scan results (list, flags, errors). */
     ResetDiscoverWebsiteUrls: (state) => {
       state.DiscoverWebsiteUrlsState = {
@@ -1271,6 +1533,16 @@ const KnowledgeRagSlice = createSlice({
         state.CreateKnowledgeItemsBulkState.CreateKnowledgeItemsBulkIsSuccess = false;
         state.CreateKnowledgeItemsBulkState.CreateKnowledgeItemsBulkIsError =
           "Couldn't add knowledge.";
+      })
+      // UploadKnowledgeDocuments
+      .addCase(UploadKnowledgeDocuments.pending, (state) => {
+        state.UploadKnowledgeDocumentsState.UploadKnowledgeDocumentsIsLoading = true;
+      })
+      .addCase(UploadKnowledgeDocuments.fulfilled, (state) => {
+        state.UploadKnowledgeDocumentsState.UploadKnowledgeDocumentsIsLoading = false;
+      })
+      .addCase(UploadKnowledgeDocuments.rejected, (state) => {
+        state.UploadKnowledgeDocumentsState.UploadKnowledgeDocumentsIsLoading = false;
       })
       // UpdateKnowledgeItem
       .addCase(UpdateKnowledgeItem.pending, (state) => {
@@ -1467,6 +1739,10 @@ const KnowledgeRagSlice = createSlice({
   },
 });
 
-export const { ResetDiscoverWebsiteUrls } = KnowledgeRagSlice.actions;
+export const {
+  ResetDiscoverWebsiteUrls,
+  SetDocumentUploadSnapshot,
+  ResetDocumentUpload,
+} = KnowledgeRagSlice.actions;
 
 export default KnowledgeRagSlice.reducer;

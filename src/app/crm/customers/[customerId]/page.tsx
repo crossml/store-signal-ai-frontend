@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
 import CustomerDetail from "@/clients/customer-detail";
@@ -19,7 +20,9 @@ export default async function Page({
   // customer's name, which is the real heading of this page.
   return (
     <div className="flex flex-col gap-6 p-4">
-      <CustomerDetail customerId={id} />
+      <Suspense fallback={null}>
+        <CustomerDetail customerId={id} />
+      </Suspense>
     </div>
   );
 }

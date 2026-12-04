@@ -1,8 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { IconArrowLeft, IconCloud, IconWorld } from "@tabler/icons-react";
+import {
+  IconArrowLeft,
+  IconCloud,
+  IconExternalLink,
+  IconWorld,
+} from "@tabler/icons-react";
 
 import {
   AlertDialog,
@@ -23,14 +29,16 @@ import {
   KNOWLEDGE_TITLE_MAX_LENGTH,
   KNOWLEDGE_TITLE_MIN_LENGTH,
 } from "@/lib/config";
+import { getKnowledgeItemHref } from "@/lib/helpers";
 import { richTextToPlainText } from "@/lib/rich-text";
-import { cn } from "@/lib/utils";
+import { cn, goBackOr } from "@/lib/utils";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import {
   CreateKnowledgeItemsBulk,
   FetchKnowledgeItem,
   PublishKnowledgeItems,
   UpdateKnowledgeItem,
+  type KnowledgeCopyRefusal,
   type KnowledgeItem,
   type KnowledgeStatus,
 } from "@/redux/api-slice/knowledge-rag-slice";
@@ -132,6 +140,9 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
   const [titleTouched, setTitleTouched] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
+  // Set when publishing was refused because the article looks like a copy of
+  // another item; the person is asked whether to publish it anyway.
+  const [copy, setCopy] = useState<KnowledgeCopyRefusal | null>(null);
   // Set once a draft was published: the page then shows the "added" screen.
   const [justPublished, setJustPublished] = useState(false);
   // On a tablet or phone the settings panel is a drawer, opened from the header.
@@ -343,7 +354,7 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
   // Back asks first when there are edits that are not saved.
   const unsavedChanges = useRef<UnsavedChangesDialogHandle>(null);
   const goBack = () =>
-    unsavedChanges.current?.confirmLeave(() => router.back());
+    unsavedChanges.current?.confirmLeave(() => goBackOr(router, "/knowledge"));
   // True from the moment leaving starts saving what is pending until it is
   // done, so Back is off (and shows it is working) even before the request
   // has started. It stays on once the save worked, as the page is going away.
@@ -368,14 +379,19 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
     setPublishOpen(true);
   };
 
-  const handleConfirmPublish = async () => {
+  const handleConfirmPublish = async (confirmDuplicate = false) => {
     if (!storeCode) return;
     setIsPublishing(true);
     const saved = await save();
     const articleIdToPublish = idRef.current;
     if (saved && articleIdToPublish) {
       const result = await dispatch(
-        PublishKnowledgeItems({ ids: [articleIdToPublish], storeCode }),
+        PublishKnowledgeItems({
+          ids: [articleIdToPublish],
+          storeCode,
+          askAboutCopy: !confirmDuplicate,
+          confirmDuplicate,
+        }),
       );
       if (
         PublishKnowledgeItems.fulfilled.match(result) &&
@@ -385,16 +401,27 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
         // knowledge; publishing changes to a live one goes back to where the
         // user came from.
         if (isLive) {
-          router.back();
+          goBackOr(router, "/knowledge");
         } else {
           setPublishOpen(false);
+          setCopy(null);
           setJustPublished(true);
         }
+        return;
+      }
+      if (
+        PublishKnowledgeItems.fulfilled.match(result) &&
+        result.payload.copy
+      ) {
+        setCopy(result.payload.copy);
+        setIsPublishing(false);
+        setPublishOpen(false);
         return;
       }
     }
     setIsPublishing(false);
     setPublishOpen(false);
+    setCopy(null);
   };
 
   // A new article is one of the kinds of knowledge picked on the first step,
@@ -432,7 +459,10 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
         <p className="text-sm text-muted-foreground">
           It may have been deleted, or it belongs to another store.
         </p>
-        <Button variant="outline" onClick={() => router.back()}>
+        <Button
+          variant="outline"
+          onClick={() => goBackOr(router, "/knowledge")}
+        >
           Back To Knowledge
         </Button>
       </div>
@@ -465,8 +495,12 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
     .filter(Boolean)
     .join(", ");
 
+  // While a publish (or a save before leaving) is on its way, nothing on the
+  // page can be changed. Autosave is not counted: it runs as the user types.
+  const isBusy = isPublishing || isSavingToLeave;
+
   const settingsPanel = (
-    <>
+    <fieldset disabled={isBusy} className="contents">
       <KnowledgeCategoriesField
         options={categoryOptions}
         isLoading={categoriesLoading}
@@ -517,7 +551,7 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
           </section>
         </>
       )}
-    </>
+    </fieldset>
   );
 
   return (
@@ -529,7 +563,7 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
           size="sm"
           className="-ml-2"
           // Not while a save is on its way: leaving would cut it short.
-          disabled={saveState === "saving" || isSavingToLeave}
+          disabled={saveState === "saving" || isBusy}
           onClick={goBack}
         >
           {isSavingToLeave ? (
@@ -561,6 +595,7 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
           {belowLg && (
             <KnowledgeSettingsButton
               invalid={showErrors && hasScopeError}
+              disabled={isBusy}
               onClick={() => setSettingsOpen(true)}
             />
           )}
@@ -575,7 +610,7 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
               !html ||
               overLimit ||
               cannotPublish ||
-              isPublishing ||
+              isBusy ||
               (isLive && !isDirty && !hasUnpublishedChanges)
             }
             onClick={requestPublish}
@@ -613,7 +648,7 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
                 onKeyDown={(event) => {
                   if (event.key === "Enter") event.preventDefault();
                 }}
-                disabled={isLocked}
+                disabled={isLocked || isBusy}
                 placeholder="Article Title"
                 aria-label="Article title"
                 maxLength={KNOWLEDGE_TITLE_MAX_LENGTH}
@@ -628,9 +663,7 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
                   variant="link"
                   size="sm"
                   className="mt-2 h-auto shrink-0 p-0"
-                  disabled={
-                    saveState === "saving" || isSavingToLeave || isPublishing
-                  }
+                  disabled={saveState === "saving" || isBusy}
                   onClick={changeSource}
                 >
                   Change Source
@@ -659,7 +692,7 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
 
           <ArticleEditor
             initialHtml={initialHtml}
-            disabled={isLocked}
+            disabled={isLocked || isBusy}
             onChange={(next) => {
               setHtml(next);
             }}
@@ -719,7 +752,7 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
               {isLive ? (
                 <>
                   Your assistant switches to this version of{" "}
-                  <strong className="font-semibold break-words text-foreground">
+                  <strong className="font-semibold text-foreground [overflow-wrap:anywhere]">
                     {title.trim() || "Untitled Article"}
                   </strong>{" "}
                   as soon as it&apos;s published. Until then it keeps using the
@@ -728,7 +761,7 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
               ) : (
                 <>
                   Your assistant starts answering from{" "}
-                  <strong className="font-semibold break-words text-foreground">
+                  <strong className="font-semibold text-foreground [overflow-wrap:anywhere]">
                     {title.trim() || "Untitled Article"}
                   </strong>{" "}
                   as soon as it&apos;s published.
@@ -767,6 +800,59 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
                   <IconWorld />
                   Publish
                 </>
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={copy !== null}
+        onOpenChange={(open) => {
+          if (!open && !isPublishing) setCopy(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>This May Be A Copy</AlertDialogTitle>
+            <AlertDialogDescription className="[overflow-wrap:anywhere]">
+              {copy?.message}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {copy && (
+            <Button
+              asChild
+              variant="link"
+              size="sm"
+              className="self-start px-0"
+            >
+              <Link
+                href={getKnowledgeItemHref(copy.duplicateOfId)}
+                target="_blank"
+              >
+                <IconExternalLink className="size-4" />
+                Open Existing Item
+              </Link>
+            </Button>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isPublishing}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isPublishing}
+              onClick={(event) => {
+                event.preventDefault();
+                void handleConfirmPublish(true);
+              }}
+            >
+              {isPublishing ? (
+                <>
+                  <Spinner data-icon="inline-start" />
+                  Publishing…
+                </>
+              ) : (
+                "Publish Anyway"
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

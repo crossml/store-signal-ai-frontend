@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -12,12 +12,11 @@ import {
   IconCheck,
   IconChevronLeft,
   IconClockHour4,
-  IconFlag,
   IconHash,
   IconListCheck,
   IconLoader2,
-  IconMessage2,
   IconMessages,
+  IconPlus,
   IconSparkles,
   IconTargetArrow,
   IconThumbUp,
@@ -29,6 +28,8 @@ import {
 import { ThreadCard } from "@/components/custom/thread-card";
 import { ConversationTranscript } from "@/components/custom/conversation-transcript";
 import ConversationMap from "@/components/custom/conversation-map";
+import type { MessageHighlight } from "@/components/custom/message-pan";
+import { ThreadResolutionsCard } from "@/components/custom/thread-resolutions-card";
 import { getInitials } from "@/components/custom/customer-avatar";
 import {
   CustomerDetailsButton,
@@ -80,6 +81,7 @@ import {
   FetchOrders,
   FetchTags,
   FetchThreadDetails,
+  FetchThreadResolutions,
   FetchUserMetadata,
   GenerateAIInsight,
   ThreadCustomerLink,
@@ -440,9 +442,14 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
     (state) => state.GetStoresReducer.selectedStore,
   );
 
-  const { FetchThreadDetailsData, FetchThreadDetailsIsError } = useAppSelector(
-    (state) => state.GetThreadReducer.FetchThreadDetailsState,
-  );
+  const {
+    FetchThreadDetailsData,
+    FetchThreadDetailsIsLoading,
+    FetchThreadDetailsIsError,
+    FetchThreadDetailsIsSuccess,
+  } = useAppSelector((state) => state.GetThreadReducer.FetchThreadDetailsState);
+  // Whether the thread request was in flight at the last render.
+  const wasLoadingRef = useRef(false);
   const { FetchConversationSummaryData } = useAppSelector(
     (state) => state.GetThreadReducer.FetchConversationSummaryState,
   );
@@ -464,6 +471,13 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
   const { FetchOrderData } = useAppSelector(
     (state) => state.GetThreadReducer.FetchOrderDataState,
   );
+  const {
+    FetchThreadResolutionsData: resolutions,
+    FetchThreadResolutionsIsLoading: resolutionsLoading,
+    FetchThreadResolutionsIsError: resolutionsFailed,
+  } = useAppSelector(
+    (state) => state.GetThreadReducer.FetchThreadResolutionsState,
+  );
   const threadTags = useAppSelector(
     (state) =>
       (
@@ -481,12 +495,45 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
   const [isLinkingCustomer, setIsLinkingCustomer] = useState(false);
   const [isCreateTicketOpen, setIsCreateTicketOpen] = useState(false);
   const canCreateTicket = useCan("conversations", { write: true });
+  // The issue picked in the Resolutions card or on the map; the nonce makes
+  // a second click on the same issue scroll to it again.
+  const [selectedResolution, setSelectedResolution] = useState<{
+    id: number;
+    nonce: number;
+  } | null>(null);
+  // Phones show one tab at a time: picking an issue in AI Review opens Chat,
+  // where its messages are marked.
+  const [mobileTab, setMobileTab] = useState("chat");
+  // Opens an issue and makes its messages glow (the glow fades on its own).
+  // In the card a second click on the open issue closes it (its "Why");
+  // a map point always opens its issue.
+  const selectResolution = (id: number, toggle = false) => {
+    if (toggle && selectedResolution?.id === id) {
+      setSelectedResolution(null);
+      return;
+    }
+    setSelectedResolution((current) => ({
+      id,
+      nonce: (current?.nonce ?? 0) + 1,
+    }));
+    setMobileTab("chat");
+  };
 
   useEffect(() => {
     if (!storeCode || !threadId) return;
 
     const loadData = async () => {
-      const result = await dispatch(FetchThreadDetails(threadId)).unwrap();
+      const action = await dispatch(
+        FetchThreadDetails({ threadId, storeCode }),
+      );
+
+      // Failed, or no thread for this id: the redirect effect below sends the
+      // user back to /threads.
+      if (FetchThreadDetails.rejected.match(action) || !action.payload?.id) {
+        return;
+      }
+
+      const result = action.payload;
 
       // The layout guard below redirects active conversations before paint.
       if (result.is_active) {
@@ -497,6 +544,7 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
 
       dispatch(FetchConversationSummary(threadId));
       dispatch(FetchAIInsight(threadId));
+      dispatch(FetchThreadResolutions(threadId));
       dispatch(FetchCart(threadId));
       dispatch(FetchUserMetadata(threadId));
       dispatch(FetchFeedbackSequence(threadId));
@@ -534,7 +582,9 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
         setIsLinkCustomerOpen(false);
         // Identity, order history and tickets all change with the link, so
         // refetch rather than patching a guess into three places.
-        const detail = await dispatch(FetchThreadDetails(threadId)).unwrap();
+        const detail = await dispatch(
+          FetchThreadDetails({ threadId, storeCode }),
+        ).unwrap();
         setThreadMessages(detail.messages ?? []);
         dispatch(FetchOrders(threadId));
         dispatch(
@@ -559,8 +609,8 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
   const details = isThisThread ? FetchThreadDetailsData : null;
   // The thread's own request is still out — or what is in the store belongs
   // to the thread we came from. Either way this screen has no basics yet,
-  // so every section shows its own loader rather than the last thread's
-  // answer. Each section then falls back to its own request's flag.
+  // so it shows a loader rather than the last thread's answer.
+  // Each section then falls back to its own request's flag.
   const detailsLoading = !isThisThread;
 
   // The thunk updates Redux before the async loader resumes. Redirect before
@@ -570,6 +620,27 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
       router.replace(`/support/?chat=${threadId}`);
     }
   }, [details?.is_active, router, threadId]);
+
+  // This page's thread request finished without a thread: it failed (a
+  // malformed id answers 500) or came back empty (an unknown or other
+  // store's id answers `{}`). Nothing to show, so back to the list.
+  // Only after this page's own request: the slice's flags outlive the
+  // request that set them, and would otherwise bounce the next thread opened.
+  useEffect(() => {
+    const requestFinished =
+      wasLoadingRef.current &&
+      (Boolean(FetchThreadDetailsIsError) || FetchThreadDetailsIsSuccess);
+    if (requestFinished && !details) {
+      router.replace("/threads");
+    }
+    wasLoadingRef.current = FetchThreadDetailsIsLoading;
+  }, [
+    details,
+    FetchThreadDetailsIsError,
+    FetchThreadDetailsIsLoading,
+    FetchThreadDetailsIsSuccess,
+    router,
+  ]);
 
   // Breadcrumb title: the thread's own name, else what the customer first asked.
   const threadTitle =
@@ -598,25 +669,10 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
     return <LoadingState label="Opening Live Chat…" className="min-h-64" />;
   }
 
-  // Only a genuine failure replaces the screen. Everything else renders
-  // the shell and fills in section by section.
-  if (!details && FetchThreadDetailsIsError) {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyMedia>
-            <IconMessage2 />
-          </EmptyMedia>
-          <EmptyTitle>Thread Not Found</EmptyTitle>
-          <EmptyDescription>
-            This conversation may belong to another store, or have been removed.
-          </EmptyDescription>
-        </EmptyHeader>
-        <Button variant="outline" asChild>
-          <Link href="/threads">Back To Threads</Link>
-        </Button>
-      </Empty>
-    );
+  // Until this thread's details arrive. If the request is rejected, the
+  // redirect effect above sends the user to /threads.
+  if (detailsLoading) {
+    return <LoadingState className="min-h-64" />;
   }
 
   const resolutionRate = Math.min(
@@ -634,6 +690,20 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
   const actions = FetchAIInsightData?.next_actionable_items ?? [];
   // The endpoint answers `{}` until the insights are generated.
   const hasInsights = Object.keys(FetchAIInsightData ?? {}).length > 0;
+  const selectedIndex = resolutions.findIndex(
+    (resolution) => resolution.id === selectedResolution?.id,
+  );
+  const highlight: MessageHighlight | null =
+    selectedResolution && selectedIndex !== -1
+      ? {
+          questionId: resolutions[selectedIndex].first_message,
+          answerId: resolutions[selectedIndex].answer_message,
+          resolved: resolutions[selectedIndex].status === "resolved",
+          resolvedBy: resolutions[selectedIndex].resolved_by,
+          number: selectedIndex + 1,
+          nonce: selectedResolution.nonce,
+        }
+      : null;
   // The customer endpoint can include tickets from other conversations. Only
   // a ticket explicitly linked to this thread replaces its Create action.
   const existingThreadTicket = (FetchFreshdeskTicketIdData ?? []).find(
@@ -681,6 +751,7 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
       customerName={customerName}
       closedAt={details?.is_active ? null : details?.ended_at}
       closedCartItemCount={cartItems.length}
+      highlight={highlight}
     />
   );
   const review = (
@@ -786,6 +857,14 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
           )}
         </div>
       </ThreadCard>
+      <ThreadResolutionsCard
+        resolutions={resolutions}
+        loading={resolutionsLoading}
+        failed={resolutionsFailed}
+        isOpen={Boolean(details?.is_active)}
+        selectedId={selectedResolution?.id ?? null}
+        onSelect={(id) => selectResolution(id, true)}
+      />
       {actions.length > 0 && (
         <ThreadCard
           title={
@@ -895,7 +974,13 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
         {/* Values line up on the left of their column, like Help Desk. */}
         <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 px-5 py-4 text-sm">
           <dt className="text-muted-foreground">Thread ID</dt>
-          <dd className="truncate font-mono">{threadId}</dd>
+          {/* The id is cut to fit the card; hover shows the full id. */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <dd className="truncate font-mono">{threadId}</dd>
+            </TooltipTrigger>
+            <TooltipContent className="font-mono">{threadId}</TooltipContent>
+          </Tooltip>
           <dt className="text-muted-foreground">Channel</dt>
           <dd>Web Chat</dd>
           <dt className="text-muted-foreground">Started</dt>
@@ -989,8 +1074,10 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
             {/* <Button variant="outline">Flag for review</Button> */}
             {existingThreadTicket ? (
               <Button asChild>
-                <Link href={`/helpdesk?ticket=${existingThreadTicket.id}`}>
-                  Open Ticket #{existingThreadTicket.ticket_id}
+                <Link
+                  href={`/helpdesk?search=${encodeURIComponent(details?.customer_email ?? customerName)}`}
+                >
+                  View All Tickets
                 </Link>
               </Button>
             ) : (
@@ -998,6 +1085,7 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
                 disabled={!storeCode || !canCreateTicket}
                 onClick={() => setIsCreateTicketOpen(true)}
               >
+                <IconPlus data-icon="inline-start" />
                 Create Ticket
               </Button>
             )}
@@ -1029,6 +1117,8 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
           endedAt={details?.ended_at}
           cartCount={cartItems.length}
           issueCount={improvements.length}
+          resolutions={resolutions}
+          onSelectResolution={(id) => selectResolution(id)}
         />
         <div className="mt-5 hidden gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
           {transcript}
@@ -1037,7 +1127,11 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
             {customer}
           </aside>
         </div>
-        <Tabs defaultValue="chat" className="lg:hidden">
+        <Tabs
+          value={mobileTab}
+          onValueChange={setMobileTab}
+          className="lg:hidden"
+        >
           <TabsList
             variant="line"
             className="sticky top-0 z-10 -mx-4 mb-4 flex h-12 w-[calc(100%+2rem)] justify-around border-y bg-background px-2"
@@ -1072,13 +1166,12 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
         </Tabs>
       </main>
       <div className="fixed inset-x-0 bottom-0 z-20 flex gap-3 border-t bg-background p-3 lg:hidden">
-        <Button variant="outline" size="icon" aria-label="Flag for review">
-          <IconFlag />
-        </Button>
         {existingThreadTicket ? (
           <Button className="flex-1" asChild>
-            <Link href={`/helpdesk?ticket=${existingThreadTicket.id}`}>
-              Open Ticket #{existingThreadTicket.ticket_id}
+            <Link
+              href={`/helpdesk?search=${encodeURIComponent(details?.customer_email ?? customerName)}`}
+            >
+              View All Tickets
             </Link>
           </Button>
         ) : (
@@ -1087,6 +1180,7 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
             disabled={!storeCode || !canCreateTicket}
             onClick={() => setIsCreateTicketOpen(true)}
           >
+            <IconPlus data-icon="inline-start" />
             Create Ticket
           </Button>
         )}

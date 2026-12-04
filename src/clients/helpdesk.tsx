@@ -27,7 +27,7 @@ import {
   IconInbox,
   IconInfoCircle,
   IconLanguage,
-  IconLayoutSidebar,
+  IconLayoutSidebarLeftExpand,
   IconLayoutSidebarRight,
   IconLock,
   IconMessageChatbot,
@@ -577,6 +577,7 @@ function TicketListPanel({
   onFilterOpenChange,
   onFiltersChange,
   onApplyFilters,
+  onClearFilters,
   supportTicketStatusCount,
   className,
 }: {
@@ -608,6 +609,8 @@ function TicketListPanel({
   onFilterOpenChange: (open: boolean) => void;
   onFiltersChange: (filters: TicketFilterSelection) => void;
   onApplyFilters: () => void;
+  /** Clears the filters and applies that at once, without "Show Results". */
+  onClearFilters: () => void;
   supportTicketStatusCount: SupportTicketStatusCounts;
 }) {
   const subSidebar = useSubSidebar();
@@ -690,7 +693,7 @@ function TicketListPanel({
           <button
             type="button"
             className="text-sm font-medium text-primary"
-            onClick={() => onFiltersChange(emptyTicketFilters)}
+            onClick={onClearFilters}
           >
             Clear All
           </button>
@@ -836,7 +839,7 @@ function TicketListPanel({
               className="hidden shrink-0 xl:inline-flex"
               onClick={subSidebar.toggle}
             >
-              <IconLayoutSidebar className="size-4" />
+              <IconLayoutSidebarLeftExpand className="size-4" />
             </Button>
           ) : null}
           <div className="hidden min-w-0 xl:block">
@@ -1842,7 +1845,7 @@ function ConversationPanel({
                         ? `Translated To ${translatedLanguage.name}`
                         : "Translate"}
                       <span className="text-xs font-normal text-destructive">
-                        1 credit
+                        1 AI credit
                       </span>
                     </Button>,
                   )}
@@ -2572,9 +2575,6 @@ export default function HelpDesk() {
   // Only owners and managers assign tickets to others, and only they may read the
   // staff list; fetching it as anyone else would only fail with an error toast.
   const canAssign = can(session?.user, "reassignment", { write: true });
-  // Everyone else who works tickets may take an unassigned one for themselves.
-  const canTakeTicket =
-    !canAssign && can(session?.user, "conversations", { write: true });
   useEffect(() => {
     if (!storeCode || !canAssign) return;
 
@@ -3781,18 +3781,18 @@ export default function HelpDesk() {
     }
   };
 
-  const handleApplyFilters = () => {
+  const handleApplyFilters = (selection: TicketFilterSelection) => {
     updateQueryParams({
-      priority: draftFilters.priorities.join(",") || null,
-      status: draftFilters.statuses.join(",") || null,
-      created_from: draftFilters.createdFrom || null,
-      created_to: draftFilters.createdTo || null,
+      priority: selection.priorities.join(",") || null,
+      status: selection.statuses.join(",") || null,
+      created_from: selection.createdFrom || null,
+      created_to: selection.createdTo || null,
     });
-    setAppliedStatuses(draftFilters.statuses);
+    setAppliedStatuses(selection.statuses);
     // Switch to the status just picked. If it was cleared while its tab was
     // open, go back to the Open tab, since that tab no longer exists.
-    if (draftFilters.statuses.length) {
-      setActiveQueue(draftFilters.statuses[0]);
+    if (selection.statuses.length) {
+      setActiveQueue(selection.statuses[0]);
     } else if (appliedStatuses.some((status) => status === activeQueue)) {
       setActiveQueue(DEFAULT_HELPDESK_QUEUE);
     }
@@ -3849,7 +3849,11 @@ export default function HelpDesk() {
           isFilterOpen={isFilterOpen}
           onFilterOpenChange={handleFilterOpenChange}
           onFiltersChange={setDraftFilters}
-          onApplyFilters={handleApplyFilters}
+          onApplyFilters={() => handleApplyFilters(draftFilters)}
+          onClearFilters={() => {
+            setDraftFilters(emptyTicketFilters);
+            handleApplyFilters(emptyTicketFilters);
+          }}
           supportTicketStatusCount={FetchSupportTicketsListData.status_counts}
         />
         {(FetchSupportTicketsLoading || FetchSupportTicketDetailsIsLoading) &&
@@ -3968,11 +3972,6 @@ export default function HelpDesk() {
             staff={assignableStaff}
             canAssign={canAssign}
             onAssign={handleStaffAssign}
-            onTake={
-              canTakeTicket && session?.user?.user_id
-                ? () => handleStaffAssign(session.user.user_id ?? null)
-                : undefined
-            }
             onLanguageSentimentChange={
               handleSupportTicketLanguageSentimentUpdate
             }

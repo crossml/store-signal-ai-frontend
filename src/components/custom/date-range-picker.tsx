@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { format, isMatch, isSameDay, parse } from "date-fns";
+import { format, isMatch, isSameDay, parse, subMonths } from "date-fns";
 import { IconCalendar } from "@tabler/icons-react";
 import type { DateRange } from "react-day-picker";
 
@@ -84,6 +84,7 @@ export function DateRangePicker({
   disabled,
   withTime = false,
   numberOfMonths = 2,
+  placeholder = "Pick A Date Range",
   className,
 }: {
   from: string;
@@ -95,6 +96,8 @@ export function DateRangePicker({
   withTime?: boolean;
   /** Months shown side by side; one fits a narrow screen. */
   numberOfMonths?: 1 | 2;
+  /** The button's text while no range is picked (date-only mode). */
+  placeholder?: string;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -130,7 +133,7 @@ export function DateRangePicker({
           committed.to,
           DISPLAY_DATE_FORMAT,
         )}`
-      : "Pick A Date Range";
+      : placeholder;
 
   const maxDateTimeValue =
     disabled &&
@@ -245,7 +248,18 @@ export function DateRangePicker({
               mode="range"
               numberOfMonths={numberOfMonths}
               min={1}
-              defaultMonth={draft?.from ?? committed?.from}
+              // Open with the end of the range (or today) in the last month
+              // shown, so the previous and current month appear by default.
+              defaultMonth={subMonths(
+                draft?.to ??
+                  draft?.from ??
+                  committed?.to ??
+                  committed?.from ??
+                  new Date(),
+                numberOfMonths - 1,
+              )}
+              // Neighbouring-month days would highlight the end date twice.
+              showOutsideDays={false}
               selected={draft}
               onSelect={handleSelect}
               disabled={disabled}

@@ -32,7 +32,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse<APIResponse>) {
     }
   }
 
-  const data = await get_thread_details(thread_id as string, limit);
+  // The store selected in the app. A thread from another store answers like
+  // an unknown one.
+  const storeCode = Array.isArray(req.query.store_code)
+    ? req.query.store_code[0]
+    : req.query.store_code;
+
+  const data = await get_thread_details(thread_id as string, limit, storeCode);
 
   return res
     .status(200)

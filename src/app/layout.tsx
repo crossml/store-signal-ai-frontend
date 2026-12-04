@@ -29,6 +29,12 @@ export const metadata: Metadata = {
     "Store Signals AI Analytics is a master dashboard for all your store's analytics needs. It provides insights into sales, customer behavior, and inventory management, helping you make informed decisions to grow your business.",
 };
 
+// Every page is rendered per request, never prerendered. A prerendered page
+// is cached by the CDN (CloudFront) for everyone, so the proxy's checks
+// (logged out → /login, logged in → off the sign-in pages, onboarding,
+// switched-off screens) would not run for it.
+export const dynamic = "force-dynamic";
+
 export default function RootLayout({
   children,
 }: Readonly<{

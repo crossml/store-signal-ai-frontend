@@ -35,7 +35,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { CardTitle } from "@/components/ui/card";
 import {
-  IconLayoutSidebar,
+  IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
 } from "@tabler/icons-react";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -190,7 +190,7 @@ export function AppSidebar({
           {subSidebarHidden ? (
             <IconLayoutSidebarLeftExpand className="size-4" />
           ) : (
-            <IconLayoutSidebar className="size-4" />
+            <IconLayoutSidebarLeftCollapse className="size-4" />
           )}
         </Button>
       )}

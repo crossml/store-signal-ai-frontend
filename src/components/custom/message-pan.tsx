@@ -312,6 +312,23 @@ function QuestionCardView({
   );
 }
 
+/** How long a resolution's messages glow before fading out. */
+const HIGHLIGHT_VISIBLE_MS = 3000;
+
+/**
+ * A resolution's two messages to mark in the transcript. `number` is the
+ * issue's place in the Resolutions card; a new `nonce` scrolls again.
+ */
+export type MessageHighlight = {
+  questionId: ThreadMessage["id"];
+  answerId: ThreadMessage["id"] | null;
+  resolved: boolean;
+  /** Who settled it: the AI or a support agent (empty when not resolved). */
+  resolvedBy: "ai" | "agent" | "";
+  number: number;
+  nonce: number;
+};
+
 export function MessagePan({
   messages,
   handlerEvents,
@@ -320,6 +337,7 @@ export function MessagePan({
   closedCartItemCount,
   onReplyWithAI,
   replyWithAILoadingId,
+  highlight,
 }: {
   messages: ThreadMessage[];
   handlerEvents?: HandlerEvent[];
@@ -329,6 +347,8 @@ export function MessagePan({
   closedCartItemCount?: number;
   onReplyWithAI?: (message_id: number | string) => void;
   replyWithAILoadingId?: string | number | null;
+  /** A resolution's question and answer to mark and scroll to. */
+  highlight?: MessageHighlight | null;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   // What the customer picked on each question card (picker_answer).
@@ -343,6 +363,55 @@ export function MessagePan({
   const hiddenMessageCount = canCollapseMessages
     ? messages.length - previewHeadCount - previewTailCount
     : 0;
+  const highlightRole = (id: ThreadMessage["id"]) =>
+    !highlight
+      ? null
+      : String(id) === String(highlight.questionId)
+        ? "question"
+        : String(id) === String(highlight.answerId)
+          ? "answer"
+          : null;
+  // The "Show more" row replaces the message at previewHeadCount, so the
+  // collapsed range runs from there to the tail.
+  const highlightHidden = messages.some(
+    (message, index) =>
+      highlightRole(message.id) !== null &&
+      index >= previewHeadCount &&
+      index < messages.length - previewTailCount,
+  );
+  const expanded = showAllMessages || highlightHidden;
+
+  // The marked pair glows briefly, then fades: the nonce of the last
+  // highlight that faded (a new click, a new nonce, glows again).
+  const [fadedNonce, setFadedNonce] = useState<number | null>(null);
+  const glowing = Boolean(highlight) && highlight?.nonce !== fadedNonce;
+  useEffect(() => {
+    if (!highlight) return;
+    const nonce = highlight.nonce;
+    const timer = setTimeout(() => setFadedNonce(nonce), HIGHLIGHT_VISIBLE_MS);
+    return () => clearTimeout(timer);
+  }, [highlight?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Bring the marked question into view; a new nonce (another click) scrolls
+  // again. Only the visible copy scrolls: the page renders the transcript
+  // twice (desktop column and mobile tab), one of them hidden.
+  useEffect(() => {
+    if (!highlight) return;
+    const frame = requestAnimationFrame(() => {
+      const target = containerRef.current?.querySelector<HTMLElement>(
+        `[data-message-id="${CSS.escape(String(highlight.questionId))}"]`,
+      );
+      if (!target || target.offsetParent === null) return;
+      const reduce = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      target.scrollIntoView({
+        behavior: reduce ? "auto" : "smooth",
+        block: "center",
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [highlight?.questionId, highlight?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Slot each handover after the message it followed; events with no (or an
   // unknown) anchor go after the last message sent at or before their time.
@@ -421,11 +490,7 @@ export function MessagePan({
       <AnimatePresence>
         {eventRows(eventsBefore, "before")}
         {messages?.flatMap((message: ThreadMessage, index: number) => {
-          if (
-            canCollapseMessages &&
-            !showAllMessages &&
-            index === previewHeadCount
-          ) {
+          if (canCollapseMessages && !expanded && index === previewHeadCount) {
             return (
               <div
                 key="show-hidden-messages"
@@ -445,7 +510,7 @@ export function MessagePan({
           }
           if (
             canCollapseMessages &&
-            !showAllMessages &&
+            !expanded &&
             index > previewHeadCount &&
             index < messages.length - previewTailCount
           ) {
@@ -584,6 +649,7 @@ export function MessagePan({
             ];
           }
 
+          const marked = highlightRole(message.id);
           return [
             <MessageAppear
               key={message.id ?? index}
@@ -592,7 +658,20 @@ export function MessagePan({
               total={messages.length}
               className="space-y-2 pb-2 md:pb-1"
             >
-              <div className="flex justify-start">
+              <div
+                data-message-id={message.id}
+                className={cn(
+                  "flex justify-start rounded-xl transition-[background-color,box-shadow] duration-700 motion-reduce:transition-none",
+                  // -m-2 p-2: the glow grows outward, so nothing moves
+                  // when it appears or fades.
+                  marked && "-m-2 p-2 ring-2 ring-transparent",
+                  marked &&
+                    glowing &&
+                    (highlight?.resolved
+                      ? "bg-emerald-50/70 ring-emerald-500 dark:bg-emerald-950/30"
+                      : "bg-amber-50/70 ring-amber-500 dark:bg-amber-950/30"),
+                )}
+              >
                 <div
                   className={`flex min-w-0 flex-row gap-2.5 md:max-w-none md:w-full ${
                     message.json_content?.products?.length ||
@@ -631,6 +710,25 @@ export function MessagePan({
                       <span className="text-sm text-muted-foreground">
                         {formatMessageTime(message.created_at)}
                       </span>
+                      {marked && glowing ? (
+                        <span
+                          className={cn(
+                            "rounded-full px-2 py-px text-[11px] font-semibold",
+                            highlight?.resolved
+                              ? "bg-emerald-600 text-white"
+                              : "bg-amber-500 text-white",
+                          )}
+                        >
+                          #{highlight?.number}{" "}
+                          {marked === "question"
+                            ? "Question"
+                            : highlight?.resolved
+                              ? highlight?.resolvedBy === "agent"
+                                ? "Resolved by Agent"
+                                : "Resolved by AI"
+                              : "Last Reply"}
+                        </span>
+                      ) : null}
                       {!isCustomer &&
                       isStoreSignalAI &&
                       message.confidence != null ? (
@@ -861,7 +959,15 @@ export function MessagePan({
                         }
                       >
                         <TooltipTrigger asChild>
-                          <div className="mt-2 flex w-fit cursor-help items-center gap-1 text-xs font-medium text-primary">
+                          <div
+                            className={cn(
+                              "mt-2 flex w-fit items-center gap-1 text-xs font-medium text-primary",
+                              // The help cursor only where hovering opens the comment.
+                              !hasPositiveFeedback &&
+                                feedbackMessage &&
+                                "cursor-help",
+                            )}
+                          >
                             {hasPositiveFeedback ? (
                               <IconThumbUp
                                 className="size-3.5"
@@ -1391,7 +1497,15 @@ export function LiveMessagePan({
                         }
                       >
                         <TooltipTrigger asChild>
-                          <div className="mt-2 flex w-fit cursor-help items-center gap-1 text-xs font-medium text-primary">
+                          <div
+                            className={cn(
+                              "mt-2 flex w-fit items-center gap-1 text-xs font-medium text-primary",
+                              // The help cursor only where hovering opens the comment.
+                              !hasPositiveFeedback &&
+                                feedbackMessage &&
+                                "cursor-help",
+                            )}
+                          >
                             {hasPositiveFeedback ? (
                               <IconThumbUp
                                 className="size-3.5"

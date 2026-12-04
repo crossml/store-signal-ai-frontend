@@ -815,6 +815,7 @@ export type ThreadDetail =
 export async function get_thread_details(
   thread_id: string,
   limit: number | null,
+  storeCode?: string | null,
 ): Promise<ThreadDetail> {
   const db = getDb();
   const threadRows = await db
@@ -845,7 +846,9 @@ export async function get_thread_details(
     .from(chatThread)
     .leftJoin(chatCustomer, eq(chatThread.customerId, chatCustomer.id))
     .leftJoin(closedByUser, eq(chatThread.closedById, closedByUser.id))
-    .where(scopedThreadFilter(chatThread.id, thread_id))
+    // The selected store too: switching store must not keep showing
+    // another store's thread.
+    .where(scopedThreadFilter(chatThread.id, thread_id, storeCode))
     .limit(1);
 
   if (threadRows.length === 0) {

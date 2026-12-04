@@ -100,7 +100,7 @@ export const NAV_AREAS = {
         description:
           "Every shopper this store has, with spend and contact details.",
         pageDescription:
-          "Every shopper this store has — what they have spent, how to reach them, and whether they have opted in.",
+          "Who your best customers are and who is about to stop buying.",
         icon: IconUsersGroup,
       },
       {
@@ -344,10 +344,10 @@ export const NAV_AREAS = {
     sections: [
       {
         href: "/brand-voice/persona-identity",
-        title: "Persona Identity",
+        title: "Persona",
         description: "Who the AI is — its name, role, and how it signs off.",
         pageDescription:
-          "Who the AI is when it talks to your customers — its name, role, how it refers to itself, and how it signs off.",
+          "Who the assistant is when it talks to your customers.",
         icon: IconUserHexagon,
       },
       {

@@ -192,10 +192,12 @@ export default function BrandVoiceToneStyleEditor() {
               onSliderChange={handleSliderChange}
             />
 
-            <div className="flex justify-start border-t border-border py-3">
+            {/* Sticky action bar so Save stays at the bottom while scrolling. */}
+            <div className="sticky bottom-0 z-10 -mx-1 flex items-center justify-center border-t sm:justify-end border-border bg-background/95 px-1 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur supports-[backdrop-filter]:bg-background/80">
               <Button
                 type="submit"
                 size="lg"
+                className="w-full sm:w-auto"
                 disabled={CreateToneStyleIsLoading}
               >
                 {CreateToneStyleIsLoading ? (

@@ -32,6 +32,8 @@ export type ChecklistStore = {
   name: string;
   platform: string;
   widget_key: string;
+  /** Theme editor link; set only for stores on the StoreSignal Shopify app. */
+  embed_url: string | null;
 };
 
 export type DashboardChecklist = {
