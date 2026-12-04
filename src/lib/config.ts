@@ -5,6 +5,8 @@ import {
   IconBrandWhatsapp,
 } from "@tabler/icons-react";
 
+import type { KnowledgeFailureReason } from "@/redux/api-slice/knowledge-rag-slice";
+
 const DJANGO_BASE_URL =
   process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:8000";
 const LOCAL_BASE_URL = process.env.NEXT_PUBLIC_FRONTEND_URL || "";
@@ -1100,6 +1102,27 @@ export const KNOWLEDGE_FILE_MAX_RECORDS = 5000;
 export const KNOWLEDGE_URL_MAX_LENGTH = 2048;
 // How long the pages field waits after typing stops before it is read.
 export const KNOWLEDGE_URL_INPUT_DELAY_MS = 500;
+// The file types the backend accepts for a document, as an `<input accept>`
+// value: the extensions, then their MIME types.
+export const KNOWLEDGE_FILE_ACCEPT =
+  ".pdf,.doc,.docx,.jpg,.jpeg,.png,.json,.csv,.xlsx,.xls,.pptx,.odt,.ods," +
+  "application/pdf,application/json,text/csv,image/jpeg,image/png," +
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document," +
+  "application/msword,application/vnd.oasis.opendocument.text," +
+  "application/vnd.oasis.opendocument.spreadsheet," +
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet," +
+  "application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.presentationml.presentation";
+// Failures that trying a failed document or page again can get past: the
+// service was down, the cause is not known, or the store was out of vector
+// storage (which the person can free up). The others come from the file or
+// page itself, so it has to change instead.
+export const KNOWLEDGE_RETRYABLE_FAILURES: readonly KnowledgeFailureReason[] = [
+  "temporary_error",
+  "processing_error",
+  "storage_limit",
+];
+// The Add Knowledge page.
+export const KNOWLEDGE_NEW_HREF = "/knowledge/new";
 
 // What knowledge filed under no knowledge category is called, and what its card
 // says about it.
