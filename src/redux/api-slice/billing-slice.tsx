@@ -34,6 +34,15 @@ export type PlanChoice = {
   free_credits_end: boolean;
 };
 
+/** Knowledge-base tier a plan includes (SA-517). */
+export type KnowledgeBaseTier = "basic" | "full";
+/** Messaging channels a plan unlocks (SA-517). */
+export type ChannelTier = "website" | "website_whatsapp_email" | "all";
+/** Helpdesk tier a plan includes (SA-517). */
+export type HelpdeskTier = "basic" | "full" | "full_quality" | "full_custom";
+/** Reporting tier a plan includes (SA-517). */
+export type ReportingTier = "basic" | "advanced" | "custom";
+
 /** A plan the company can buy, priced monthly and (optionally) yearly. */
 export type BillingPlan = {
   id: number;
@@ -44,6 +53,25 @@ export type BillingPlan = {
   monthly_price: string;
   yearly_price: string | null;
   currency: string;
+  // Module entitlements (SA-517).
+  ai_sales_agent: boolean;
+  ai_support_agent: boolean;
+  workflow_customisation: boolean;
+  industry_workflows: boolean;
+  knowledge_base: KnowledgeBaseTier;
+  channels: ChannelTier;
+  live_chat: boolean;
+  ai_copilot: boolean;
+  helpdesk: HelpdeskTier;
+  help_center: boolean;
+  reporting: ReportingTier;
+  role_based_access: boolean;
+  sso_and_api: boolean;
+  audit_log: boolean;
+  /** null = unlimited. */
+  helpdesk_user_limit: number | null;
+  /** null = unlimited. */
+  store_limit: number | null;
   choices: { monthly: PlanChoice | null; yearly: PlanChoice | null } | null;
 };
 
@@ -71,7 +99,17 @@ export type BillingPayment = {
   error_message: string;
   /** Set once paid, e.g. "SS/2026-27/00001". */
   invoice_number: string | null;
+  /** Whether a retry can be offered (a failed yearly plan or top-up). */
+  can_retry: boolean;
   created_at: string;
+};
+
+/** One page of the company's payment history. */
+export type PaginatedPayments = {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: BillingPayment[];
 };
 
 type PlanRef = { code: string; name: string };
@@ -112,6 +150,8 @@ export type CheckoutRequest = {
   purpose: CheckoutPurpose;
   plan?: number;
   top_up_pack?: number;
+  /** Free-text top-up amount (in the active currency); credits derive from it. */
+  amount?: number;
 };
 
 /** The options Razorpay Checkout opens with, from the backend. */
@@ -201,6 +241,52 @@ export const fetchBillingOverview = createAsyncThunk(
       const message = errorMessage(error, "Couldn't fetch billing details.");
       toast.error("Couldn't fetch billing details.", { description: message });
       return thunkAPI.rejectWithValue(message);
+    }
+  },
+);
+
+/** Fetches one page of the company's payment history (newest first). */
+export const fetchPaymentHistory = createAsyncThunk(
+  "billing/fetchPaymentHistory",
+  async (
+    {
+      page,
+      pageSize = 15,
+      status,
+      search,
+    }: { page: number; pageSize?: number; status?: string; search?: string },
+    thunkAPI,
+  ) => {
+    try {
+      const response = await axiosInstance.get(
+        ENDPOINTS.fetchPaymentHistory(page, pageSize, status, search),
+        { useBackend: true },
+      );
+      return response.data.data as PaginatedPayments;
+    } catch (error) {
+      const message = errorMessage(error, "Couldn't fetch payments.");
+      toast.error("Couldn't fetch payments.", { description: message });
+      return thunkAPI.rejectWithValue(message);
+    }
+  },
+);
+
+/**
+ * Retries a failed one-time payment (yearly plan or top-up); resolves to the
+ * Checkout options for a fresh Razorpay order.
+ */
+export const retryBillingPayment = createAsyncThunk(
+  "billing/retryBillingPayment",
+  async (paymentId: number, thunkAPI) => {
+    try {
+      const response = await axiosInstance.post(
+        ENDPOINTS.retryBillingPayment(paymentId),
+      );
+      return response.data.data as CheckoutOptions;
+    } catch (error) {
+      return thunkAPI.rejectWithValue(
+        errorMessage(error, "Could not retry the payment."),
+      );
     }
   },
 );

@@ -4,9 +4,13 @@ import Link from "next/link";
 import {
   IconAlertTriangle,
   IconArrowRight,
+  IconBolt,
+  IconCalendar,
   IconCalendarEvent,
-  IconCoins,
+  IconCircleCheckFilled,
   IconCrown,
+  IconRefresh,
+  IconUsers,
 } from "@tabler/icons-react";
 
 import {
@@ -48,21 +52,26 @@ function Notice({
   );
 }
 
-/** One label / value pair in the plan facts row. */
+/** One icon + label / value cell in the plan facts row. */
 function Fact({
+  icon: Icon,
   label,
   value,
   note,
 }: {
+  icon: typeof IconCalendar;
   label: string;
   value: string;
   note?: string;
 }) {
   return (
-    <div className="flex flex-col gap-0.5">
-      <Typography variant="caption" as="dt">
-        {label}
-      </Typography>
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-1.5 text-muted-foreground">
+        <Icon className="size-4 shrink-0" />
+        <Typography variant="caption" as="dt">
+          {label}
+        </Typography>
+      </div>
       <dd className="font-medium tabular-nums">{value}</dd>
       {note && (
         <Typography variant="caption" as="dd">
@@ -82,6 +91,8 @@ export function CurrentPlanCard({
   credits,
   overview,
   busy,
+  teamUsed,
+  teamLimit,
   onChangePlan,
   onTurnOff,
   onCancelChange,
@@ -89,6 +100,10 @@ export function CurrentPlanCard({
   credits: CreditStatus | null;
   overview: BillingOverview | null;
   busy: boolean;
+  /** Current team members (staff count), for the Team Members fact. */
+  teamUsed?: number;
+  /** The plan's helpdesk-user limit; null/undefined means unlimited. */
+  teamLimit?: number | null;
   onChangePlan: () => void;
   onTurnOff: () => void;
   onCancelChange: () => void;
@@ -131,29 +146,27 @@ export function CurrentPlanCard({
         ? "Free"
         : null;
 
-  // The first fact says what happens at the end of this period.
-  const endFact =
+  // The four facts shown in the row below, each with an icon.
+  const startDate = credits.start_date ? formatDate(credits.start_date) : "—";
+  const nextRenewal =
     autoRenew && !autoRenew.cancel_at_cycle_end && autoRenew.next_charge_on
-      ? {
-          label: "Next charge",
-          value: formatDate(autoRenew.next_charge_on),
-          note: formatMoney(autoRenew.amount, autoRenew.currency),
-        }
+      ? formatDate(autoRenew.next_charge_on)
       : yearly
-        ? { label: "Paid until", value: formatDate(yearly.ends_on) }
-        : overview.paid_until
-          ? {
-              label: "Plan ends on",
-              value: formatDate(overview.paid_until),
-              note: scheduled ? `Then ${scheduled.plan.name}` : "Not renewing",
-            }
-          : credits.end_date
-            ? { label: "Plan month ends", value: formatDate(credits.end_date) }
-            : null;
+        ? formatDate(yearly.ends_on)
+        : "Not renewing";
+  const endDate = credits.end_date
+    ? formatDate(credits.end_date)
+    : overview.paid_until
+      ? formatDate(overview.paid_until)
+      : "—";
+  const teamValue =
+    teamLimit === null || teamLimit === undefined
+      ? `${teamUsed ?? 0} / ∞`
+      : `${teamUsed ?? 0} / ${teamLimit}`;
 
   return (
     <Card className="desktop:col-span-2">
-      <CardContent className="flex flex-col gap-5 py-6">
+      <CardContent className="flex flex-col gap-4 py-5">
         {/* Plan name, badges and price */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-3">
@@ -170,7 +183,10 @@ export function CurrentPlanCard({
                 </Typography>
                 <Badge className={BADGE_TONE_STYLES.neutral}>{cycleText}</Badge>
                 {status && (
-                  <Badge className={BADGE_TONE_STYLES[status.tone]}>
+                  <Badge className={cn("gap-1", BADGE_TONE_STYLES[status.tone])}>
+                    {status.tone === "success" && (
+                      <IconCircleCheckFilled className="size-3.5" />
+                    )}
                     {status.label}
                   </Badge>
                 )}
@@ -193,22 +209,11 @@ export function CurrentPlanCard({
         </div>
 
         {/* Key facts */}
-        <dl className="grid grid-cols-2 gap-4 rounded-lg bg-muted/50 p-4 sm:grid-cols-3">
-          {endFact && <Fact {...endFact} />}
-          {credits.start_date && credits.end_date && (
-            <Fact
-              label="This plan month"
-              value={`${formatDate(credits.start_date)} – ${formatDate(credits.end_date)}`}
-            />
-          )}
-          <Fact
-            label="Credits each month"
-            value={
-              credits.monthly_credits
-                ? credits.monthly_credits.toLocaleString()
-                : "–"
-            }
-          />
+        <dl className="grid grid-cols-2 gap-3 rounded-lg bg-muted/50 p-3 sm:grid-cols-4">
+          <Fact icon={IconCalendar} label="Start date" value={startDate} />
+          <Fact icon={IconRefresh} label="Next renewal" value={nextRenewal} />
+          <Fact icon={IconCalendarEvent} label="End date" value={endDate} />
+          <Fact icon={IconUsers} label="Team members" value={teamValue} />
         </dl>
 
         {/* What needs attention, or what comes next */}
@@ -267,7 +272,7 @@ export function CurrentPlanCard({
               disabled={busy}
               onClick={onTurnOff}
             >
-              Turn off auto-renew
+              Cancel plan
             </Button>
           </div>
         )}
@@ -276,7 +281,54 @@ export function CurrentPlanCard({
   );
 }
 
-/** Credits left, what the plan adds, and where to buy more. */
+/** A small circular progress ring with the percentage in the middle. */
+function UsageRing({ percent }: { percent: number }) {
+  const radius = 20;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (percent / 100) * circumference;
+  return (
+    <svg
+      width="52"
+      height="52"
+      viewBox="0 0 52 52"
+      className="shrink-0"
+      role="img"
+      aria-label={`${percent}% of monthly credits left`}
+    >
+      <circle
+        cx="26"
+        cy="26"
+        r={radius}
+        fill="none"
+        strokeWidth="5"
+        className="stroke-primary/15"
+      />
+      <circle
+        cx="26"
+        cy="26"
+        r={radius}
+        fill="none"
+        strokeWidth="5"
+        strokeLinecap="round"
+        className="stroke-primary"
+        strokeDasharray={circumference}
+        strokeDashoffset={offset}
+        transform="rotate(-90 26 26)"
+      />
+      <text
+        x="26"
+        y="27"
+        textAnchor="middle"
+        dominantBaseline="central"
+        className="fill-foreground text-[11px] font-semibold"
+      >
+        {percent}%
+      </text>
+    </svg>
+  );
+}
+
+/** Credits left, a usage ring and bar, and where to buy more. */
 export function CreditsCard({
   credits,
   canBuy,
@@ -287,38 +339,66 @@ export function CreditsCard({
   onBuyCredits: () => void;
 }) {
   if (!credits) return <Skeleton className="h-64 rounded-xl" />;
+  const monthly = credits.monthly_credits ?? 0;
+  // Share of this month's allocation still available (capped for carry-over).
+  const percent =
+    monthly > 0
+      ? Math.min(100, Math.round((credits.balance / monthly) * 100))
+      : credits.balance > 0
+        ? 100
+        : 0;
   return (
     <Card>
-      <CardContent className="flex h-full flex-col gap-4 py-6">
-        <div className="flex items-center gap-2">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <IconCoins className="size-4.5" />
+      <CardContent className="flex h-full flex-col gap-3 py-5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <IconBolt className="size-4.5" />
+            </div>
+            <Typography variant="small" as="h3">
+              AI credits
+            </Typography>
           </div>
-          <Typography variant="small" as="h3">
-            AI credits
-          </Typography>
+          {monthly > 0 && <UsageRing percent={percent} />}
         </div>
+
         <div>
-          <Typography variant="h2" as="p" className="tabular-nums">
-            {credits.balance.toLocaleString()}
-          </Typography>
-          <p
-            className={cn(
-              "text-xs",
-              credits.has_quota ? "text-muted-foreground" : "text-destructive",
+          <div className="flex items-baseline gap-2">
+            <Typography variant="h2" as="p" className="tabular-nums">
+              {credits.balance.toLocaleString()}
+            </Typography>
+            {monthly > 0 && (
+              <span className="text-sm text-muted-foreground">
+                / {monthly.toLocaleString()} credits
+              </span>
             )}
-          >
-            {credits.has_quota
-              ? "Credits left. The AI is replying normally."
-              : "Out of credits: the AI has stopped replying."}
-          </p>
+          </div>
+          {monthly > 0 && (
+            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-primary/15">
+              <div
+                className="h-full rounded-full bg-primary transition-all"
+                style={{ width: `${percent}%` }}
+              />
+            </div>
+          )}
+          {!credits.has_quota && (
+            <p className="mt-2 flex items-center gap-1.5 text-xs text-destructive">
+              <span
+                className="size-2 shrink-0 rounded-full bg-destructive"
+                aria-hidden
+              />
+              Out of credits — the AI has stopped replying.
+            </p>
+          )}
         </div>
-        {credits.monthly_credits ? (
+
+        {monthly > 0 ? (
           <Typography variant="caption" as="p">
-            Your plan adds {credits.monthly_credits.toLocaleString()} credits
-            every plan month. Paid credits you don&apos;t use carry forward.
+            {credits.balance.toLocaleString()} of {monthly.toLocaleString()}{" "}
+            monthly credits left. Paid credits carry forward.
           </Typography>
         ) : null}
+
         <div className="mt-auto flex flex-wrap items-center gap-2">
           <Button variant="outline" disabled={!canBuy} onClick={onBuyCredits}>
             Buy credits

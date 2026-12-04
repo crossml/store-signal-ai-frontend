@@ -181,9 +181,20 @@ export const ENDPOINTS = {
   fetchBillingPlans: () => "/billing/plans/",
   fetchTopUpPacks: () => "/billing/top-up-packs/",
   fetchBillingOverview: () => "/billing/payments/overview/",
+  fetchPaymentHistory: (
+    page: number,
+    pageSize: number,
+    status?: string,
+    search?: string,
+  ) =>
+    `/billing/payments/history/?page=${page}&page_size=${pageSize}${
+      status ? `&status=${status}` : ""
+    }${search ? `&search=${encodeURIComponent(search)}` : ""}`,
   createBillingCheckout: () => "/billing/payments/checkout/",
   verifyBillingPayment: () => "/billing/payments/verify/",
   cancelAutoRenew: () => "/billing/payments/cancel-auto-renew/",
+  retryBillingPayment: (paymentId: number) =>
+    `/billing/payments/${paymentId}/retry/`,
   fetchPaymentInvoice: (paymentId: number) =>
     `/billing/payments/${paymentId}/invoice/`,
 

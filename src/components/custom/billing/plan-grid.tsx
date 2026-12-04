@@ -1,11 +1,12 @@
 "use client";
 
-import { IconCheck } from "@tabler/icons-react";
+import { IconCheck, IconMinus } from "@tabler/icons-react";
 
 import {
   actionLabel,
   formatDate,
   formatMoney,
+  planFeatures,
   type Cycle,
 } from "@/components/custom/billing/billing-format";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +17,9 @@ import { Typography } from "@/components/ui/typography";
 import { BADGE_TONE_STYLES } from "@/lib/badge-tones";
 import { cn } from "@/lib/utils";
 import type { BillingPlan, PlanChoice } from "@/redux/api-slice/billing-slice";
+
+/** The plan highlighted as "Most popular" in the grid. */
+const POPULAR_PLAN_CODE = "pro";
 
 /** The biggest yearly saving across plans, e.g. 17 for "Save 17%". */
 function bestYearlySaving(plans: BillingPlan[]) {
@@ -98,7 +102,7 @@ export default function PlanGrid({
         </Tabs>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
+      <div className="grid gap-4 pt-3 sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
         {isLoading &&
           !plans.length &&
           [0, 1, 2].map((index) => (
@@ -115,14 +119,23 @@ export default function PlanGrid({
             choice.action === "upgrade" || choice.action === "subscribe";
           const locked =
             choice.action === "current" || choice.action === "unavailable";
+          const popular =
+            plan.code === POPULAR_PLAN_CODE && !choice.is_current;
           return (
             <div
               key={plan.id}
               className={cn(
                 "relative flex flex-col gap-5 rounded-xl bg-card p-5 shadow-xs ring-1 ring-foreground/10",
+                popular && "ring-2 ring-primary shadow-md",
                 choice.is_current && "ring-2 ring-primary",
               )}
             >
+              {popular && (
+                <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap border-transparent bg-primary px-3 text-primary-foreground shadow-sm">
+                  Most popular
+                </Badge>
+              )}
+
               {/* Name and the current-plan tag */}
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -161,23 +174,24 @@ export default function PlanGrid({
                 </Typography>
               </div>
 
-              {/* What you get */}
+              {/* What you get — the SA-517 module checklist */}
               <ul className="flex flex-col gap-2 text-sm">
-                {[
-                  <>
-                    <span className="font-semibold tabular-nums">
-                      {plan.monthly_credits.toLocaleString()}
-                    </span>{" "}
-                    AI credits every month
-                  </>,
-                  "Unused credits carry forward",
-                  yearly
-                    ? "Paid once for 12 months"
-                    : "Renews monthly, turn off any time",
-                ].map((line, index) => (
-                  <li key={index} className="flex items-start gap-2">
-                    <IconCheck className="mt-0.5 size-4 shrink-0 text-primary" />
-                    <span>{line}</span>
+                {planFeatures(plan).map((feature) => (
+                  <li
+                    key={feature.label}
+                    className={cn(
+                      "flex items-start gap-2",
+                      !feature.included && "text-muted-foreground/70",
+                    )}
+                  >
+                    {feature.included ? (
+                      <IconCheck className="mt-0.5 size-4 shrink-0 text-primary" />
+                    ) : (
+                      <IconMinus className="mt-0.5 size-4 shrink-0 text-muted-foreground/50" />
+                    )}
+                    <span className={cn(!feature.included && "line-through")}>
+                      {feature.label}
+                    </span>
                   </li>
                 ))}
               </ul>

@@ -40,6 +40,7 @@ import {
   IconChartBar,
   IconCreditCard,
   IconPackage,
+  IconReceipt,
 } from "@tabler/icons-react";
 
 import { CreateTicketAction } from "@/components/custom/helpdesk/create-ticket-action";
@@ -238,6 +239,15 @@ export const NAV_AREAS = {
         pageDescription:
           "Your current plan, every plan you can move to, extra credits and past payments. Payments are handled securely by Razorpay.",
         icon: IconCreditCard,
+        ownerOnly: true,
+      },
+      {
+        href: "/settings/billing/payments",
+        title: "Payment History",
+        description: "Every payment, with invoices and retries.",
+        pageDescription:
+          "Every payment on your account, newest first. Download an invoice for a paid one, or retry a failed one.",
+        icon: IconReceipt,
         ownerOnly: true,
       },
       {

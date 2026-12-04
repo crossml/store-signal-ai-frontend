@@ -15,7 +15,6 @@ import {
   CreditsCard,
   CurrentPlanCard,
 } from "@/components/custom/billing/current-plan-card";
-import PaymentHistory from "@/components/custom/billing/payment-history";
 import PlanGrid from "@/components/custom/billing/plan-grid";
 import { PageHeading } from "@/components/custom/page-heading";
 import {
@@ -43,6 +42,7 @@ import {
   verifyBillingPayment,
   type CheckoutRequest,
 } from "@/redux/api-slice/billing-slice";
+import { FetchStaff } from "@/redux/api-slice/tenancy-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 
 // Re-read billing this long after an unconfirmed payment (ms), so a webhook
@@ -73,6 +73,7 @@ export default function Billing({
   const plans = FetchBillingPlansState.FetchBillingPlansData;
   const packs = FetchTopUpPacksState.FetchTopUpPacksData;
   const overview = FetchBillingOverviewState.FetchBillingOverviewData;
+  const staff = useAppSelector((state) => state.GetTenancyReducer.staff);
 
   // The owner's pick; until then the view follows the cycle they pay on.
   const [pickedCycle, setCycle] = useState<Cycle | null>(null);
@@ -97,6 +98,8 @@ export default function Billing({
   useEffect(() => {
     refresh();
     dispatch(fetchTopUpPacks());
+    // Staff count drives the "Team members" fact on the plan card.
+    dispatch(FetchStaff());
   }, [dispatch, refresh]);
 
   const currentCycle =
@@ -106,6 +109,11 @@ export default function Billing({
 
   const enabled = Boolean(overview?.payments_enabled);
   const onPaidPlan = Boolean(credits?.plan && !credits.is_free);
+  // Top-ups are charged in the same currency as the plans.
+  const topUpCurrency = plans[0]?.currency ?? packs[0]?.currency ?? "INR";
+  // The plan in force, for its team/seat limit on the plan card.
+  const currentPlan =
+    plans.find((plan) => plan.code === credits?.plan?.code) ?? null;
 
   /** Start a Razorpay payment, open Checkout, then confirm it with the backend. */
   const pay = async (request: CheckoutRequest, key: string) => {
@@ -194,6 +202,8 @@ export default function Billing({
           credits={credits}
           overview={overview}
           busy={busy !== null}
+          teamUsed={staff.length + 1}
+          teamLimit={currentPlan?.helpdesk_user_limit ?? null}
           onChangePlan={() =>
             document
               .getElementById("plans")
@@ -219,7 +229,6 @@ export default function Billing({
         onChoose={(plan, choice) => setTarget({ plan, cycle, choice })}
       />
 
-      <PaymentHistory payments={overview?.recent_payments ?? []} />
 
       <ChangePlanDialog
         target={target}
@@ -238,13 +247,10 @@ export default function Billing({
       <BuyCreditsDialog
         open={packsOpen}
         onOpenChange={setPacksOpen}
-        packs={packs}
-        isLoading={FetchTopUpPacksState.FetchTopUpPacksIsLoading}
+        currency={topUpCurrency}
+        isBuying={busy === "top_up"}
         canBuy={onPaidPlan}
-        busyKey={busy}
-        onBuy={(pack) =>
-          pay({ purpose: "top_up", top_up_pack: pack.id }, `top_up-${pack.id}`)
-        }
+        onBuy={(amount) => pay({ purpose: "top_up", amount }, "top_up")}
       />
 
       {/* Turn off auto-renew, or cancel a scheduled change. */}
@@ -257,14 +263,18 @@ export default function Billing({
             <AlertDialogTitle>
               {confirm === "cancel_change" && scheduled
                 ? `Cancel the change to ${scheduled.plan.name}?`
-                : "Turn off auto-renew?"}
+                : "Cancel your plan?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirm === "cancel_change" && scheduled
                 ? `${scheduled.plan.name} won't start on ${formatDate(scheduled.starts_on)}. Your ${credits?.plan?.name ?? "current"} plan still ends on ${overview?.paid_until ? formatDate(overview.paid_until) : "the end of this period"} and does not renew. To keep it after that, renew it from the plans below.`
-                : `${autoRenew?.plan.name ?? "Your plan"} keeps working until the end of this period and won't be charged again. There is no refund for the current period.${
+                : `Your ${autoRenew?.plan.name ?? "plan"} plan will be cancelled. You keep it until ${
+                    overview?.paid_until
+                      ? formatDate(overview.paid_until)
+                      : "the end of this period"
+                  }, then it won't renew. There is no refund for the current period.${
                     scheduled?.can_cancel
-                      ? ` The change to ${scheduled.plan.name} is cancelled too.`
+                      ? ` The scheduled change to ${scheduled.plan.name} is cancelled too.`
                       : ""
                   }`}
             </AlertDialogDescription>
@@ -282,7 +292,7 @@ export default function Billing({
               }}
             >
               {busy === "cancel" && <Spinner className="size-4" />}
-              {confirm === "cancel_change" ? "Cancel change" : "Turn off"}
+              {confirm === "cancel_change" ? "Cancel change" : "Cancel plan"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
