@@ -790,6 +790,29 @@ export const FetchThreadResolutions = createAsyncThunk(
   },
 );
 
+/** What the AI spent on one chat, in USD, by kind of AI work. */
+export type ThreadAICost = {
+  total_cost: string;
+  calls: number;
+  lines: { feature: string; label: string; calls: number; cost: string }[];
+};
+
+export const FetchThreadAICost = createAsyncThunk(
+  "ThreadAICost",
+  async (threadId: string, thunkAPI) => {
+    try {
+      const response = await axiosInstance.get(
+        ENDPOINTS.fetchThreadAICost(threadId),
+        { useBackend: true },
+      );
+      return (response.data?.data ?? null) as ThreadAICost | null;
+    } catch {
+      // A hidden card: no toast over the page.
+      return thunkAPI.rejectWithValue(null);
+    }
+  },
+);
+
 export const FetchAIInsight = createAsyncThunk(
   "AIInsight",
   async (threadId: string, thunkAPI) => {
@@ -1087,6 +1110,11 @@ const ThreadSlice = createSlice({
       FetchThreadResolutionsIsError: false,
       FetchThreadResolutionsData: [] as ThreadResolution[],
     },
+    FetchThreadAICostState: {
+      FetchThreadAICostIsLoading: false,
+      FetchThreadAICostIsError: false,
+      FetchThreadAICostData: null as ThreadAICost | null,
+    },
     FetchAIInsightState: {
       FetchAIInsightIsLoading: false,
       FetchAIInsightIsSuccess: false,
@@ -1292,6 +1320,20 @@ const ThreadSlice = createSlice({
       .addCase(FetchThreadResolutions.rejected, (state) => {
         state.FetchThreadResolutionsState.FetchThreadResolutionsIsLoading = false;
         state.FetchThreadResolutionsState.FetchThreadResolutionsIsError = true;
+      })
+      .addCase(FetchThreadAICost.pending, (state) => {
+        state.FetchThreadAICostState.FetchThreadAICostIsLoading = true;
+        state.FetchThreadAICostState.FetchThreadAICostIsError = false;
+        // Another thread's cost must not show while this one loads.
+        state.FetchThreadAICostState.FetchThreadAICostData = null;
+      })
+      .addCase(FetchThreadAICost.fulfilled, (state, action) => {
+        state.FetchThreadAICostState.FetchThreadAICostIsLoading = false;
+        state.FetchThreadAICostState.FetchThreadAICostData = action.payload;
+      })
+      .addCase(FetchThreadAICost.rejected, (state) => {
+        state.FetchThreadAICostState.FetchThreadAICostIsLoading = false;
+        state.FetchThreadAICostState.FetchThreadAICostIsError = true;
       })
       .addCase(FetchAIInsight.pending, (state) => {
         state.FetchAIInsightState.FetchAIInsightIsLoading = true;
