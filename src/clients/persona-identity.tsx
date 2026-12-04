@@ -26,8 +26,8 @@ import { LoadingState } from "@/components/custom/loading-state";
 import { UnsavedChangesDialog } from "@/components/custom/unsaved-changes-dialog";
 import { Spinner } from "@/components/ui/spinner";
 
-import { PreviewModalButton } from "@/components/custom/preview-modal-button";
-import PersonaIdentityLivePreview from "@/components/custom/persona-identity-live-preview";
+// import { PreviewModalButton } from "@/components/custom/preview-modal-button";
+// import PersonaIdentityLivePreview from "@/components/custom/persona-identity-live-preview";
 import {
   BrandVoiceProgressCard,
   type BrandVoiceStep,
@@ -234,7 +234,7 @@ export default function PersonaIdentity() {
   return (
     <div className="flex w-full flex-col gap-6">
       {!FetchPersonaIdentityIsLoading && !personaComplete && (
-        <div className="hidden md:block desktop:mr-4">
+        <div className="hidden md:block">
           <BrandVoiceProgressCard subject="Your persona" steps={personaSteps} />
         </div>
       )}
@@ -243,7 +243,7 @@ export default function PersonaIdentity() {
       ) : (
         <form
           onSubmit={formik.handleSubmit}
-          className="grid grid-cols-1 gap-6 pb-20 desktop:grid-cols-[minmax(0,1fr)_400px] desktop:items-start"
+          className="grid grid-cols-1 gap-6 pb-20"
         >
           <div className="flex flex-col gap-6">
             <Card>
@@ -290,13 +290,18 @@ export default function PersonaIdentity() {
                     {FIELD_LABEL.role_description}
                     <RequiredMark />
                   </FieldLabel>
-                  <Input
+                  <Textarea
                     id="role-description"
                     name="role_description"
                     value={formik.values.role_description ?? ""}
                     onChange={formik.handleChange}
                     onBlur={formik.handleBlur}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.preventDefault();
+                    }}
                     placeholder="A friendly product expert who knows our catalog inside out"
+                    rows={1}
+                    className="min-h-9"
                     maxLength={AGENT_ROLE_MAX_LENGTH}
                     aria-required
                     aria-describedby="role-description-count"
@@ -434,27 +439,26 @@ export default function PersonaIdentity() {
           {/* Docked beside the form from `desktop`; below that it opens in
               a modal from the Preview button in the save bar instead of
               sitting at the bottom of the page. */}
-          <div className="hidden desktop:mr-4 desktop:block">
+          {/* <div className="hidden desktop:mr-4 desktop:block">
             <PersonaIdentityLivePreview
               name={formik.values.name}
               roleDescription={formik.values.role_description}
               selfReference={formik.values.self_reference}
             />
-          </div>
-
+          </div> */}
           {/* Flush with the bottom edge, so no content shows below it, and
               padded like the Tone & Style save bar so the buttons sit in
               its middle and above a phone's home indicator. */}
           <div className="fixed right-0 bottom-0 left-0 z-[5] flex items-center gap-3 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-[left] duration-200 ease-linear md:left-[var(--sidebar-gap-width,var(--sidebar-width-icon))] desktop:pr-8">
             {/* Left of the bar, and only below `desktop`, where the
                 summary isn't docked beside the form. */}
-            <PreviewModalButton title="Persona summary" floating={false}>
+            {/* <PreviewModalButton title="Persona summary" floating={false}>
               <PersonaIdentityLivePreview
                 name={formik.values.name}
                 roleDescription={formik.values.role_description}
                 selfReference={formik.values.self_reference}
               />
-            </PreviewModalButton>
+            </PreviewModalButton> */}
             <Button
               type="submit"
               size="lg"
