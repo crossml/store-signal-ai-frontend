@@ -1383,6 +1383,7 @@ function ConversationPanel({
           {/* The ticket's number first, then who raised it. */}
           <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             <span className="font-mono">{ticketRef(ticket.ticket_id)}</span>
+            {ticket.order_id ? ` · Order #${ticket.order_id}` : null}
             {" · "}
             <span className="truncate">{customerName}</span>
             <CustomerSegmentBadge
@@ -1420,7 +1421,9 @@ function ConversationPanel({
               {ticket.subject}
             </h2>
             <p className="truncate text-xs text-muted-foreground">
-              {ticketRef(ticket.ticket_id)} · {customerName}
+              {ticketRef(ticket.ticket_id)}
+              {ticket.order_id ? ` · Order #${ticket.order_id}` : null} ·{" "}
+              {customerName}
             </p>
           </div>
         </div>
@@ -1573,7 +1576,9 @@ function ConversationPanel({
                   : "AI";
                 const source =
                   ticket.channel === "web"
-                    ? "a live chat"
+                    ? ticket.thread || ticket.created_by_type !== "agent"
+                      ? "a live chat"
+                      : "Help Desk"
                     : channelLabel(ticket.channel);
                 return (
                   <div
@@ -3300,6 +3305,23 @@ export default function HelpDesk() {
           formData,
         }),
       ).unwrap();
+
+      // An agent's reply brings the ticket to the top of the list, as a
+      // customer's message does.
+      if (mode !== "note") {
+        setTicketRows((rows) => {
+          const row = rows.find((item) => item.id === ticketId);
+          if (!row || row.is_snoozed) return rows;
+          return [
+            {
+              ...row,
+              last_message: sentMessage.message,
+              last_message_at: sentMessage.created_at,
+            },
+            ...rows.filter((item) => item.id !== ticketId),
+          ];
+        });
+      }
 
       if (currentActiveSupportTicketIdRef.current !== ticketId) return;
       setSupportTicketMessages((current) => {
