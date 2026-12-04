@@ -290,13 +290,18 @@ export default function PersonaIdentity() {
                     {FIELD_LABEL.role_description}
                     <RequiredMark />
                   </FieldLabel>
-                  <Input
+                  <Textarea
                     id="role-description"
                     name="role_description"
                     value={formik.values.role_description ?? ""}
                     onChange={formik.handleChange}
                     onBlur={formik.handleBlur}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.preventDefault();
+                    }}
                     placeholder="A friendly product expert who knows our catalog inside out"
+                    rows={1}
+                    className="min-h-9"
                     maxLength={AGENT_ROLE_MAX_LENGTH}
                     aria-required
                     aria-describedby="role-description-count"

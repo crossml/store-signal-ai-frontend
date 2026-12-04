@@ -60,11 +60,13 @@ export default function PersonaIdentityLivePreview({
           <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
             <IconHeadset className="size-5" />
           </div>
+          {/* Wrapped, never cut off: the summary shows everything that was
+              typed, and `wrap-anywhere` breaks a long unbroken word too. */}
           <div className="min-w-0">
-            <Typography variant="h6" as="p" className="truncate">
+            <Typography variant="h6" as="p" className="wrap-anywhere">
               {displayName}
             </Typography>
-            <Typography variant="muted" className="truncate">
+            <Typography variant="muted" className="wrap-anywhere">
               {role}
             </Typography>
           </div>
@@ -79,7 +81,7 @@ export default function PersonaIdentityLivePreview({
               <dt className="shrink-0 text-sm text-muted-foreground">
                 {fact.label}
               </dt>
-              <dd className="min-w-0 text-right text-sm font-medium text-foreground">
+              <dd className="min-w-0 text-right text-sm font-medium wrap-anywhere text-foreground">
                 {fact.value}
               </dd>
             </div>
