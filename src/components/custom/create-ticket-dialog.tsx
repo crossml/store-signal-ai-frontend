@@ -41,6 +41,7 @@ import {
   serverFieldErrors,
 } from "@/lib/form-errors";
 import {
+  HAS_LETTER,
   TICKET_DESCRIPTION_MAX_LENGTH,
   TICKET_DESCRIPTION_MIN_LENGTH,
   TICKET_SUBJECT_MAX_LENGTH,
@@ -116,9 +117,6 @@ type FormValues = {
   tagNames: string[];
   language: TicketLanguage;
 };
-
-/** At least one letter, in any script: digits and symbols alone say nothing. */
-const HAS_LETTER = /\p{L}/u;
 
 const schema = z.object({
   subject: z
