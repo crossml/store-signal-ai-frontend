@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { IconLayoutSidebar, IconPlus } from "@tabler/icons-react";
+import { IconLayoutSidebarLeftCollapse, IconPlus } from "@tabler/icons-react";
 
 import {
   CreateTicketAction,
@@ -148,7 +148,7 @@ export function HelpdeskNavPanel({
             aria-label="Hide Help Desk menu"
             onClick={onCollapse}
           >
-            <IconLayoutSidebar className="size-4" />
+            <IconLayoutSidebarLeftCollapse className="size-4" />
           </Button>
         </header>
       ) : null}

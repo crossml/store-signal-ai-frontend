@@ -27,7 +27,7 @@ import {
   IconInbox,
   IconInfoCircle,
   IconLanguage,
-  IconLayoutSidebar,
+  IconLayoutSidebarLeftExpand,
   IconLayoutSidebarRight,
   IconLock,
   IconMessageChatbot,
@@ -839,7 +839,7 @@ function TicketListPanel({
               className="hidden shrink-0 xl:inline-flex"
               onClick={subSidebar.toggle}
             >
-              <IconLayoutSidebar className="size-4" />
+              <IconLayoutSidebarLeftExpand className="size-4" />
             </Button>
           ) : null}
           <div className="hidden min-w-0 xl:block">
