@@ -222,6 +222,9 @@ export const ENDPOINTS = {
   // Django: the customer issues judged when the chat closed (SA-542).
   fetchThreadResolutions: (threadId: string) =>
     `/analytics/threads/${threadId}/resolutions/`,
+  // Django: what the AI spent on the chat, in USD (hidden cost card).
+  fetchThreadAICost: (threadId: string) =>
+    `/analytics/threads/${threadId}/ai-cost/`,
   // POST — run the AI analysis for an ended thread, on the merchant's request.
   generateAIInsight: (threadId: string) =>
     createAPIUrl(`/analytics/threads/${threadId}/ai-insights/`, "django"),
@@ -936,6 +939,16 @@ export const AGENT_NAME_MAX_LENGTH = 100;
 export const AGENT_ROLE_MAX_LENGTH = 200;
 export const AGENT_BACKSTORY_MAX_LENGTH = 500;
 export const AGENT_EMAIL_SIGNATURE_MAX_LENGTH = 30;
+
+// The subject and description inputs stop taking characters at the maximum.
+export const TICKET_SUBJECT_MIN_LENGTH = 3;
+export const TICKET_SUBJECT_MAX_LENGTH = 100;
+export const TICKET_DESCRIPTION_MIN_LENGTH = 10;
+export const TICKET_DESCRIPTION_MAX_LENGTH = 500;
+
+// At least one letter, in any script: a ticket subject or description made
+// only of digits and symbols says nothing.
+export const HAS_LETTER = /\p{L}/u;
 
 // sessionStorage flag set right before the hop to Shopify and cleared when
 // Shopify sends the user back; still set means they came back on their own.

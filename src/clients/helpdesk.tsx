@@ -21,7 +21,6 @@ import {
   IconCheck,
   IconChevronDown,
   IconChevronLeft,
-  IconCircleX,
   IconDeviceFloppy,
   IconFilter,
   IconInbox,
@@ -32,7 +31,6 @@ import {
   IconLock,
   IconMessageChatbot,
   IconPaperclip,
-  IconReload,
   IconSend,
   IconSparkles,
   IconX,
@@ -790,9 +788,12 @@ function TicketListPanel({
           >
             Created
           </p>
+          {/* Opens rightward, toward the page: two months are wider than
+              the panel, and lined up on the right they covered the sidebar. */}
           <DateRangePicker
             from={filters.createdFrom}
             to={filters.createdTo}
+            align="start"
             disabled={{ after: new Date() }}
             onRangeChange={(createdFrom, createdTo) =>
               onFiltersChange({ ...filters, createdFrom, createdTo })
@@ -1106,7 +1107,6 @@ function ConversationPanel({
   onTranslate,
   isTranslating,
   translatedLanguage,
-  onRequestStatus,
   onBack,
   onShowDetails,
   className,
@@ -1138,8 +1138,6 @@ function ConversationPanel({
   isTranslating: boolean;
   /** Language the messages are currently shown in, if translated. */
   translatedLanguage: { code: string; name: string } | null;
-  /** Asks first: every status change emails the customer. */
-  onRequestStatus: (status: SupportTicketStatus) => void;
 }) {
   // Send & Resolve by default; a ticket that can't be resolved falls back
   // to a plain Send (see effectiveSendMode).
@@ -1245,54 +1243,6 @@ function ConversationPanel({
       ticketLanguage !== DEFAULT_TICKET_LANGUAGE);
   const composerDisabled = isSending || isClosed || isTranslating;
 
-  const statusButtons = (
-    <>
-      {canResolve ? (
-        <Button
-          variant="outline"
-          size="sm"
-          className="border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-400"
-          onClick={() => onRequestStatus("resolved")}
-        >
-          <IconCheck data-icon="inline-start" />
-          Resolve
-        </Button>
-      ) : null}
-      {transitions.includes("open") ? (
-        <Button
-          variant="outline"
-          size="sm"
-          className="border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 hover:text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-400"
-          onClick={() => onRequestStatus("open")}
-        >
-          <IconInbox data-icon="inline-start" />
-          Open
-        </Button>
-      ) : null}
-      {transitions.includes("closed") ? (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => onRequestStatus("closed")}
-        >
-          <IconCircleX data-icon="inline-start" />
-          Close
-        </Button>
-      ) : null}
-      {transitions.includes("reopen") ? (
-        <Button
-          variant="outline"
-          size="sm"
-          className="border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 hover:text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-400"
-          onClick={() => onRequestStatus("reopen")}
-        >
-          <IconReload data-icon="inline-start" />
-          Reopen
-        </Button>
-      ) : null}
-    </>
-  );
-
   const translateMenu = (trigger: React.ReactNode) => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild disabled={isClosed || isTranslating}>
@@ -1332,6 +1282,7 @@ function ConversationPanel({
       type="button"
       variant="ghost"
       size="icon-sm"
+      className="size-7 md:size-8"
       aria-label="Attach files"
       title="Attach Files"
       disabled={composerDisabled}
@@ -1342,10 +1293,10 @@ function ConversationPanel({
   );
 
   const sendButton = (
-    <ButtonGroup>
+    <ButtonGroup className="min-w-0">
       <Button
         size="sm"
-        className="h-9 px-3.5"
+        className="h-9 min-w-0 px-3 md:px-3.5"
         onClick={() => onSend(noteMode ? "note" : effectiveSendMode)}
         disabled={composerDisabled}
         title={sendCostsCredit ? "Uses 1 AI credit" : undefined}
@@ -1353,9 +1304,9 @@ function ConversationPanel({
         {isSending ? (
           <Spinner className="size-4" />
         ) : (
-          <IconSend className="size-4" />
+          <IconSend className="hidden size-4 md:block" />
         )}
-        {isSending ? "Sending…" : sendLabel}
+        <span className="truncate">{isSending ? "Sending…" : sendLabel}</span>
       </Button>
       {!noteMode ? (
         <DropdownMenu>
@@ -1450,7 +1401,6 @@ function ConversationPanel({
             <IconLayoutSidebarRight data-icon="inline-start" />
             Details
           </Button>
-          {statusButtons}
         </div>
       </header>
 
@@ -1472,9 +1422,6 @@ function ConversationPanel({
             <p className="truncate text-xs text-muted-foreground">
               {ticketRef(ticket.ticket_id)} · {customerName}
             </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {statusButtons}
           </div>
         </div>
         <div className="flex items-center gap-2 px-4 pt-1 pb-2.5">
@@ -1869,7 +1816,8 @@ function ConversationPanel({
               aria-label="Choose attachments"
               onChange={handleAttachmentChange}
             />
-            <div className="flex items-center gap-2 px-3 pt-1 pb-3">
+            {/* Compact on a phone so everything fits on one row at 375px. */}
+            <div className="flex items-center gap-1.5 px-2.5 pt-1 pb-3 md:gap-2 md:px-3">
               {/* The phone's attach and translate, where the toolbar was. */}
               <span className="flex items-center md:hidden">
                 {attachButton}
@@ -1878,6 +1826,7 @@ function ConversationPanel({
                     type="button"
                     variant="ghost"
                     size="icon-sm"
+                    className="size-7"
                     aria-label="Translate the conversation"
                   >
                     {isTranslating ? (
@@ -1888,7 +1837,7 @@ function ConversationPanel({
                   </Button>,
                 )}
               </span>
-              <label className="flex cursor-pointer items-center gap-2 text-sm">
+              <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-sm md:gap-2">
                 <Switch
                   checked={noteMode}
                   onCheckedChange={setNoteMode}
@@ -1898,11 +1847,11 @@ function ConversationPanel({
                 <span className="hidden md:inline">Internal Note</span>
                 <span className="md:hidden">Note</span>
               </label>
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ml-auto flex min-w-0 items-center gap-1.5 md:shrink-0 md:gap-2">
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-9"
+                  className="h-8 w-8 shrink-0 px-0 md:h-9 md:w-auto md:px-2.5"
                   onClick={onSaveDraft}
                   disabled={isClosed || isTranslating}
                   aria-label="Save draft"
@@ -3936,9 +3885,6 @@ export default function HelpDesk() {
             onTranslate={handleSupportTicketMessagesTranslate}
             isTranslating={SupportTicketMessagesTranslateIsLoading}
             translatedLanguage={translatedLanguage}
-            onRequestStatus={(status) =>
-              status !== "snoozed" && setPendingStatus(status)
-            }
           />
         )}
         {(FetchSupportTicketsLoading || FetchSupportTicketDetailsIsLoading) &&
