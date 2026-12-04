@@ -13,8 +13,8 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
- * A floating "Preview" button that opens the live preview in a modal, for
- * screens too narrow to dock it beside the form (below `lg`).
+ * A "Preview" button that opens the live preview in a modal, for screens too
+ * narrow to dock it beside the form (below `desktop`).
  *
  * The preview is passed as children, so the modal shows exactly what the
  * docked pane shows and keeps updating from the same unsaved form values.
@@ -22,11 +22,18 @@ import { cn } from "@/lib/utils";
  */
 export function PreviewModalButton({
   title = "Preview",
+  floating = true,
   className,
   children,
 }: {
   title?: string;
-  /** For the floating button, e.g. to lift it above a pinned save bar. */
+  /**
+   * Floats over the page's bottom-right corner. Turn it off to place the
+   * button yourself, e.g. in a save bar beside Save changes, where it is a
+   * light purple tint so Save's solid purple stays the main action.
+   */
+  floating?: boolean;
+  /** For the button, e.g. to lift a floating one above a pinned save bar. */
   className?: string;
   children: React.ReactNode;
 }) {
@@ -37,8 +44,11 @@ export function PreviewModalButton({
       <Button
         type="button"
         size="lg"
+        variant={floating ? "default" : "ghost"}
         className={cn(
-          "fixed right-6 bottom-6 z-30 rounded-full shadow-lg",
+          floating
+            ? "fixed right-6 bottom-6 z-30 rounded-full shadow-lg"
+            : "border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary dark:bg-primary/20 dark:hover:bg-primary/25",
           className,
         )}
         onClick={() => setOpen(true)}

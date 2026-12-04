@@ -5,6 +5,8 @@ import {
   IconBrandWhatsapp,
 } from "@tabler/icons-react";
 
+import type { KnowledgeFailureReason } from "@/redux/api-slice/knowledge-rag-slice";
+
 const DJANGO_BASE_URL =
   process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:8000";
 const LOCAL_BASE_URL = process.env.NEXT_PUBLIC_FRONTEND_URL || "";
@@ -821,10 +823,6 @@ export const WRITING_RULE_DESCRIPTION_OVERRIDES: Record<string, string> = {
   "emoji_policy:free": "Whenever it feels natural.",
 };
 
-// Spelling shows one shared note whichever option is selected.
-export const REGIONAL_SPELLING_NOTE =
-  "\u201cColour\u201d, \u201corganise\u201d. Auto matches each shopper.";
-
 // Mirrors `onboarding_step` on the session user (Django user_context), in
 // the order the user walks through them.
 export const ONBOARDING_STEPS = [
@@ -911,6 +909,13 @@ export const SIGNUP_EMAIL_MAX_LENGTH = 254;
 // Longest agent name, the same as the backend's PersonaIdentity; the inputs
 // stop taking characters there.
 export const AGENT_NAME_MAX_LENGTH = 100;
+
+// The rest of the persona's limits. The inputs stop taking characters there
+// too. The server allows more (role and sign-off 255, backstory unlimited),
+// so these are the stricter of the two.
+export const AGENT_ROLE_MAX_LENGTH = 200;
+export const AGENT_BACKSTORY_MAX_LENGTH = 500;
+export const AGENT_EMAIL_SIGNATURE_MAX_LENGTH = 30;
 
 // sessionStorage flag set right before the hop to Shopify and cleared when
 // Shopify sends the user back; still set means they came back on their own.
@@ -1097,6 +1102,27 @@ export const KNOWLEDGE_FILE_MAX_RECORDS = 5000;
 export const KNOWLEDGE_URL_MAX_LENGTH = 2048;
 // How long the pages field waits after typing stops before it is read.
 export const KNOWLEDGE_URL_INPUT_DELAY_MS = 500;
+// The file types the backend accepts for a document, as an `<input accept>`
+// value: the extensions, then their MIME types.
+export const KNOWLEDGE_FILE_ACCEPT =
+  ".pdf,.doc,.docx,.jpg,.jpeg,.png,.json,.csv,.xlsx,.xls,.pptx,.odt,.ods," +
+  "application/pdf,application/json,text/csv,image/jpeg,image/png," +
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document," +
+  "application/msword,application/vnd.oasis.opendocument.text," +
+  "application/vnd.oasis.opendocument.spreadsheet," +
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet," +
+  "application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.presentationml.presentation";
+// Failures that trying a failed document or page again can get past: the
+// service was down, the cause is not known, or the store was out of vector
+// storage (which the person can free up). The others come from the file or
+// page itself, so it has to change instead.
+export const KNOWLEDGE_RETRYABLE_FAILURES: readonly KnowledgeFailureReason[] = [
+  "temporary_error",
+  "processing_error",
+  "storage_limit",
+];
+// The Add Knowledge page.
+export const KNOWLEDGE_NEW_HREF = "/knowledge/new";
 
 // What knowledge filed under no knowledge category is called, and what its card
 // says about it.

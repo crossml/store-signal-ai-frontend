@@ -27,8 +27,10 @@ import {
 } from "@tabler/icons-react";
 
 import type { BadgeTone } from "@/lib/badge-tones";
+import { KNOWLEDGE_RETRYABLE_FAILURES } from "@/lib/config";
 import type {
   AIScope,
+  KnowledgeItem,
   KnowledgeSource,
   KnowledgeStatus,
   KnowledgeType,
@@ -102,6 +104,64 @@ export const KNOWLEDGE_STATUS_META: Record<
 /** Only drafts and published items can be edited; the rest are mid-pipeline or failed. */
 export function isKnowledgeItemEditable(status: KnowledgeStatus) {
   return status === "draft" || status === "published";
+}
+
+/** A failed document or page is not given up on: it can be tried again, or
+ * given a new file or address, a few times. */
+const isFailedFixableSource = (item: KnowledgeItem) =>
+  item.status === "failed" && (item.source === "file" || item.source === "url");
+
+/** A failed document or page that has used up its tries: it can only be
+ * deleted now. */
+export function isKnowledgeItemLocked(item: KnowledgeItem) {
+  return isFailedFixableSource(item) && (item.retriesLeft ?? 0) <= 0;
+}
+
+/** A failed document or page can be given a new file or address while it has
+ * tries left. */
+export function canFixKnowledgeItem(item: KnowledgeItem) {
+  return isFailedFixableSource(item) && (item.retriesLeft ?? 0) > 0;
+}
+
+/** A failed item can be tried again as it is only when that can work, and it
+ * has tries left. */
+export function canRetryKnowledgeItem(item: KnowledgeItem) {
+  return (
+    canFixKnowledgeItem(item) &&
+    item.failureReason !== undefined &&
+    KNOWLEDGE_RETRYABLE_FAILURES.includes(item.failureReason)
+  );
+}
+
+/** A document or page refused as a copy of another item can be added anyway,
+ * as it is, once the person has seen what it repeats. */
+export function canAddKnowledgeItemAnyway(item: KnowledgeItem) {
+  return (
+    canFixKnowledgeItem(item) && item.failureReason === "duplicate_content"
+  );
+}
+
+/** Whether Edit can be pressed: a draft or published item, or a failed one
+ * that can still be fixed (it then offers only the new file or address). */
+export function isKnowledgeItemEditableNow(item: KnowledgeItem) {
+  return isKnowledgeItemEditable(item.status) || canFixKnowledgeItem(item);
+}
+
+/** A document's file can be replaced while it is a draft or published, or
+ * failed with tries left. Mid-pipeline it can't. */
+export function canReplaceKnowledgeFile(item: KnowledgeItem) {
+  return (
+    item.status === "draft" ||
+    item.status === "published" ||
+    canFixKnowledgeItem(item)
+  );
+}
+
+/** A website page can be read again once it has been processed. A draft was
+ * never read, so there is nothing to read again; publishing reads it. A
+ * failed page is tried again from its failure notice instead. */
+export function canSyncKnowledgeUrl(item: KnowledgeItem) {
+  return item.status === "published";
 }
 
 export const AI_SCOPE_META: Record<

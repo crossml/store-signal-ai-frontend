@@ -577,6 +577,7 @@ function TicketListPanel({
   onFilterOpenChange,
   onFiltersChange,
   onApplyFilters,
+  onClearFilters,
   supportTicketStatusCount,
   className,
 }: {
@@ -608,6 +609,8 @@ function TicketListPanel({
   onFilterOpenChange: (open: boolean) => void;
   onFiltersChange: (filters: TicketFilterSelection) => void;
   onApplyFilters: () => void;
+  /** Clears the filters and applies that at once, without "Show Results". */
+  onClearFilters: () => void;
   supportTicketStatusCount: SupportTicketStatusCounts;
 }) {
   const subSidebar = useSubSidebar();
@@ -690,7 +693,7 @@ function TicketListPanel({
           <button
             type="button"
             className="text-sm font-medium text-primary"
-            onClick={() => onFiltersChange(emptyTicketFilters)}
+            onClick={onClearFilters}
           >
             Clear All
           </button>
@@ -3778,18 +3781,18 @@ export default function HelpDesk() {
     }
   };
 
-  const handleApplyFilters = () => {
+  const handleApplyFilters = (selection: TicketFilterSelection) => {
     updateQueryParams({
-      priority: draftFilters.priorities.join(",") || null,
-      status: draftFilters.statuses.join(",") || null,
-      created_from: draftFilters.createdFrom || null,
-      created_to: draftFilters.createdTo || null,
+      priority: selection.priorities.join(",") || null,
+      status: selection.statuses.join(",") || null,
+      created_from: selection.createdFrom || null,
+      created_to: selection.createdTo || null,
     });
-    setAppliedStatuses(draftFilters.statuses);
+    setAppliedStatuses(selection.statuses);
     // Switch to the status just picked. If it was cleared while its tab was
     // open, go back to the Open tab, since that tab no longer exists.
-    if (draftFilters.statuses.length) {
-      setActiveQueue(draftFilters.statuses[0]);
+    if (selection.statuses.length) {
+      setActiveQueue(selection.statuses[0]);
     } else if (appliedStatuses.some((status) => status === activeQueue)) {
       setActiveQueue(DEFAULT_HELPDESK_QUEUE);
     }
@@ -3846,7 +3849,11 @@ export default function HelpDesk() {
           isFilterOpen={isFilterOpen}
           onFilterOpenChange={handleFilterOpenChange}
           onFiltersChange={setDraftFilters}
-          onApplyFilters={handleApplyFilters}
+          onApplyFilters={() => handleApplyFilters(draftFilters)}
+          onClearFilters={() => {
+            setDraftFilters(emptyTicketFilters);
+            handleApplyFilters(emptyTicketFilters);
+          }}
           supportTicketStatusCount={FetchSupportTicketsListData.status_counts}
         />
         {(FetchSupportTicketsLoading || FetchSupportTicketDetailsIsLoading) &&

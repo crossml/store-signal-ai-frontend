@@ -16,8 +16,8 @@ import { useCan } from "@/hooks/use-can";
  *
  * The other two entry points sit inside a chat; this one sits in the help
  * desk for the problem that reached the agent by phone, email or in person.
- * On success the help desk opens the new ticket — the list picks it up over
- * its socket, so nothing here touches the queue.
+ * On success the help desk opens the new ticket when its tab is the one shown
+ * — the list picks it up over its socket, so nothing here touches the queue.
  *
  * `variant` is only where it is drawn: the full-width button heading the
  * left panel, the round "+" of the phone layout, or no button at all
@@ -43,6 +43,9 @@ export function CreateTicketAction({
   const canCreate = useCanCreateTicket();
   const storeCode = useAppSelector(
     (state) => state.GetStoresReducer.selectedStore,
+  );
+  const helpdeskQueue = useAppSelector(
+    (state) => state.GetSupportTicketsReducer.HelpdeskQueue,
   );
 
   if (!canCreate) return null;
@@ -78,7 +81,11 @@ export function CreateTicketAction({
           if (!CreateSupportTicket.fulfilled.match(result)) {
             return { ok: false, payload: result.payload };
           }
-          router.push(`/helpdesk?ticket=${result.payload.id}`);
+          // Opened only on its own status's tab. From another tab the agent
+          // stays where they were, and the ticket waits under its own tab.
+          if (result.payload.status === helpdeskQueue) {
+            router.push(`/helpdesk?ticket=${result.payload.id}`);
+          }
           return { ok: true };
         }}
       />
