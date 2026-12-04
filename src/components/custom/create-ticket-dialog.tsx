@@ -40,6 +40,12 @@ import {
   formikErrorsFromZod,
   serverFieldErrors,
 } from "@/lib/form-errors";
+import {
+  TICKET_DESCRIPTION_MAX_LENGTH,
+  TICKET_DESCRIPTION_MIN_LENGTH,
+  TICKET_SUBJECT_MAX_LENGTH,
+  TICKET_SUBJECT_MIN_LENGTH,
+} from "@/lib/config";
 import { formatDate, formatPrice } from "@/lib/helpers";
 import { cn } from "@/lib/utils";
 import {
@@ -111,9 +117,6 @@ type FormValues = {
   language: TicketLanguage;
 };
 
-const SUBJECT_MAX = 100;
-const DESCRIPTION_MAX = 500;
-
 /** At least one letter, in any script: digits and symbols alone say nothing. */
 const HAS_LETTER = /\p{L}/u;
 
@@ -121,8 +124,14 @@ const schema = z.object({
   subject: z
     .string()
     .trim()
-    .min(3, "Give the ticket a subject of at least 3 characters.")
-    .max(SUBJECT_MAX, `Keep the subject to ${SUBJECT_MAX} characters.`)
+    .min(
+      TICKET_SUBJECT_MIN_LENGTH,
+      `Give the ticket a subject of at least ${TICKET_SUBJECT_MIN_LENGTH} characters.`,
+    )
+    .max(
+      TICKET_SUBJECT_MAX_LENGTH,
+      `Keep the subject to ${TICKET_SUBJECT_MAX_LENGTH} characters.`,
+    )
     // Only once something is typed: an empty field gets the length message.
     .refine(
       (value) => !value || HAS_LETTER.test(value),
@@ -131,10 +140,13 @@ const schema = z.object({
   description: z
     .string()
     .trim()
-    .min(10, "Describe the problem in at least 10 characters.")
+    .min(
+      TICKET_DESCRIPTION_MIN_LENGTH,
+      `Describe the problem in at least ${TICKET_DESCRIPTION_MIN_LENGTH} characters.`,
+    )
     .max(
-      DESCRIPTION_MAX,
-      `Keep the description to ${DESCRIPTION_MAX} characters.`,
+      TICKET_DESCRIPTION_MAX_LENGTH,
+      `Keep the description to ${TICKET_DESCRIPTION_MAX_LENGTH} characters.`,
     )
     .refine(
       (value) => !value || HAS_LETTER.test(value),
@@ -653,7 +665,7 @@ export function CreateTicketDialog({
                 id="ticket-subject"
                 name="subject"
                 rows={1}
-                maxLength={SUBJECT_MAX}
+                maxLength={TICKET_SUBJECT_MAX_LENGTH}
                 value={formik.values.subject}
                 onChange={(event) =>
                   formik.setFieldValue(
@@ -670,7 +682,7 @@ export function CreateTicketDialog({
               />
               <CharacterCount
                 length={formik.values.subject.length}
-                max={SUBJECT_MAX}
+                max={TICKET_SUBJECT_MAX_LENGTH}
               />
             </div>
             {formik.touched.subject && formik.errors.subject && (
@@ -688,7 +700,7 @@ export function CreateTicketDialog({
                 id="ticket-description"
                 name="description"
                 rows={4}
-                maxLength={DESCRIPTION_MAX}
+                maxLength={TICKET_DESCRIPTION_MAX_LENGTH}
                 value={formik.values.description}
                 onChange={formik.handleChange}
                 onBlur={formik.handleBlur}
@@ -699,7 +711,7 @@ export function CreateTicketDialog({
               />
               <CharacterCount
                 length={formik.values.description.length}
-                max={DESCRIPTION_MAX}
+                max={TICKET_DESCRIPTION_MAX_LENGTH}
               />
             </div>
             {formik.touched.description && formik.errors.description && (
