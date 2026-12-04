@@ -85,6 +85,7 @@ export function DateRangePicker({
   withTime = false,
   numberOfMonths = 2,
   placeholder = "Pick A Date Range",
+  align = "end",
   className,
 }: {
   from: string;
@@ -98,6 +99,8 @@ export function DateRangePicker({
   numberOfMonths?: 1 | 2;
   /** The button's text while no range is picked (date-only mode). */
   placeholder?: string;
+  /** The button edge the calendar lines up with; "start" opens it rightward. */
+  align?: "start" | "center" | "end";
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -216,7 +219,7 @@ export function DateRangePicker({
           {label}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="end">
+      <PopoverContent className="w-auto p-0" align={align}>
         {withTime ? (
           <div className="grid gap-3 p-4">
             <label className="grid gap-2 text-xs text-muted-foreground">
