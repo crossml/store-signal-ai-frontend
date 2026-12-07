@@ -3657,6 +3657,12 @@ export default function HelpDesk() {
   const ticketIsClosed =
     activeSupportTicket?.status === "closed" ||
     activeSupportTicket?.status === "resolved";
+  // Resolving needs an agent reply to the customer first; internal notes
+  // don't count. Send & Resolve is unaffected: it sends that reply itself.
+  const hasAgentReply = supportTikcetMessages.some(
+    (message) =>
+      message.sender_type === "agent" && message.message_type !== "internal",
+  );
 
   return (
     <div className="flex h-app-screen min-h-0 flex-col overflow-hidden">
@@ -3807,9 +3813,9 @@ export default function HelpDesk() {
                 : undefined
             }
             isClosed={ticketIsClosed}
-            allowedStatuses={
+            allowedStatuses={(
               STATUS_TRANSITIONS[activeSupportTicket.status] ?? []
-            }
+            ).filter((status) => status !== "resolved" || hasAgentReply)}
             onRequestStatus={(status) =>
               status !== "snoozed" && setPendingStatus(status)
             }
