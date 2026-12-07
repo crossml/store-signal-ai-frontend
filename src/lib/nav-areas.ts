@@ -38,7 +38,9 @@ import {
   IconVolume,
   type Icon,
   IconChartBar,
+  IconCreditCard,
   IconPackage,
+  IconReceipt,
 } from "@tabler/icons-react";
 
 import { CreateTicketAction } from "@/components/custom/helpdesk/create-ticket-action";
@@ -228,6 +230,26 @@ export const NAV_AREAS = {
         pageDescription:
           "AI credit usage for this store by day and capability.",
         icon: IconChartBar,
+        ownerOnly: true,
+      },
+      {
+        href: "/settings/billing",
+        title: "Plans & Billing",
+        description: "Your plan, upgrades, and payments.",
+        // No payment provider named here: Shopify merchants must never see
+        // another checkout (App Store rule 1.2.1); the dialogs name theirs.
+        pageDescription:
+          "Your current plan, every plan you can move to, extra credits and past payments.",
+        icon: IconCreditCard,
+        ownerOnly: true,
+      },
+      {
+        href: "/settings/billing/payments",
+        title: "Payment History",
+        description: "Every payment, with invoices and retries.",
+        pageDescription:
+          "Every payment on your account, newest first. Download an invoice for a paid one, or retry a failed one.",
+        icon: IconReceipt,
         ownerOnly: true,
       },
       {

@@ -42,6 +42,12 @@ import {
 const EDITABLE_FIELDS = [
   { name: "email", label: "Company Email", type: "email", inputMode: "email" },
   { name: "phone", label: "Phone", type: "tel", inputMode: "numeric" },
+  {
+    name: "gstin",
+    label: "GSTIN (optional)",
+    type: "text",
+    inputMode: "text",
+  },
 ] as const;
 
 export default function CompanyProfileForm({
@@ -127,6 +133,7 @@ export default function CompanyProfileForm({
     initialValues: {
       email: companyProfile?.email ?? "",
       phone: companyProfile?.phone ?? "",
+      gstin: companyProfile?.gstin ?? "",
       street: companyProfile?.street ?? "",
       city: companyProfile?.city ?? null,
       state: companyProfile?.state ?? null,
