@@ -60,6 +60,14 @@ type RichTextAreaProps = {
   marks?: TextMark[];
   /** The Markdown `marks` count places in. */
   marksSource?: string;
+  /**
+   * Most characters of text, formatting not counted. Typing stops at it and
+   * a longer paste is cut to fit; a value set from outside goes in whole.
+   * Leave unset for no limit.
+   */
+  maxLength?: number;
+  /** The text's length in characters, as `maxLength` counts it. */
+  onLengthChange?: (length: number) => void;
 };
 
 /**
@@ -192,6 +200,58 @@ const Marks = Extension.create({
 });
 
 const HEADING_LEVELS = [1, 2, 3, 4, 5, 6] as const;
+
+/** Characters of text, a break between blocks counting as one. */
+const textLength = (doc: ProseMirrorNode) =>
+  doc.textBetween(0, doc.content.size, "\n", "\n").length;
+
+// Set on the transaction that loads a value from outside (a saved or AI
+// draft), which goes in whole: cutting it would lose text without a word.
+const LIMIT_BYPASS = "characterLimitBypass";
+
+/**
+ * Stops the text growing past `limit`. A change that leaves it no longer
+ * still goes through, so text loaded over the limit can be cut back down.
+ */
+const characterLimit = (limit: number) =>
+  Extension.create({
+    name: "characterLimit",
+    addProseMirrorPlugins() {
+      return [
+        new Plugin({
+          key: new PluginKey("characterLimit"),
+          filterTransaction: (tr, state) => {
+            if (!tr.docChanged || tr.getMeta(LIMIT_BYPASS)) return true;
+            const next = textLength(tr.doc);
+            return next <= limit || next <= textLength(state.doc);
+          },
+          props: {
+            // A paste longer than the room left goes in cut to fit, as
+            // plain text, rather than being refused outright.
+            handlePaste: (view, _event, slice) => {
+              const { state } = view;
+              const { from, to } = state.selection;
+              const room =
+                limit -
+                textLength(state.doc) +
+                state.doc.textBetween(from, to, "\n", "\n").length;
+              const pasted = slice.content.textBetween(
+                0,
+                slice.content.size,
+                "\n",
+                "\n",
+              );
+              if (pasted.length <= room) return false;
+              if (room > 0) {
+                view.dispatch(state.tr.insertText(pasted.slice(0, room)));
+              }
+              return true;
+            },
+          },
+        }),
+      ];
+    },
+  });
 
 // Only what the toolbar offers is enabled, so pasted content can't smuggle in
 // formatting (quotes, code, links…) the user has no way to see or undo.
@@ -420,6 +480,8 @@ const RichTextArea: React.FC<RichTextAreaProps> = ({
   toolbarEnd,
   marks,
   marksSource,
+  maxLength,
+  onLengthChange,
 }) => {
   const contentType = useMarkdown ? "markdown" : "html";
   // Both drop the frame: the composer around them draws its own card.
@@ -438,10 +500,12 @@ const RichTextArea: React.FC<RichTextAreaProps> = ({
   );
   const onChangeRef = useRef(onChange);
   const onBlurRef = useRef(onBlur);
+  const onLengthChangeRef = useRef(onLengthChange);
   useEffect(() => {
     onChangeRef.current = onChange;
     onBlurRef.current = onBlur;
-  }, [onChange, onBlur]);
+    onLengthChangeRef.current = onLengthChange;
+  }, [onChange, onBlur, onLengthChange]);
 
   const editor = useEditor(
     {
@@ -454,6 +518,7 @@ const RichTextArea: React.FC<RichTextAreaProps> = ({
         Placeholder.configure({ placeholder: () => placeholderRef.current }),
         Marks,
         ...(useMarkdown ? [Markdown] : []),
+        ...(maxLength ? [characterLimit(maxLength)] : []),
       ],
       content: value ?? "",
       contentType,
@@ -514,8 +579,21 @@ const RichTextArea: React.FC<RichTextAreaProps> = ({
     const next = value ?? "";
     if (next === lastEmitted.current) return;
     lastEmitted.current = next;
-    editor.commands.setContent(next, { contentType, emitUpdate: false });
+    editor
+      .chain()
+      .setMeta(LIMIT_BYPASS, true)
+      .setContent(next, { contentType, emitUpdate: false })
+      .run();
   }, [editor, value, contentType]);
+
+  const length =
+    useEditorState({
+      editor,
+      selector: ({ editor: e }) => (e ? textLength(e.state.doc) : 0),
+    }) ?? 0;
+  useEffect(() => {
+    onLengthChangeRef.current?.(length);
+  }, [length]);
 
   return (
     // The frame lives here rather than in each caller so the editor reads as

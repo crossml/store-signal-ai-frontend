@@ -89,8 +89,6 @@ import { TicketSlaIndicator } from "@/components/custom/helpdesk/ticket-sla";
 import { CreateTicketAction } from "@/components/custom/helpdesk/create-ticket-action";
 import { HelpdeskViewsMenuItems } from "@/components/custom/helpdesk/helpdesk-nav-panel";
 import {
-  PRIORITY_META,
-  STATUS_META,
   TicketDetailsPanel,
   TicketDetailsPlaceholder,
   findLinkedOrder,
@@ -104,6 +102,7 @@ import {
   ACTIVE_FILTER_STYLE,
   DEFAULT_HELPDESK_QUEUE,
   ENDPOINTS,
+  TICKET_REPLY_MAX_LENGTH,
 } from "@/lib/config";
 import {
   SUPPORT_ATTACHMENT_ALLOWED_EXTENSIONS,
@@ -185,11 +184,9 @@ const NO_TAGS: SupportTicketTagData[] = [];
 
 // Most tags a ticket row shows; the rest go behind a "+N" chip.
 const MAX_ROW_TAGS = 2;
+
 // The row's chip gap (gap-1.5), in pixels.
 const ROW_TAG_GAP = 6;
-
-/** Hides a horizontal scrollbar while keeping the strip scrollable. */
-const NO_SCROLLBAR = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
 /**
  * A phone: one pane at a time, list or conversation. From `md` (an iPad,
@@ -657,7 +654,9 @@ function TicketListPanel({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-68 p-1.5">
         <HelpdeskViewsMenuItems
-          onCreateTicket={() => setIsCreateOpen(true)}
+          // A phone has its own "+" button beside the menu; on an iPad, and
+          // a desktop with the panel hidden, this is the only way to create.
+          onCreateTicket={withTags ? undefined : () => setIsCreateOpen(true)}
           withTags={withTags}
         />
       </DropdownMenuContent>
@@ -793,6 +792,8 @@ function TicketListPanel({
             from={filters.createdFrom}
             to={filters.createdTo}
             align="start"
+            // Two months are wider than a phone screen.
+            numberOfMonths={isPhone ? 1 : 2}
             disabled={{ after: new Date() }}
             onRangeChange={(createdFrom, createdTo) =>
               onFiltersChange({ ...filters, createdFrom, createdTo })
@@ -1004,58 +1005,6 @@ function messageTime(value: string, withDate: boolean) {
     : time;
 }
 
-/** A status change, as one line between the messages. */
-type ThreadEvent = {
-  kind: "event";
-  id: string;
-  created_at: string;
-  text: string;
-};
-
-const STATUS_VERBS: Record<string, string> = {
-  open: "opened",
-  reopen: "reopened",
-  resolved: "resolved",
-  closed: "closed",
-  snoozed: "snoozed",
-};
-
-/**
- * The ticket's status changes as lines for the conversation, oldest first.
- * Two changes by the same person within two minutes read as one line:
- * "resolved and closed this ticket".
- */
-function threadEvents(activity: SupportTicketActivityItem[]): ThreadEvent[] {
-  const changes = activity
-    .filter((item) => item.type === "status_changed" && item.to_value)
-    .sort(
-      (a, b) =>
-        new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
-    );
-  const events: ThreadEvent[] = [];
-  let last: { actor: string | null; at: number; verbs: string[] } | null = null;
-  changes.forEach((item, index) => {
-    const at = new Date(item.created_at).getTime();
-    const verb =
-      STATUS_VERBS[item.to_value ?? ""] ?? `moved to ${item.to_value}`;
-    if (last && last.actor === item.actor && at - last.at < 2 * 60000) {
-      last.verbs.push(verb);
-      last.at = at;
-      const event = events[events.length - 1];
-      event.text = `${item.actor ?? "Someone"} ${last.verbs.join(" and ")} this ticket`;
-      return;
-    }
-    last = { actor: item.actor, at, verbs: [verb] };
-    events.push({
-      kind: "event",
-      id: `event-${index}-${item.created_at}`,
-      created_at: item.created_at,
-      text: `${item.actor ?? "Someone"} ${verb} this ticket`,
-    });
-  });
-  return events;
-}
-
 /**
  * Staff names in a note, wrapped so the markdown renderer can colour them
  * as mentions. Only real teammates' names are matched, so an email address
@@ -1083,7 +1032,6 @@ function ConversationPanel({
   messages,
   staff,
   currentUser,
-  activity,
   reply,
   attachments,
   onAttachmentsChange,
@@ -1109,8 +1057,6 @@ function ConversationPanel({
   /** Who wrote the agent messages and notes. */
   staff: StaffMember[];
   currentUser: { name?: string | null; email?: string | null };
-  /** The ticket's history, for the status lines between messages. */
-  activity: SupportTicketActivityItem[];
   reply: string;
   attachments: File[];
   onAttachmentsChange: (files: File[]) => void;
@@ -1198,25 +1144,6 @@ function ConversationPanel({
   // A phone has room for first names only.
   const shortName = (name: string) => (isPhone ? name.split(" ")[0] : name);
 
-  // Messages and status lines in one timeline, oldest first.
-  const timeline: (
-    | { kind: "message"; message: SupportTicketMessage; index: number }
-    | ThreadEvent
-  )[] = [
-    ...messages.map((message, index) => ({
-      kind: "message" as const,
-      message,
-      index,
-    })),
-    ...threadEvents(activity),
-  ].sort((a, b) => {
-    const at = (item: typeof a) =>
-      new Date(
-        item.kind === "message" ? item.message.created_at : item.created_at,
-      ).getTime();
-    return at(a) - at(b);
-  });
-
   const sendLabel = noteMode
     ? "Add Note"
     : effectiveSendMode === "customer_language"
@@ -1230,6 +1157,12 @@ function ConversationPanel({
     (effectiveSendMode === "customer_language" ||
       ticketLanguage !== DEFAULT_TICKET_LANGUAGE);
   const composerDisabled = isSending || isClosed || isTranslating;
+  // The editor's count of the reply's text. Typing stops at the limit, but
+  // a saved or AI draft loads whole and may be over it until cut down.
+  const [replyLength, setReplyLength] = useState(0);
+  const replyTooLong = replyLength > TICKET_REPLY_MAX_LENGTH;
+  // Text is required, attachments or not: a file alone is not a reply.
+  const canSend = reply.trim().length > 0 && !replyTooLong;
 
   const translateMenu = (trigger: React.ReactNode) => (
     <DropdownMenu>
@@ -1284,15 +1217,15 @@ function ConversationPanel({
     <ButtonGroup className="min-w-0">
       <Button
         size="sm"
-        className="h-9 min-w-0 px-3 md:px-3.5"
+        className="h-9 min-w-0 px-3 @md/composer:px-3.5"
         onClick={() => onSend(noteMode ? "note" : effectiveSendMode)}
-        disabled={composerDisabled}
+        disabled={composerDisabled || !canSend}
         title={sendCostsCredit ? "Uses 1 AI credit" : undefined}
       >
         {isSending ? (
           <Spinner className="size-4" />
         ) : (
-          <IconSend className="hidden size-4 md:block" />
+          <IconSend className="hidden size-4 @md/composer:block" />
         )}
         <span className="truncate">{isSending ? "Sending…" : sendLabel}</span>
       </Button>
@@ -1302,7 +1235,7 @@ function ConversationPanel({
             <Button
               size="sm"
               className="h-9 border-l border-primary-foreground/20 px-2"
-              disabled={composerDisabled}
+              disabled={composerDisabled || !canSend}
               aria-label="Choose send option"
             >
               <IconChevronDown className="size-4" />
@@ -1371,6 +1304,7 @@ function ConversationPanel({
           {/* The ticket's number first, then who raised it. */}
           <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             <span className="font-mono">{ticketRef(ticket.ticket_id)}</span>
+            {ticket.order_id ? ` · Order #${ticket.order_id}` : null}
             {" · "}
             <span className="truncate">{customerName}</span>
             <CustomerSegmentBadge
@@ -1392,9 +1326,10 @@ function ConversationPanel({
         </div>
       </header>
 
-      {/* Phone header: back, the ticket, and its state as chips. */}
+      {/* Phone header: back, the ticket, and its details. Status, priority
+          and assignee live in Details only, not repeated here as chips. */}
       <header className="shrink-0 border-b md:hidden">
-        <div className="flex items-center gap-2 px-2 pt-2">
+        <div className="flex items-center gap-2 py-2 pr-4 pl-2">
           <Button
             variant="ghost"
             size="icon"
@@ -1408,47 +1343,10 @@ function ConversationPanel({
               {ticket.subject}
             </h2>
             <p className="truncate text-xs text-muted-foreground">
-              {ticketRef(ticket.ticket_id)} · {customerName}
+              {ticketRef(ticket.ticket_id)}
+              {ticket.order_id ? ` · Order #${ticket.order_id}` : null} ·{" "}
+              {customerName}
             </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 px-4 pt-1 pb-2.5">
-          <div
-            className={cn(
-              "flex min-w-0 flex-1 gap-2 overflow-x-auto",
-              NO_SCROLLBAR,
-            )}
-          >
-            <button
-              type="button"
-              onClick={onShowDetails}
-              className={cn(
-                "shrink-0 rounded-full px-3 py-1 text-sm font-medium",
-                ticket.status === "closed"
-                  ? "bg-zinc-100 text-zinc-600"
-                  : ticket.status === "resolved"
-                    ? "bg-emerald-50 text-emerald-700"
-                    : ticket.status === "reopen"
-                      ? "bg-pink-50 text-pink-700"
-                      : "bg-blue-50 text-blue-700",
-              )}
-            >
-              {STATUS_META[ticket.status].label}
-            </button>
-            <button
-              type="button"
-              onClick={onShowDetails}
-              className="shrink-0 rounded-full bg-muted px-3 py-1 text-sm"
-            >
-              {PRIORITY_META[ticket.priority].label}
-            </button>
-            <button
-              type="button"
-              onClick={onShowDetails}
-              className="shrink-0 truncate rounded-full bg-muted px-3 py-1 text-sm"
-            >
-              {ticket.internal_assignee?.name ?? "Unassigned"}
-            </button>
           </div>
           <button
             type="button"
@@ -1462,7 +1360,7 @@ function ConversationPanel({
 
       <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-muted/30">
         <div className="flex flex-col gap-5 px-4 py-5 md:px-6">
-          {timeline.length === 0 ? (
+          {messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-1 p-6 text-center">
               <IconMessageChatbot className="mb-1 size-6 text-muted-foreground opacity-40" />
               <Typography variant="small" as="p">
@@ -1473,28 +1371,11 @@ function ConversationPanel({
               </Typography>
             </div>
           ) : (
-            timeline.map((item, position) => {
-              if (item.kind === "event") {
-                return (
-                  <p
-                    key={item.id}
-                    className="flex items-center justify-center gap-2 text-center text-xs text-muted-foreground"
-                  >
-                    <span className="size-1.5 rounded-full bg-muted-foreground/50" />
-                    {item.text} · {messageTime(item.created_at, true)}
-                  </p>
-                );
-              }
-
-              const { message, index } = item;
-              const previous = timeline
-                .slice(0, position)
-                .reverse()
-                .find((entry) => entry.kind === "message");
+            messages.map((message, index) => {
+              const previous = messages[index - 1];
               const newDay =
                 !previous ||
-                previous.kind !== "message" ||
-                new Date(previous.message.created_at).toDateString() !==
+                new Date(previous.created_at).toDateString() !==
                   new Date(message.created_at).toDateString();
               const time =
                 message.id < 0
@@ -1561,7 +1442,9 @@ function ConversationPanel({
                   : "AI";
                 const source =
                   ticket.channel === "web"
-                    ? "a live chat"
+                    ? ticket.thread
+                      ? "a chat"
+                      : "Help Desk"
                     : channelLabel(ticket.channel);
                 return (
                   <div
@@ -1714,10 +1597,11 @@ function ConversationPanel({
         <div className="shrink-0 bg-muted/30 p-3 md:px-6 md:pt-0 md:pb-4">
           <div
             className={cn(
-              "overflow-hidden rounded-2xl border bg-background shadow-xs focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30 md:rounded-xl",
+              // A container: the composer's width, not the screen's, decides
+              // how compact its controls are. On an iPad the screen is
+              // `md` but the composer, beside the list, is phone-narrow.
+              "@container/composer overflow-hidden rounded-2xl border bg-background shadow-xs focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30 md:rounded-xl",
               noteMode && "border-amber-300 bg-amber-50/40 dark:bg-amber-500/5",
-              // The phone composer has no formatting row.
-              "max-md:[&_[role=toolbar]]:hidden",
             )}
           >
             {attachments.length > 0 && (
@@ -1754,6 +1638,8 @@ function ConversationPanel({
               id="ticket-reply-editor"
               value={reply}
               onChange={onReplyChange}
+              maxLength={TICKET_REPLY_MAX_LENGTH}
+              onLengthChange={setReplyLength}
               useMarkdown
               toolbar="compact"
               toolbarEnd={
@@ -1765,6 +1651,7 @@ function ConversationPanel({
                       variant="ghost"
                       size="sm"
                       className="gap-1.5 px-2"
+                      aria-label="Translate the conversation"
                       title={
                         translatedLanguage
                           ? `Translated To ${translatedLanguage.name}`
@@ -1776,10 +1663,14 @@ function ConversationPanel({
                       ) : (
                         <IconLanguage className="size-4" />
                       )}
-                      {translatedLanguage
-                        ? `Translated To ${translatedLanguage.name}`
-                        : "Translate"}
-                      <span className="text-xs font-normal text-destructive">
+                      {/* Icon only in a narrow composer, so the formatting
+                          buttons and this fit on one row. */}
+                      <span className="hidden @md/composer:inline">
+                        {translatedLanguage
+                          ? `Translated To ${translatedLanguage.name}`
+                          : "Translate"}
+                      </span>
+                      <span className="hidden text-xs font-normal text-destructive @md/composer:inline">
                         1 AI credit
                       </span>
                     </Button>,
@@ -1795,6 +1686,28 @@ function ConversationPanel({
               minHeight="4.5rem"
               className="bg-transparent"
             />
+            <div className="flex items-start gap-2 px-3">
+              {replyTooLong ? (
+                <Typography
+                  variant="caption"
+                  as="p"
+                  className="text-destructive"
+                  data-field-error
+                >
+                  Keep the reply to {TICKET_REPLY_MAX_LENGTH} characters.
+                </Typography>
+              ) : null}
+              <Typography
+                variant="caption"
+                as="p"
+                className={cn(
+                  "ml-auto text-muted-foreground tabular-nums",
+                  replyLength >= TICKET_REPLY_MAX_LENGTH && "text-destructive",
+                )}
+              >
+                {replyLength}/{TICKET_REPLY_MAX_LENGTH}
+              </Typography>
+            </div>
             <input
               ref={attachmentInputRef}
               type="file"
@@ -1804,48 +1717,32 @@ function ConversationPanel({
               aria-label="Choose attachments"
               onChange={handleAttachmentChange}
             />
-            {/* Compact on a phone so everything fits on one row at 375px. */}
-            <div className="flex items-center gap-1.5 px-2.5 pt-1 pb-3 md:gap-2 md:px-3">
-              {/* The phone's attach and translate, where the toolbar was. */}
-              <span className="flex items-center md:hidden">
-                {attachButton}
-                {translateMenu(
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="size-7"
-                    aria-label="Translate the conversation"
-                  >
-                    {isTranslating ? (
-                      <Spinner className="size-4" />
-                    ) : (
-                      <IconLanguage className="size-4" />
-                    )}
-                  </Button>,
-                )}
-              </span>
-              <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-sm md:gap-2">
+            {/* Compact in a narrow composer (a phone, or an iPad beside the
+                list) so Send always fits on the row. */}
+            <div className="flex items-center gap-1.5 px-2.5 pt-1 pb-3 @md/composer:gap-2 @md/composer:px-3">
+              <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-sm @md/composer:gap-2">
                 <Switch
                   checked={noteMode}
                   onCheckedChange={setNoteMode}
                   disabled={composerDisabled}
                   aria-label="Internal note"
                 />
-                <span className="hidden md:inline">Internal Note</span>
-                <span className="md:hidden">Note</span>
+                <span className="hidden @md/composer:inline">
+                  Internal Note
+                </span>
+                <span className="@md/composer:hidden">Note</span>
               </label>
-              <div className="ml-auto flex min-w-0 items-center gap-1.5 md:shrink-0 md:gap-2">
+              <div className="ml-auto flex min-w-0 items-center gap-1.5 @md/composer:shrink-0 @md/composer:gap-2">
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-8 w-8 shrink-0 px-0 md:h-9 md:w-auto md:px-2.5"
+                  className="h-8 w-8 shrink-0 px-0 @md/composer:h-9 @md/composer:w-auto @md/composer:px-2.5"
                   onClick={onSaveDraft}
                   disabled={isClosed || isTranslating}
                   aria-label="Save draft"
                 >
-                  <IconDeviceFloppy className="size-4 md:hidden" />
-                  <span className="hidden md:inline">Save Draft</span>
+                  <IconDeviceFloppy className="size-4 @md/composer:hidden" />
+                  <span className="hidden @md/composer:inline">Save Draft</span>
                 </Button>
                 {sendButton}
               </div>
@@ -1984,8 +1881,8 @@ export default function HelpDesk() {
     name: string;
   } | null>(null);
 
-  // The open ticket's history: the Activity tab, and the status lines in the
-  // conversation. Only shown once it is this ticket's.
+  // The open ticket's history, for the Activity tab. Only shown once it is
+  // this ticket's.
   const [activityTicketId, setActivityTicketId] = useState<number | null>(null);
   const {
     SupportTicketActivityFetchData,
@@ -2760,8 +2657,7 @@ export default function HelpDesk() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [FetchSupportTicketDetailsData]);
 
-  // Loaded with the ticket, not on opening the tab: its count heads the tab
-  // and its status changes are drawn between the messages.
+  // Loaded with the ticket, not on opening the tab: its count heads the tab.
   const loadActivity = useCallback(
     (ticketId: number) => {
       if (!storeCode) return undefined;
@@ -3290,6 +3186,22 @@ export default function HelpDesk() {
       ).unwrap();
 
       if (currentActiveSupportTicketIdRef.current !== ticketId) return;
+
+      if (mode !== "note") {
+        setTicketRows((rows) => {
+          const row = rows.find((item) => item.id === ticketId);
+          if (!row || row.is_snoozed) return rows;
+          return [
+            {
+              ...row,
+              last_message: sentMessage.message,
+              last_message_at: sentMessage.created_at,
+            },
+            ...rows.filter((item) => item.id !== ticketId),
+          ];
+        });
+      }
+
       setSupportTicketMessages((current) => {
         const messages = current.filter(
           (message) => message.id !== sentMessage.id,
@@ -3859,7 +3771,6 @@ export default function HelpDesk() {
               name: session?.user?.name,
               email: session?.user?.email,
             }}
-            activity={ticketActivity}
             reply={reply}
             attachments={attachments}
             onAttachmentsChange={(files) =>

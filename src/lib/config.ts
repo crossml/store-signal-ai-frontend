@@ -952,6 +952,10 @@ export const TICKET_DESCRIPTION_MAX_LENGTH = 500;
 // only of digits and symbols says nothing.
 export const HAS_LETTER = /\p{L}/u;
 
+// Most characters in a Help Desk reply or internal note, not counting
+// formatting. The composer stops typing at it; the backend takes any length.
+export const TICKET_REPLY_MAX_LENGTH = 1000;
+
 // sessionStorage flag set right before the hop to Shopify and cleared when
 // Shopify sends the user back; still set means they came back on their own.
 export const SHOPIFY_OAUTH_PENDING_KEY = "shopifyOauthPending";
