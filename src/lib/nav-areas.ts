@@ -235,9 +235,11 @@ export const NAV_AREAS = {
       {
         href: "/settings/billing",
         title: "Plans & Billing",
-        description: "Your plan, upgrades and downgrades, and payments.",
+        description: "Your plan, upgrades, and payments.",
+        // No payment provider named here: Shopify merchants must never see
+        // another checkout (App Store rule 1.2.1); the dialogs name theirs.
         pageDescription:
-          "Your current plan, every plan you can move to, extra credits and past payments. Payments are handled securely by Razorpay.",
+          "Your current plan, every plan you can move to, extra credits and past payments.",
         icon: IconCreditCard,
         ownerOnly: true,
       },

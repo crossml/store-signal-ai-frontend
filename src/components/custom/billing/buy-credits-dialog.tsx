@@ -32,6 +32,7 @@ export default function BuyCreditsDialog({
   currency,
   isBuying,
   canBuy,
+  onShopify,
   onBuy,
 }: {
   open: boolean;
@@ -42,6 +43,8 @@ export default function BuyCreditsDialog({
   isBuying: boolean;
   /** Only a store on a paid plan can buy credits (existing rule). */
   canBuy: boolean;
+  /** The company is billed through Shopify, not Razorpay. */
+  onShopify: boolean;
   onBuy: (amount: number) => void;
 }) {
   const [value, setValue] = useState("");
@@ -134,14 +137,17 @@ export default function BuyCreditsDialog({
             }}
           >
             {isBuying && <Spinner className="size-4" />}
-            {valid
-              ? `Pay ${formatMoney(amount.toFixed(2), currency)}`
-              : "Enter an amount"}
+            {!valid
+              ? "Enter an amount"
+              : onShopify
+                ? `Continue to Shopify (${formatMoney(amount.toFixed(2), currency)})`
+                : `Pay ${formatMoney(amount.toFixed(2), currency)}`}
           </Button>
         </DialogFooter>
 
         <p className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
-          <IconLock className="size-3.5" /> Secured by Razorpay
+          <IconLock className="size-3.5" />{" "}
+          {onShopify ? "Billed securely by Shopify" : "Secured by Razorpay"}
         </p>
       </DialogContent>
     </Dialog>

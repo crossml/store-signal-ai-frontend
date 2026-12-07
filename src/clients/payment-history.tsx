@@ -219,7 +219,11 @@ export default function PaymentHistoryClient({
           cellClassName:
             "hidden font-mono text-xs text-muted-foreground md:table-cell",
         },
-        cell: ({ row }) => row.original.razorpay_payment_id ?? "–",
+        cell: ({ row }) =>
+          row.original.razorpay_payment_id ??
+          // Shopify's id is a long gid; its last part is the charge number.
+          row.original.shopify_charge_id?.split("/").pop() ??
+          "–",
       },
       {
         id: "actions",
@@ -227,6 +231,14 @@ export default function PaymentHistoryClient({
         meta: { cellClassName: "text-right" },
         cell: ({ row }) => {
           const payment = row.original;
+          // Shopify bills these on the merchant's own Shopify invoice.
+          if (payment.provider === "shopify") {
+            return (
+              <span className="text-xs text-muted-foreground">
+                On your Shopify bill
+              </span>
+            );
+          }
           if (payment.status === "paid") {
             return (
               <Button

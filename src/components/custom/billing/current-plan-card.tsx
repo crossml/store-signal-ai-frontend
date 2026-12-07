@@ -14,6 +14,7 @@ import {
 } from "@tabler/icons-react";
 
 import {
+  formatCredits,
   formatDate,
   formatMoney,
 } from "@/components/custom/billing/billing-format";
@@ -116,7 +117,11 @@ export function CurrentPlanCard({
   const yearly = overview.yearly_plan;
   const scheduled = overview.scheduled_change;
   const onPaidPlan = Boolean(credits.plan && !credits.is_free);
-  const failing = autoRenew?.status === "pending";
+  // A renewal Razorpay is retrying or gave up on (it restarts once the card
+  // works), or a Shopify plan on hold because the Shopify bill is unpaid.
+  const failing =
+    autoRenew?.status === "pending" || autoRenew?.status === "halted";
+  const onShopify = overview.provider === "shopify";
 
   // Badges: billing cycle, then where the renewal stands.
   const cycleText = yearly
@@ -139,7 +144,9 @@ export function CurrentPlanCard({
           : null;
 
   const price = autoRenew
-    ? `${formatMoney(autoRenew.amount, autoRenew.currency)} / month`
+    ? `${formatMoney(autoRenew.amount, autoRenew.currency)} / ${
+        autoRenew.billing_cycle === "yearly" ? "year" : "month"
+      }`
     : yearly
       ? `${formatMoney(yearly.amount, yearly.currency)} / year`
       : credits.is_free
@@ -219,14 +226,16 @@ export function CurrentPlanCard({
         {/* What needs attention, or what comes next */}
         {!overview.payments_enabled && (
           <Notice tone="warning" icon={IconAlertTriangle}>
-            Online payments are not set up yet. Contact support to change your
-            plan.
+            {onShopify
+              ? "Our Shopify app isn't installed on your store. Install it again to change your plan or buy credits."
+              : "Online payments are not set up yet. Contact support to change your plan."}
           </Notice>
         )}
         {failing && (
           <Notice tone="danger" icon={IconAlertTriangle}>
-            Razorpay couldn&apos;t take this month&apos;s payment and is trying
-            again. If it keeps failing, the AI stops when your plan month ends.
+            {onShopify
+              ? "Shopify has paused this plan because your Shopify bill is unpaid. It restarts once the bill is paid; until then the AI stops when your plan month ends."
+              : "Razorpay couldn't take this month's payment and is trying again. If it keeps failing, the AI stops when your plan month ends."}
           </Notice>
         )}
         {scheduled && (
@@ -365,7 +374,7 @@ export function CreditsCard({
         <div>
           <div className="flex items-baseline gap-2">
             <Typography variant="h2" as="p" className="tabular-nums">
-              {credits.balance.toLocaleString()}
+              {formatCredits(credits.balance)}
             </Typography>
             {monthly > 0 && (
               <span className="text-sm text-muted-foreground">
@@ -387,14 +396,16 @@ export function CreditsCard({
                 className="size-2 shrink-0 rounded-full bg-destructive"
                 aria-hidden
               />
-              Out of credits — the AI has stopped replying.
+              {credits.balance > 0
+                ? "No active plan — the AI has stopped replying. Choose a plan to restart it."
+                : "Out of credits — the AI has stopped replying."}
             </p>
           )}
         </div>
 
         {monthly > 0 ? (
           <Typography variant="caption" as="p">
-            {credits.balance.toLocaleString()} of {monthly.toLocaleString()}{" "}
+            {formatCredits(credits.balance)} of {monthly.toLocaleString()}{" "}
             monthly credits left. Paid credits carry forward.
           </Typography>
         ) : null}

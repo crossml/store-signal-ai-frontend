@@ -193,6 +193,8 @@ export const ENDPOINTS = {
   createBillingCheckout: () => "/billing/payments/checkout/",
   verifyBillingPayment: () => "/billing/payments/verify/",
   cancelAutoRenew: () => "/billing/payments/cancel-auto-renew/",
+  // Back from Shopify's approval page: the backend checks the charges.
+  confirmShopifyReturn: () => "/billing/payments/shopify/return/",
   retryBillingPayment: (paymentId: number) =>
     `/billing/payments/${paymentId}/retry/`,
   fetchPaymentInvoice: (paymentId: number) =>

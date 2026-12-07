@@ -35,6 +35,7 @@ import {
 import { fetchCreditStatus } from "@/redux/api-slice/ai-usage-slice";
 import {
   cancelAutoRenew,
+  confirmShopifyReturn,
   createBillingCheckout,
   fetchBillingOverview,
   fetchBillingPlans,
@@ -48,6 +49,8 @@ import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 // Re-read billing this long after an unconfirmed payment (ms), so a webhook
 // that lands a little later still shows up without a reload.
 const RECHECK_AFTER_MS = [4000, 12000];
+// Shopify sends the owner back to this page with this query flag.
+const SHOPIFY_RETURN_PARAM = "shopify_return";
 
 /**
  * Plans & Billing: the current plan, every plan to move to (with what each
@@ -102,12 +105,58 @@ export default function Billing({
     dispatch(FetchStaff());
   }, [dispatch, refresh]);
 
+  // Back from Shopify's approval page: have the backend check the charge
+  // (never trust the URL), say what happened, then drop the flag so a reload
+  // doesn't check again.
+  const returnChecked = useRef(false);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has(SHOPIFY_RETURN_PARAM) || returnChecked.current) return;
+    returnChecked.current = true;
+    params.delete(SHOPIFY_RETURN_PARAM);
+    // Shopify adds its own charge id; the backend asks Shopify instead.
+    params.delete("charge_id");
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${query ? `?${query}` : ""}`,
+    );
+    dispatch(confirmShopifyReturn())
+      .unwrap()
+      .then(({ result, name }) => {
+        if (result === "paid") {
+          toast.success("Approved on Shopify.", {
+            description: `${name} is active now.`,
+          });
+        } else if (result === "pending") {
+          toast.info("Shopify hasn't confirmed the charge yet.", {
+            description:
+              "It will show here in a minute. Please don't buy again.",
+          });
+          RECHECK_AFTER_MS.forEach((delay) => setTimeout(refresh, delay));
+        } else if (result === "declined") {
+          toast.warning("The charge wasn't approved on Shopify.", {
+            description: "Nothing was charged. Your plan is unchanged.",
+          });
+        }
+      })
+      .catch((message) =>
+        toast.error("Couldn't check the Shopify charge.", {
+          description: typeof message === "string" ? message : undefined,
+        }),
+      )
+      .finally(refresh);
+  }, [dispatch, refresh]);
+
   const currentCycle =
     credits?.plan && !credits.is_free ? credits.billing_cycle : null;
   const cycle: Cycle =
     pickedCycle ?? (currentCycle === "yearly" ? "yearly" : "monthly");
 
   const enabled = Boolean(overview?.payments_enabled);
+  // Billed through Shopify: dialogs name Shopify, never Razorpay.
+  const onShopify = overview?.provider === "shopify";
   const onPaidPlan = Boolean(credits?.plan && !credits.is_free);
   // Top-ups are charged in the same currency as the plans.
   const topUpCurrency = plans[0]?.currency ?? packs[0]?.currency ?? "INR";
@@ -115,14 +164,25 @@ export default function Billing({
   const currentPlan =
     plans.find((plan) => plan.code === credits?.plan?.code) ?? null;
 
-  /** Start a Razorpay payment, open Checkout, then confirm it with the backend. */
+  /**
+   * Start a payment through the company's provider. Shopify: go to Shopify's
+   * approval page (it sends the owner back here). Razorpay: open Checkout,
+   * then confirm it with the backend.
+   */
   const pay = async (request: CheckoutRequest, key: string) => {
     if (paying.current) return;
     paying.current = true;
     setBusy(key);
     let approvedInRazorpay = false;
+    let leaving = false;
     try {
       const options = await dispatch(createBillingCheckout(request)).unwrap();
+      if (options.provider === "shopify") {
+        // Keep the spinner on while the browser moves to Shopify.
+        leaving = true;
+        window.location.assign(options.confirmation_url);
+        return;
+      }
       // Close our dialogs so Razorpay's window is in front.
       setTarget(null);
       setPacksOpen(false);
@@ -158,9 +218,11 @@ export default function Billing({
         toast.error("Couldn't start the payment.", { description: message });
       }
     } finally {
-      refresh();
-      paying.current = false;
-      setBusy(null);
+      if (!leaving) {
+        refresh();
+        paying.current = false;
+        setBusy(null);
+      }
     }
   };
 
@@ -235,6 +297,7 @@ export default function Billing({
         currentPlanName={currentName}
         currentCycle={currentCycle}
         busy={busy !== null}
+        onShopify={onShopify}
         onClose={() => setTarget(null)}
         onConfirm={({ plan, cycle: targetCycle }) =>
           pay(
@@ -250,6 +313,7 @@ export default function Billing({
         currency={topUpCurrency}
         isBuying={busy === "top_up"}
         canBuy={onPaidPlan}
+        onShopify={onShopify}
         onBuy={(amount) => pay({ purpose: "top_up", amount }, "top_up")}
       />
 

@@ -1,3 +1,4 @@
+import { formatCredits } from "@/components/custom/billing/billing-format";
 import {
   Accordion,
   AccordionContent,
@@ -67,7 +68,7 @@ export default function CreditGroups({ groups }: { groups: CreditGroup[] }) {
                   {group.calls.toLocaleString()}
                 </span>
                 <span className="font-semibold">
-                  {group.credits.toLocaleString()}
+                  {formatCredits(group.credits)}
                 </span>
                 <span className="text-muted-foreground">{group.share}</span>
               </div>
@@ -93,7 +94,7 @@ export default function CreditGroups({ groups }: { groups: CreditGroup[] }) {
                         {row.calls.toLocaleString()}
                       </span>
                       <span className="font-semibold">
-                        {row.credits.toLocaleString()}
+                        {formatCredits(row.credits)}
                       </span>
                       <span className="text-muted-foreground">{row.share}</span>
                     </div>

@@ -32,6 +32,8 @@ export type PlanChoice = {
   /** A yearly plan cut short today: what it was paid until. */
   yearly_stops_on: string | null;
   free_credits_end: boolean;
+  /** An approved Shopify plan is replaced: Shopify charges only the difference. */
+  shopify_prorates: boolean;
 };
 
 /** Knowledge-base tier a plan includes (SA-517). */
@@ -84,16 +86,23 @@ export type TopUpPack = {
   currency: string;
 };
 
-/** One Razorpay payment in the billing history. */
+/** Who charges the company: Razorpay in our portal, or Shopify Billing. */
+export type BillingProvider = "razorpay" | "shopify";
+
+/** One payment in the billing history (Razorpay or Shopify). */
 export type BillingPayment = {
   id: number;
+  /** Set on Shopify rows; Razorpay rows leave it out. */
+  provider?: BillingProvider;
   purpose: "monthly_plan" | "yearly_plan" | "top_up";
-  status: "created" | "paid" | "failed" | "needs_review";
+  status: "created" | "paid" | "failed" | "needs_review" | "refunded";
   plan_name: string | null;
   credits: number | null;
   amount: string;
   currency: string;
   razorpay_payment_id: string | null;
+  /** Shopify's charge id (Shopify rows only). */
+  shopify_charge_id?: string;
   period_start: string | null;
   period_end: string | null;
   error_message: string;
@@ -114,14 +123,18 @@ export type PaginatedPayments = {
 
 type PlanRef = { code: string; name: string };
 
-/** Where the company stands with Razorpay. */
+/** Where the company stands with its billing provider. */
 export type BillingOverview = {
+  provider: BillingProvider;
+  /** Razorpay keys set, or (Shopify) a store with our app installed. */
   payments_enabled: boolean;
   key_id: string;
   auto_renew: {
     plan: PlanRef;
     amount: string;
     currency: string;
+    /** Shopify renews yearly plans too; Razorpay's auto-renew is monthly. */
+    billing_cycle?: "monthly" | "yearly";
     status: string;
     cancel_at_cycle_end: boolean;
     next_charge_on: string | null;
@@ -156,6 +169,7 @@ export type CheckoutRequest = {
 
 /** The options Razorpay Checkout opens with, from the backend. */
 export type CheckoutOptions = {
+  provider: "razorpay";
   key_id: string;
   purpose: CheckoutPurpose;
   subscription_id: string | null;
@@ -166,6 +180,23 @@ export type CheckoutOptions = {
   description: string;
   prefill: { name: string; email: string };
   starts_on: string | null;
+};
+
+/** A Shopify charge waiting for approval on Shopify's own page. */
+export type ShopifyCheckout = {
+  provider: "shopify";
+  confirmation_url: string;
+  purpose: CheckoutPurpose;
+  description: string;
+  amount: string;
+  currency: string;
+};
+
+/** What the backend found after the owner came back from Shopify. */
+export type ShopifyReturnResult = {
+  result: "paid" | "pending" | "declined" | "none";
+  kind: "subscription" | "one_time" | "";
+  name: string;
 };
 
 /** What Razorpay Checkout hands back after a payment. */
@@ -291,7 +322,10 @@ export const retryBillingPayment = createAsyncThunk(
   },
 );
 
-/** Starts a Razorpay payment; resolves to the Checkout options. */
+/**
+ * Starts a payment through the company's provider; resolves to the Razorpay
+ * Checkout options, or to Shopify's approval page.
+ */
 export const createBillingCheckout = createAsyncThunk(
   "billing/createBillingCheckout",
   async (body: CheckoutRequest, thunkAPI) => {
@@ -300,7 +334,7 @@ export const createBillingCheckout = createAsyncThunk(
         ENDPOINTS.createBillingCheckout(),
         body,
       );
-      return response.data.data as CheckoutOptions;
+      return response.data.data as CheckoutOptions | ShopifyCheckout;
     } catch (error) {
       return thunkAPI.rejectWithValue(
         errorMessage(error, "Could not start the payment."),
@@ -346,6 +380,23 @@ export const fetchPaymentInvoice = createAsyncThunk(
     } catch (error) {
       return thunkAPI.rejectWithValue(
         errorMessage(error, "Could not get the invoice."),
+      );
+    }
+  },
+);
+
+/** Asks the backend to check the Shopify charges the owner just approved. */
+export const confirmShopifyReturn = createAsyncThunk(
+  "billing/confirmShopifyReturn",
+  async (_: void, thunkAPI) => {
+    try {
+      const response = await axiosInstance.post(
+        ENDPOINTS.confirmShopifyReturn(),
+      );
+      return response.data.data as ShopifyReturnResult;
+    } catch (error) {
+      return thunkAPI.rejectWithValue(
+        errorMessage(error, "Couldn't check the Shopify charge."),
       );
     }
   },

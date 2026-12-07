@@ -78,8 +78,8 @@ export default function PlanGrid({
             Plans
           </Typography>
           <Typography variant="muted">
-            A higher plan starts today. A lower plan starts when your paid
-            period ends, so you keep what you paid for.
+            A higher plan starts today. To move to a smaller plan, let your
+            current plan run out, then choose it.
           </Typography>
         </div>
         <Tabs

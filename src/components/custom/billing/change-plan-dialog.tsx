@@ -43,8 +43,9 @@ const TITLES: Partial<Record<PlanChoice["action"], string>> = {
 };
 
 /**
- * Review step before Razorpay opens: what changes, when it starts, what is
- * paid today and what happens to the current plan. Every fact comes from the
+ * Review step before payment (Razorpay Checkout, or Shopify's approval page
+ * for a store billed through Shopify): what changes, when it starts, what is
+ * paid and what happens to the current plan. Every fact comes from the
  * backend's plan choice.
  */
 export default function ChangePlanDialog({
@@ -52,6 +53,7 @@ export default function ChangePlanDialog({
   currentPlanName,
   currentCycle,
   busy,
+  onShopify,
   onClose,
   onConfirm,
 }: {
@@ -59,6 +61,8 @@ export default function ChangePlanDialog({
   currentPlanName: string | null;
   currentCycle: string | null;
   busy: boolean;
+  /** The company is billed through Shopify, not Razorpay. */
+  onShopify: boolean;
   onClose: () => void;
   onConfirm: (target: PlanTarget) => void;
 }) {
@@ -94,14 +98,24 @@ export default function ChangePlanDialog({
   if (choice.free_credits_end) {
     notes.push({ text: "Your free credits end when this plan starts." });
   }
-  if (!yearly && payToday === 0) {
+  if (!onShopify && !yearly && payToday === 0) {
     notes.push({
       text: `Nothing is charged today. Razorpay may take a small amount (like ₹5) to approve auto-pay and gives it back. The first ${formatMoney(choice.amount, currency)} is charged on ${startsWhen}.`,
     });
   }
+  if (onShopify) {
+    // Shopify bills it on the merchant's Shopify invoice. Replacing an
+    // approved Shopify plan, it charges only the difference for the rest of
+    // that plan's period (the backend says when).
+    notes.push({
+      text: `Billed on your Shopify invoice${choice.shopify_prorates ? ". Shopify charges only the difference for the rest of your current plan's period" : ""}. Credits are added as soon as you approve it on Shopify.`,
+    });
+  }
   notes.push({
     text: yearly
-      ? "Paid once. Credits are added every month for 12 months, and we email you before the year ends."
+      ? onShopify
+        ? "Renews every year. Credits are added every month."
+        : "Paid once. Credits are added every month for 12 months, and we email you before the year ends."
       : "Renews every month. You can turn off auto-renew at any time.",
   });
 
@@ -111,7 +125,9 @@ export default function ChangePlanDialog({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            Check the details, then pay securely with Razorpay.
+            {onShopify
+              ? "Check the details, then approve the charge on Shopify."
+              : "Check the details, then pay securely with Razorpay."}
           </DialogDescription>
         </DialogHeader>
 
@@ -145,13 +161,17 @@ export default function ChangePlanDialog({
               {yearly ? "once for the year" : "every month"}
             </dd>
           </dl>
-          <Separator />
-          <div className="flex items-baseline justify-between">
-            <span className="font-medium">Pay today</span>
-            <span className="text-xl font-semibold tabular-nums">
-              {formatMoney(payToday, currency)}
-            </span>
-          </div>
+          {!onShopify && (
+            <>
+              <Separator />
+              <div className="flex items-baseline justify-between">
+                <span className="font-medium">Pay today</span>
+                <span className="text-xl font-semibold tabular-nums">
+                  {formatMoney(payToday, currency)}
+                </span>
+              </div>
+            </>
+          )}
         </div>
 
         <ul className="flex flex-col gap-2">
@@ -178,15 +198,18 @@ export default function ChangePlanDialog({
         <DialogFooter className="flex-col gap-2 sm:flex-col">
           <Button disabled={busy} onClick={() => onConfirm(target)}>
             {busy && <Spinner className="size-4" />}
-            {payToday > 0
-              ? `Pay ${formatMoney(payToday, currency)}`
-              : "Approve auto-pay"}
+            {onShopify
+              ? "Continue to Shopify"
+              : payToday > 0
+                ? `Pay ${formatMoney(payToday, currency)}`
+                : "Approve auto-pay"}
           </Button>
           <Button variant="ghost" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
           <p className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
-            <IconLock className="size-3.5" /> Secured by Razorpay
+            <IconLock className="size-3.5" />{" "}
+            {onShopify ? "Billed securely by Shopify" : "Secured by Razorpay"}
           </p>
         </DialogFooter>
       </DialogContent>

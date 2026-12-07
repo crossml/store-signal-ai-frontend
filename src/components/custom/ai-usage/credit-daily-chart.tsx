@@ -13,6 +13,7 @@ import {
 } from "recharts";
 
 import ChartEmptyState from "@/components/custom/ai-usage/chart-empty-state";
+import { formatCredits } from "@/components/custom/billing/billing-format";
 import {
   FEATURE_GROUPS,
   FEATURE_INFO,
@@ -94,7 +95,7 @@ function DayBreakdown({
           {day.projected && " (Projected)"}
         </span>
         <span className="tabular-nums">
-          {day.credits_charged.toLocaleString()} Credits
+          {formatCredits(day.credits_charged)} Credits
         </span>
       </div>
       {groups.map((group) => (
@@ -102,14 +103,14 @@ function DayBreakdown({
           <div className="flex justify-between gap-4 font-medium">
             <span>{group.title}</span>
             <span className="font-semibold text-primary tabular-nums">
-              {group.credits.toLocaleString()}
+              {formatCredits(group.credits)}
             </span>
           </div>
           {group.rows.map((row) => (
             <div key={row.name} className="flex justify-between gap-4 pl-2">
               <span className="text-muted-foreground">{row.name}</span>
               <span className="text-muted-foreground tabular-nums">
-                {row.credits.toLocaleString()}
+                {formatCredits(row.credits)}
               </span>
             </div>
           ))}

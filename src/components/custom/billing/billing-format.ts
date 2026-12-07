@@ -14,6 +14,10 @@ export const formatDate = (value: string) =>
   format(parseISO(value), "d MMM yyyy");
 
 /** "₹2,500" style amount in the payment's own currency. */
+/** Credits for display; cents show since a chat resolution costs 0.40. */
+export const formatCredits = (value: number) =>
+  value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+
 export const formatMoney = (amount: string | number, currency = "INR") =>
   new Intl.NumberFormat("en-IN", {
     style: "currency",
@@ -39,6 +43,7 @@ export const PAYMENT_STATUS: Record<
   paid: { label: "Paid", tone: "success" },
   failed: { label: "Failed", tone: "danger" },
   needs_review: { label: "Under review", tone: "warning" },
+  refunded: { label: "Refunded", tone: "neutral" },
 };
 
 /** A plan limit as words: the count, or "Unlimited" when null. */

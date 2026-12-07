@@ -7,6 +7,7 @@ import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 import CreditGroups from "@/components/custom/ai-usage/credit-bars";
 import ChartEmptyState from "@/components/custom/ai-usage/chart-empty-state";
 import CreditDailyChart from "@/components/custom/ai-usage/credit-daily-chart";
+import { formatCredits } from "@/components/custom/billing/billing-format";
 import { FEATURE_GROUPS } from "@/components/custom/ai-usage/feature-groups";
 import {
   DEFAULT_DASHBOARD_FILTERS,
@@ -127,7 +128,7 @@ export default function AIUsage({
   const metrics = [
     {
       label: "Credits Left",
-      value: credits ? credits.balance.toLocaleString() : "–",
+      value: credits ? formatCredits(credits.balance) : "–",
       // Empty until loaded, so it never flashes the out-of-credits warning.
       note: !credits
         ? ""
