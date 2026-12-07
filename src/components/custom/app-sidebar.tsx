@@ -174,7 +174,7 @@ export function AppSidebar({
           user their way around for almost no room; the sub-sidebar's 14rem
           is the width actually worth reclaiming. It stays on the rail, so
           bringing the menu back needs no separate control elsewhere. */}
-      {subSidebarItems && !isHelpdesk && (
+      {subSidebarItems && (
         <Button
           type="button"
           variant="outline"
