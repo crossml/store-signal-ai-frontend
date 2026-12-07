@@ -107,6 +107,7 @@ import {
   ACTIVE_FILTER_STYLE,
   DEFAULT_HELPDESK_QUEUE,
   ENDPOINTS,
+  TICKET_REPLY_MAX_LENGTH,
 } from "@/lib/config";
 import {
   SUPPORT_ATTACHMENT_ALLOWED_EXTENSIONS,
@@ -188,6 +189,7 @@ const NO_TAGS: SupportTicketTagData[] = [];
 
 // Most tags a ticket row shows; the rest go behind a "+N" chip.
 const MAX_ROW_TAGS = 2;
+
 // The row's chip gap (gap-1.5), in pixels.
 const ROW_TAG_GAP = 6;
 
@@ -1244,6 +1246,12 @@ function ConversationPanel({
     (effectiveSendMode === "customer_language" ||
       ticketLanguage !== DEFAULT_TICKET_LANGUAGE);
   const composerDisabled = isSending || isClosed || isTranslating;
+  // The editor's count of the reply's text. Typing stops at the limit, but
+  // a saved or AI draft loads whole and may be over it until cut down.
+  const [replyLength, setReplyLength] = useState(0);
+  const replyTooLong = replyLength > TICKET_REPLY_MAX_LENGTH;
+  // Text is required, attachments or not: a file alone is not a reply.
+  const canSend = reply.trim().length > 0 && !replyTooLong;
 
   const statusButtons = (
     <>
@@ -1347,7 +1355,7 @@ function ConversationPanel({
         size="sm"
         className="h-9 px-3.5"
         onClick={() => onSend(noteMode ? "note" : effectiveSendMode)}
-        disabled={composerDisabled}
+        disabled={composerDisabled || !canSend}
         title={sendCostsCredit ? "Uses 1 AI credit" : undefined}
       >
         {isSending ? (
@@ -1363,7 +1371,7 @@ function ConversationPanel({
             <Button
               size="sm"
               className="h-9 border-l border-primary-foreground/20 px-2"
-              disabled={composerDisabled}
+              disabled={composerDisabled || !canSend}
               aria-label="Choose send option"
             >
               <IconChevronDown className="size-4" />
@@ -1819,6 +1827,8 @@ function ConversationPanel({
               id="ticket-reply-editor"
               value={reply}
               onChange={onReplyChange}
+              maxLength={TICKET_REPLY_MAX_LENGTH}
+              onLengthChange={setReplyLength}
               useMarkdown
               toolbar="compact"
               toolbarEnd={
@@ -1860,6 +1870,28 @@ function ConversationPanel({
               minHeight="4.5rem"
               className="bg-transparent"
             />
+            <div className="flex items-start gap-2 px-3">
+              {replyTooLong ? (
+                <Typography
+                  variant="caption"
+                  as="p"
+                  className="text-destructive"
+                  data-field-error
+                >
+                  Keep the reply to {TICKET_REPLY_MAX_LENGTH} characters.
+                </Typography>
+              ) : null}
+              <Typography
+                variant="caption"
+                as="p"
+                className={cn(
+                  "ml-auto text-muted-foreground tabular-nums",
+                  replyLength >= TICKET_REPLY_MAX_LENGTH && "text-destructive",
+                )}
+              >
+                {replyLength}/{TICKET_REPLY_MAX_LENGTH}
+              </Typography>
+            </div>
             <input
               ref={attachmentInputRef}
               type="file"
