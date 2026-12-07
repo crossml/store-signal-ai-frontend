@@ -228,8 +228,8 @@ function NotificationRow({
  *
  * New notifications arrive on the dashboard socket (only the agent's own —
  * the backend sends them to that agent's group alone): each one raises a
- * toast, bumps the counts and, when the drawer is open, slides in at the
- * top of the list. Opening one marks it read and goes to its ticket or
+ * toast (unless its ticket is the one open), bumps the counts and, when the
+ * drawer is open, slides in at the top of the list. Opening one marks it read and goes to its ticket or
  * live chat; the Unread tab can also mark them all read at once.
  */
 export function NotificationBell() {
@@ -324,19 +324,27 @@ export function NotificationBell() {
     setLiveIds((ids) => new Set(ids).add(notification.id));
     loadCounts();
     if (open) loadTab(tab);
-    toast.custom(
-      (id) => (
-        <NotificationToast
-          notification={notification}
-          onOpen={() => {
-            toast.dismiss(id);
-            openNotification(notification);
-          }}
-          onDismiss={() => toast.dismiss(id)}
-        />
-      ),
-      { position: "top-center", duration: 6000 },
-    );
+    // An agent already on the ticket sees the message arrive in it: no toast.
+    const isViewingTicket =
+      notification.ticket !== null &&
+      window.location.pathname === "/helpdesk" &&
+      new URLSearchParams(window.location.search).get("ticket") ===
+        String(notification.ticket);
+    if (!isViewingTicket) {
+      toast.custom(
+        (id) => (
+          <NotificationToast
+            notification={notification}
+            onOpen={() => {
+              toast.dismiss(id);
+              openNotification(notification);
+            }}
+            onDismiss={() => toast.dismiss(id)}
+          />
+        ),
+        { position: "top-center", duration: 6000 },
+      );
+    }
     // The drawer always receives every notification without browser
     // permission. When permission is granted, mirror every drawer type as a
     // desktop alert while the Store Signal tab is in the background.
