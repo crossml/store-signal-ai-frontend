@@ -1004,58 +1004,6 @@ function messageTime(value: string, withDate: boolean) {
     : time;
 }
 
-/** A status change, as one line between the messages. */
-type ThreadEvent = {
-  kind: "event";
-  id: string;
-  created_at: string;
-  text: string;
-};
-
-const STATUS_VERBS: Record<string, string> = {
-  open: "opened",
-  reopen: "reopened",
-  resolved: "resolved",
-  closed: "closed",
-  snoozed: "snoozed",
-};
-
-/**
- * The ticket's status changes as lines for the conversation, oldest first.
- * Two changes by the same person within two minutes read as one line:
- * "resolved and closed this ticket".
- */
-function threadEvents(activity: SupportTicketActivityItem[]): ThreadEvent[] {
-  const changes = activity
-    .filter((item) => item.type === "status_changed" && item.to_value)
-    .sort(
-      (a, b) =>
-        new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
-    );
-  const events: ThreadEvent[] = [];
-  let last: { actor: string | null; at: number; verbs: string[] } | null = null;
-  changes.forEach((item, index) => {
-    const at = new Date(item.created_at).getTime();
-    const verb =
-      STATUS_VERBS[item.to_value ?? ""] ?? `moved to ${item.to_value}`;
-    if (last && last.actor === item.actor && at - last.at < 2 * 60000) {
-      last.verbs.push(verb);
-      last.at = at;
-      const event = events[events.length - 1];
-      event.text = `${item.actor ?? "Someone"} ${last.verbs.join(" and ")} this ticket`;
-      return;
-    }
-    last = { actor: item.actor, at, verbs: [verb] };
-    events.push({
-      kind: "event",
-      id: `event-${index}-${item.created_at}`,
-      created_at: item.created_at,
-      text: `${item.actor ?? "Someone"} ${verb} this ticket`,
-    });
-  });
-  return events;
-}
-
 /**
  * Staff names in a note, wrapped so the markdown renderer can colour them
  * as mentions. Only real teammates' names are matched, so an email address
@@ -1083,7 +1031,6 @@ function ConversationPanel({
   messages,
   staff,
   currentUser,
-  activity,
   reply,
   attachments,
   onAttachmentsChange,
@@ -1109,8 +1056,6 @@ function ConversationPanel({
   /** Who wrote the agent messages and notes. */
   staff: StaffMember[];
   currentUser: { name?: string | null; email?: string | null };
-  /** The ticket's history, for the status lines between messages. */
-  activity: SupportTicketActivityItem[];
   reply: string;
   attachments: File[];
   onAttachmentsChange: (files: File[]) => void;
@@ -1197,25 +1142,6 @@ function ConversationPanel({
         ?.email?.toLowerCase() === currentUser.email?.toLowerCase());
   // A phone has room for first names only.
   const shortName = (name: string) => (isPhone ? name.split(" ")[0] : name);
-
-  // Messages and status lines in one timeline, oldest first.
-  const timeline: (
-    | { kind: "message"; message: SupportTicketMessage; index: number }
-    | ThreadEvent
-  )[] = [
-    ...messages.map((message, index) => ({
-      kind: "message" as const,
-      message,
-      index,
-    })),
-    ...threadEvents(activity),
-  ].sort((a, b) => {
-    const at = (item: typeof a) =>
-      new Date(
-        item.kind === "message" ? item.message.created_at : item.created_at,
-      ).getTime();
-    return at(a) - at(b);
-  });
 
   const sendLabel = noteMode
     ? "Add Note"
@@ -1462,7 +1388,7 @@ function ConversationPanel({
 
       <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-muted/30">
         <div className="flex flex-col gap-5 px-4 py-5 md:px-6">
-          {timeline.length === 0 ? (
+          {messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-1 p-6 text-center">
               <IconMessageChatbot className="mb-1 size-6 text-muted-foreground opacity-40" />
               <Typography variant="small" as="p">
@@ -1473,28 +1399,11 @@ function ConversationPanel({
               </Typography>
             </div>
           ) : (
-            timeline.map((item, position) => {
-              if (item.kind === "event") {
-                return (
-                  <p
-                    key={item.id}
-                    className="flex items-center justify-center gap-2 text-center text-xs text-muted-foreground"
-                  >
-                    <span className="size-1.5 rounded-full bg-muted-foreground/50" />
-                    {item.text} · {messageTime(item.created_at, true)}
-                  </p>
-                );
-              }
-
-              const { message, index } = item;
-              const previous = timeline
-                .slice(0, position)
-                .reverse()
-                .find((entry) => entry.kind === "message");
+            messages.map((message, index) => {
+              const previous = messages[index - 1];
               const newDay =
                 !previous ||
-                previous.kind !== "message" ||
-                new Date(previous.message.created_at).toDateString() !==
+                new Date(previous.created_at).toDateString() !==
                   new Date(message.created_at).toDateString();
               const time =
                 message.id < 0
@@ -1984,8 +1893,8 @@ export default function HelpDesk() {
     name: string;
   } | null>(null);
 
-  // The open ticket's history: the Activity tab, and the status lines in the
-  // conversation. Only shown once it is this ticket's.
+  // The open ticket's history, for the Activity tab. Only shown once it is
+  // this ticket's.
   const [activityTicketId, setActivityTicketId] = useState<number | null>(null);
   const {
     SupportTicketActivityFetchData,
@@ -2760,8 +2669,7 @@ export default function HelpDesk() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [FetchSupportTicketDetailsData]);
 
-  // Loaded with the ticket, not on opening the tab: its count heads the tab
-  // and its status changes are drawn between the messages.
+  // Loaded with the ticket, not on opening the tab: its count heads the tab.
   const loadActivity = useCallback(
     (ticketId: number) => {
       if (!storeCode) return undefined;
@@ -3859,7 +3767,6 @@ export default function HelpDesk() {
               name: session?.user?.name,
               email: session?.user?.email,
             }}
-            activity={ticketActivity}
             reply={reply}
             attachments={attachments}
             onAttachmentsChange={(files) =>
