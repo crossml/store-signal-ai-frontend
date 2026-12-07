@@ -3303,8 +3303,8 @@ export default function HelpDesk() {
         }),
       ).unwrap();
 
-      // An agent's reply brings the ticket to the top of the list, as a
-      // customer's message does.
+      if (currentActiveSupportTicketIdRef.current !== ticketId) return;
+
       if (mode !== "note") {
         setTicketRows((rows) => {
           const row = rows.find((item) => item.id === ticketId);
@@ -3320,7 +3320,6 @@ export default function HelpDesk() {
         });
       }
 
-      if (currentActiveSupportTicketIdRef.current !== ticketId) return;
       setSupportTicketMessages((current) => {
         const messages = current.filter(
           (message) => message.id !== sentMessage.id,
