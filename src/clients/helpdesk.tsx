@@ -1574,7 +1574,7 @@ function ConversationPanel({
                 const source =
                   ticket.channel === "web"
                     ? ticket.thread
-                      ? "a live chat"
+                      ? "a chat"
                       : "Help Desk"
                     : channelLabel(ticket.channel);
                 return (
