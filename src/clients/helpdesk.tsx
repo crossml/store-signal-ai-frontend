@@ -1143,15 +1143,6 @@ function ConversationPanel({
   // A phone has room for first names only.
   const shortName = (name: string) => (isPhone ? name.split(" ")[0] : name);
 
-  // The messages, oldest first. Status changes stay in the Activity tab only.
-  const timeline = messages
-    .map((message, index) => ({ message, index }))
-    .sort(
-      (a, b) =>
-        new Date(a.message.created_at).getTime() -
-        new Date(b.message.created_at).getTime(),
-    );
-
   const sendLabel = noteMode
     ? "Add Note"
     : effectiveSendMode === "customer_language"
@@ -1397,7 +1388,7 @@ function ConversationPanel({
 
       <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-muted/30">
         <div className="flex flex-col gap-5 px-4 py-5 md:px-6">
-          {timeline.length === 0 ? (
+          {messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-1 p-6 text-center">
               <IconMessageChatbot className="mb-1 size-6 text-muted-foreground opacity-40" />
               <Typography variant="small" as="p">
@@ -1408,11 +1399,11 @@ function ConversationPanel({
               </Typography>
             </div>
           ) : (
-            timeline.map(({ message, index }, position) => {
-              const previous = timeline[position - 1];
+            messages.map((message, index) => {
+              const previous = messages[index - 1];
               const newDay =
                 !previous ||
-                new Date(previous.message.created_at).toDateString() !==
+                new Date(previous.created_at).toDateString() !==
                   new Date(message.created_at).toDateString();
               const time =
                 message.id < 0
