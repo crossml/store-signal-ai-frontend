@@ -26,7 +26,6 @@ import {
   IconInbox,
   IconInfoCircle,
   IconLanguage,
-  IconLayoutSidebarLeftExpand,
   IconLayoutSidebarRight,
   IconLock,
   IconMessageChatbot,
@@ -832,17 +831,6 @@ function TicketListPanel({
           <div className="hidden min-w-0 md:block xl:hidden">
             {viewsMenu(false)}
           </div>
-          {subSidebar.hidden ? (
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label="Show Help Desk menu"
-              className="hidden shrink-0 xl:inline-flex"
-              onClick={subSidebar.toggle}
-            >
-              <IconLayoutSidebarLeftExpand className="size-4" />
-            </Button>
-          ) : null}
           <div className="hidden min-w-0 xl:block">
             {subSidebar.hidden ? (
               viewsMenu(false)

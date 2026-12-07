@@ -17,6 +17,7 @@ export type CompanyProfile = {
   logo: string | null;
   email: string | null;
   phone: string | null;
+  gstin: string | null;
   street: string | null;
   // The API returns location primary keys, not nested objects.
   city: number | null;
@@ -40,6 +41,7 @@ export type StaffMember = {
 export type CompanyProfileUpdate = {
   email?: string;
   phone?: string;
+  gstin?: string;
   street?: string;
   city?: number | null;
   state?: number | null;

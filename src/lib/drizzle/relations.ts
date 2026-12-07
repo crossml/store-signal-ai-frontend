@@ -40,18 +40,18 @@ import {
   quickAction,
   quickLink,
   store,
+  chatCustomer,
   chatBotevent,
   ticketTag,
   ticketTagSlaPolicy,
   chatHistory,
   chatbotFeedback,
-  chatCustomer,
   chatAddress,
   sentimentAnalysis,
   sessionResolutionVerdict,
-  aiInsights,
   supportTicket,
   chatCustomerorder,
+  aiInsights,
   userMetadata,
   fraudFlag,
   storeCredentials,
@@ -115,7 +115,10 @@ import {
   workflowDependsOn,
   aiInsightsTicketTags,
   supportTicketChangeAudit,
-  knowledgeTestMessage,
+  knowledgeTestQuestion,
+  knowledgeStoreTestQuestion,
+  threadResolution,
+  shopifyPendingInstall,
 } from "./schema";
 
 export const authPermissionRelations = relations(
@@ -235,6 +238,7 @@ export const companyRelations = relations(company, ({ many }) => ({
   billingSubscriptions: many(billingSubscription),
   billingTopUps: many(billingTopUp),
   billingCreditTransactions: many(billingCreditTransaction),
+  shopifyPendingInstalls: many(shopifyPendingInstall),
 }));
 
 export const companyMembershipRelations = relations(
@@ -402,8 +406,6 @@ export const policyDecisionRelations = relations(policyDecision, ({ one }) => ({
 
 export const chatThreadRelations = relations(chatThread, ({ one, many }) => ({
   policyDecisions: many(policyDecision),
-  chatBotevents: many(chatBotevent),
-  chatbotFeedbacks: many(chatbotFeedback),
   chatCustomer: one(chatCustomer, {
     fields: [chatThread.customerId],
     references: [chatCustomer.id],
@@ -412,16 +414,19 @@ export const chatThreadRelations = relations(chatThread, ({ one, many }) => ({
     fields: [chatThread.storeId],
     references: [store.id],
   }),
+  chatBotevents: many(chatBotevent),
+  chatbotFeedbacks: many(chatbotFeedback),
   sentimentAnalysiss: many(sentimentAnalysis),
   sessionResolutionVerdicts: many(sessionResolutionVerdict),
-  aiInsightss: many(aiInsights),
   supportTickets: many(supportTicket),
+  aiInsightss: many(aiInsights),
   userMetadatas: many(userMetadata),
   fraudFlags: many(fraudFlag),
   chatHistorys: many(chatHistory),
   chatThreadAssignments: many(chatThreadAssignment),
   chatThreadOrderss: many(chatThreadOrders),
   notifications: many(notification),
+  threadResolutions: many(threadResolution),
 }));
 
 export const citiesLightCityRelations = relations(
@@ -569,7 +574,18 @@ export const storeRelations = relations(store, ({ many }) => ({
   supportConfigurations: many(supportConfiguration),
   notifications: many(notification),
   storeWorkflowSettings: many(storeWorkflowSetting),
-  knowledgeTestMessages: many(knowledgeTestMessage),
+  knowledgeStoreTestQuestions: many(knowledgeStoreTestQuestion),
+  threadResolutions: many(threadResolution),
+}));
+
+export const chatCustomerRelations = relations(chatCustomer, ({ many }) => ({
+  chatThreads: many(chatThread),
+  chatAddresss: many(chatAddress),
+  supportTickets: many(supportTicket),
+  chatCustomerorders: many(chatCustomerorder),
+  ticketMessages: many(ticketMessage),
+  socialUsers: many(socialUser),
+  campaignSendLogs: many(campaignSendLog),
 }));
 
 export const chatBoteventRelations = relations(chatBotevent, ({ one }) => ({
@@ -622,16 +638,12 @@ export const chatHistoryRelations = relations(chatHistory, ({ one, many }) => ({
     references: [chatThread.id],
   }),
   chatThreadAssignments: many(chatThreadAssignment),
-}));
-
-export const chatCustomerRelations = relations(chatCustomer, ({ many }) => ({
-  chatThreads: many(chatThread),
-  chatAddresss: many(chatAddress),
-  supportTickets: many(supportTicket),
-  chatCustomerorders: many(chatCustomerorder),
-  ticketMessages: many(ticketMessage),
-  socialUsers: many(socialUser),
-  campaignSendLogs: many(campaignSendLog),
+  threadResolutions_answerMessageId: many(threadResolution, {
+    relationName: "threadResolution_answerMessageId_chatHistory_id",
+  }),
+  threadResolutions_firstMessageId: many(threadResolution, {
+    relationName: "threadResolution_firstMessageId_chatHistory_id",
+  }),
 }));
 
 export const chatAddressRelations = relations(chatAddress, ({ one }) => ({
@@ -664,14 +676,6 @@ export const sessionResolutionVerdictRelations = relations(
     }),
   }),
 );
-
-export const aiInsightsRelations = relations(aiInsights, ({ one, many }) => ({
-  chatThread: one(chatThread, {
-    fields: [aiInsights.threadId],
-    references: [chatThread.id],
-  }),
-  aiInsightsTicketTagss: many(aiInsightsTicketTags),
-}));
 
 export const supportTicketRelations = relations(
   supportTicket,
@@ -722,6 +726,14 @@ export const chatCustomerorderRelations = relations(
     chatThreadOrderss: many(chatThreadOrders),
   }),
 );
+
+export const aiInsightsRelations = relations(aiInsights, ({ one, many }) => ({
+  chatThread: one(chatThread, {
+    fields: [aiInsights.threadId],
+    references: [chatThread.id],
+  }),
+  aiInsightsTicketTagss: many(aiInsightsTicketTags),
+}));
 
 export const userMetadataRelations = relations(userMetadata, ({ one }) => ({
   chatThread: one(chatThread, {
@@ -1444,6 +1456,7 @@ export const knowledgeCategoryRelations = relations(
   knowledgeCategory,
   ({ many }) => ({
     knowledgeItemKnowledgeCategoriess: many(knowledgeItemKnowledgeCategories),
+    knowledgeTestQuestions: many(knowledgeTestQuestion),
   }),
 );
 
@@ -1496,12 +1509,61 @@ export const supportTicketChangeAuditRelations = relations(
   }),
 );
 
-export const knowledgeTestMessageRelations = relations(
-  knowledgeTestMessage,
+export const knowledgeTestQuestionRelations = relations(
+  knowledgeTestQuestion,
+  ({ one, many }) => ({
+    knowledgeCategory: one(knowledgeCategory, {
+      fields: [knowledgeTestQuestion.categoryId],
+      references: [knowledgeCategory.id],
+    }),
+    knowledgeStoreTestQuestions: many(knowledgeStoreTestQuestion),
+  }),
+);
+
+export const knowledgeStoreTestQuestionRelations = relations(
+  knowledgeStoreTestQuestion,
   ({ one }) => ({
     store: one(store, {
-      fields: [knowledgeTestMessage.storeId],
+      fields: [knowledgeStoreTestQuestion.storeId],
       references: [store.id],
+    }),
+    knowledgeTestQuestion: one(knowledgeTestQuestion, {
+      fields: [knowledgeStoreTestQuestion.testQuestionId],
+      references: [knowledgeTestQuestion.id],
+    }),
+  }),
+);
+
+export const threadResolutionRelations = relations(
+  threadResolution,
+  ({ one }) => ({
+    chatHistory_answerMessageId: one(chatHistory, {
+      fields: [threadResolution.answerMessageId],
+      references: [chatHistory.id],
+      relationName: "threadResolution_answerMessageId_chatHistory_id",
+    }),
+    chatHistory_firstMessageId: one(chatHistory, {
+      fields: [threadResolution.firstMessageId],
+      references: [chatHistory.id],
+      relationName: "threadResolution_firstMessageId_chatHistory_id",
+    }),
+    store: one(store, {
+      fields: [threadResolution.storeId],
+      references: [store.id],
+    }),
+    chatThread: one(chatThread, {
+      fields: [threadResolution.threadId],
+      references: [chatThread.id],
+    }),
+  }),
+);
+
+export const shopifyPendingInstallRelations = relations(
+  shopifyPendingInstall,
+  ({ one }) => ({
+    company: one(company, {
+      fields: [shopifyPendingInstall.companyId],
+      references: [company.id],
     }),
   }),
 );
