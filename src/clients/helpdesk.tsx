@@ -1573,7 +1573,7 @@ function ConversationPanel({
                   : "AI";
                 const source =
                   ticket.channel === "web"
-                    ? ticket.thread || ticket.created_by_type !== "agent"
+                    ? ticket.thread
                       ? "a live chat"
                       : "Help Desk"
                     : channelLabel(ticket.channel);
