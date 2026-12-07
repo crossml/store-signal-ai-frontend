@@ -190,7 +190,9 @@ export function CurrentPlanCard({
                 </Typography>
                 <Badge className={BADGE_TONE_STYLES.neutral}>{cycleText}</Badge>
                 {status && (
-                  <Badge className={cn("gap-1", BADGE_TONE_STYLES[status.tone])}>
+                  <Badge
+                    className={cn("gap-1", BADGE_TONE_STYLES[status.tone])}
+                  >
                     {status.tone === "success" && (
                       <IconCircleCheckFilled className="size-3.5" />
                     )}

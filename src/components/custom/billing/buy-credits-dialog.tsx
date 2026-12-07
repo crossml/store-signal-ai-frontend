@@ -106,7 +106,11 @@ export default function BuyCreditsDialog({
           </div>
 
           {belowMin ? (
-            <Typography variant="caption" as="span" className="text-destructive">
+            <Typography
+              variant="caption"
+              as="span"
+              className="text-destructive"
+            >
               The minimum top-up is {formatMoney(MIN_TOPUP_AMOUNT, currency)}.
             </Typography>
           ) : (
@@ -117,11 +121,13 @@ export default function BuyCreditsDialog({
                   <span className="font-medium tabular-nums text-foreground">
                     {credits.toLocaleString()} credits
                   </span>{" "}
-                  ({formatMoney((1 / CREDITS_PER_UNIT).toFixed(2), currency)} per
-                  credit).
+                  ({formatMoney((1 / CREDITS_PER_UNIT).toFixed(2), currency)}{" "}
+                  per credit).
                 </>
               ) : (
-                <>{CREDITS_PER_UNIT} credits per {formatMoney(1, currency)}.</>
+                <>
+                  {CREDITS_PER_UNIT} credits per {formatMoney(1, currency)}.
+                </>
               )}
             </Typography>
           )}

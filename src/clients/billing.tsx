@@ -291,7 +291,6 @@ export default function Billing({
         onChoose={(plan, choice) => setTarget({ plan, cycle, choice })}
       />
 
-
       <ChangePlanDialog
         target={target}
         currentPlanName={currentName}

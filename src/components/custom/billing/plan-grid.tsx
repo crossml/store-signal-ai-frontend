@@ -119,8 +119,7 @@ export default function PlanGrid({
             choice.action === "upgrade" || choice.action === "subscribe";
           const locked =
             choice.action === "current" || choice.action === "unavailable";
-          const popular =
-            plan.code === POPULAR_PLAN_CODE && !choice.is_current;
+          const popular = plan.code === POPULAR_PLAN_CODE && !choice.is_current;
           return (
             <div
               key={plan.id}

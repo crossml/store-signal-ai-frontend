@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ColumnDef, PaginationState } from "@tanstack/react-table";
-import { IconDownload, IconRefresh, IconSearch, IconX } from "@tabler/icons-react";
+import {
+  IconDownload,
+  IconRefresh,
+  IconSearch,
+  IconX,
+} from "@tabler/icons-react";
 import { toast } from "sonner";
 
 import {

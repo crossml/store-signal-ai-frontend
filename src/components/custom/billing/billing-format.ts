@@ -92,7 +92,11 @@ export function planFeatures(plan: BillingPlan): PlanFeature[] {
     },
     { label: limitLabel(plan.store_limit, "store", "stores"), included: true },
     {
-      label: limitLabel(plan.helpdesk_user_limit, "helpdesk user", "helpdesk users"),
+      label: limitLabel(
+        plan.helpdesk_user_limit,
+        "helpdesk user",
+        "helpdesk users",
+      ),
       included: true,
     },
     { label: KNOWLEDGE_BASE_LABEL[plan.knowledge_base], included: true },
