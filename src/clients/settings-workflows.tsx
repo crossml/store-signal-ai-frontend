@@ -145,6 +145,22 @@ function getColumns(
       header: "On",
       cell: ({ row }) => {
         const workflow = row.original;
+        // Off because the plan has no AI support agent: upgrading turns it on.
+        if (workflow.plan_locked)
+          return (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <IconLock className="size-4" />
+                  Not in your plan
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>
+                The AI support agent isn&apos;t included in your plan. Upgrade
+                to use this workflow.
+              </TooltipContent>
+            </Tooltip>
+          );
         // Locked workflows show a lock: the backend refuses to turn them off.
         if (!workflow.can_disable)
           return (

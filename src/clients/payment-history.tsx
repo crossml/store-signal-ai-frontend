@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ColumnDef, PaginationState } from "@tanstack/react-table";
 import {
   IconDownload,
+  IconInfoCircle,
   IconRefresh,
   IconSearch,
   IconX,
@@ -72,6 +73,7 @@ export default function PaymentHistoryClient({
   const dispatch = useAppDispatch();
   const [data, setData] = useState<BillingPayment[]>([]);
   const [count, setCount] = useState(0);
+  const [moneyHelp, setMoneyHelp] = useState("");
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: PAGE_SIZE,
@@ -99,6 +101,7 @@ export default function PaymentHistoryClient({
       ).unwrap();
       setData(res.results);
       setCount(res.count);
+      setMoneyHelp(res.money_help ?? "");
     } catch {
       // The thunk already shows a toast.
     } finally {
@@ -207,12 +210,20 @@ export default function PaymentHistoryClient({
         cell: ({ row }) => {
           const tone = PAYMENT_STATUS[row.original.status];
           return (
-            <Badge
-              className={BADGE_TONE_STYLES[tone.tone]}
-              title={row.original.error_message || undefined}
-            >
-              {tone.label}
-            </Badge>
+            <div className="flex flex-col items-start gap-1">
+              <Badge
+                className={BADGE_TONE_STYLES[tone.tone]}
+                title={row.original.error_message || undefined}
+              >
+                {tone.label}
+              </Badge>
+              {/* The gateway told us it sent this money back. */}
+              {row.original.money_note ? (
+                <span className="max-w-56 text-xs text-muted-foreground">
+                  {row.original.money_note}
+                </span>
+              ) : null}
+            </div>
           );
         },
       },
@@ -351,6 +362,14 @@ export default function PaymentHistoryClient({
         emptyTitle="No payments yet"
         emptyDescription="Payments show here once you buy a plan or credits."
       />
+
+      {/* Where to get help if a failed payment's money left the account. */}
+      {moneyHelp ? (
+        <p className="flex items-start gap-2 text-xs text-muted-foreground">
+          <IconInfoCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {moneyHelp}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -22,6 +22,7 @@ import {
 import StaffForm from "@/components/custom/staff-form";
 import { ASSIGNABLE_ROLES, ROLE_LABELS } from "@/lib/staff-roles";
 import { useManagedRoles } from "@/hooks/use-managed-roles";
+import { usePlanFeature } from "@/hooks/use-plan-feature";
 import type { StaffRole } from "@/lib/tenant-types";
 import { StaffDataTable } from "@/components/custom/staff-data-table";
 import {
@@ -106,6 +107,8 @@ export default function StaffManagement({
 
   // A manager may change only agents and content managers (Django decides).
   const managedRoles = useManagedRoles();
+  // A plan without staff roles offers only the Manager role.
+  const staffRoles = usePlanFeature("staff_roles");
   const rowActions = useMemo<StaffRowActions>(
     () => ({
       canManage: (member) => managedRoles.includes(member.role),
@@ -244,8 +247,10 @@ export default function StaffManagement({
                 <SelectValue placeholder="Choose a role" />
               </SelectTrigger>
               <SelectContent>
-                {ASSIGNABLE_ROLES.filter((role) =>
-                  managedRoles.includes(role.value),
+                {ASSIGNABLE_ROLES.filter(
+                  (role) =>
+                    managedRoles.includes(role.value) &&
+                    (staffRoles || role.value === "manager"),
                 ).map((role) => (
                   <SelectItem key={role.value} value={role.value}>
                     {ROLE_LABELS[role.value]}
