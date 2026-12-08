@@ -55,6 +55,7 @@ export function ConversationRow({
   activeClassName,
   hoverClassName,
   onSelect,
+  tourTarget,
 }: {
   /**
    * A full-height stripe down the row's leading edge, before the avatar —
@@ -84,11 +85,14 @@ export function ConversationRow({
   /** Optional hover background for list-specific statuses. */
   hoverClassName?: string;
   onSelect: () => void;
+  /** `data-tour` anchor for the guided tour. */
+  tourTarget?: string;
 }) {
   return (
     <button
       type="button"
       onClick={onSelect}
+      data-tour={tourTarget}
       // `items-start` in the shared class is load-bearing here: the avatar
       // slot positions its own online dot against a `relative` wrapper, and
       // under the flex default of `stretch` that wrapper grows to the row's

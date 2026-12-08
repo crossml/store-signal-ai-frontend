@@ -3,8 +3,11 @@
 import {
   IconDotsVertical,
   IconLogout,
+  IconRoute,
   IconUserCircle,
 } from "@tabler/icons-react";
+import { openTour } from "@/redux/api-slice/portal-tour-slice";
+import { useAppDispatch } from "@/redux/hooks";
 
 import {
   AlertDialog,
@@ -37,7 +40,14 @@ import { signOut, useSession } from "next-auth/react";
 import { useState, useSyncExternalStore } from "react";
 
 export function NavUser() {
-  const { isMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebar();
+  const dispatch = useAppDispatch();
+  const startTour = () => {
+    // The phone's menu drawer is modal: it would sit over the tour and
+    // swallow its clicks.
+    if (isMobile) setOpenMobile(false);
+    dispatch(openTour());
+  };
   const { data: session } = useSession();
   // The server renders without a session, but the browser can already have
   // it on its first render, and that mismatch fails hydration.
@@ -56,7 +66,7 @@ export function NavUser() {
   return (
     <>
       <SidebarMenu>
-        <SidebarMenuItem>
+        <SidebarMenuItem data-tour="user-menu">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <SidebarMenuButton
@@ -105,6 +115,10 @@ export function NavUser() {
                   Account
                 </DropdownMenuItem>
               </DropdownMenuGroup> */}
+              <DropdownMenuItem onSelect={startTour}>
+                <IconRoute />
+                Take the Portal Tour
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setShowLogoutAlert(true)}>
                 <IconLogout />
