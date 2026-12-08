@@ -45,6 +45,12 @@ import {
 const closedByUser = alias(authUser, "closed_by_user");
 
 /**
+ * An order as read from the database. The client's `OrderData` holds the
+ * encrypted token the route sends in place of `id` (src/lib/id-cipher.ts).
+ */
+type OrderRow = Omit<OrderData, "id"> & { id: number };
+
+/**
  * Name of the agent who closed a thread: their full name, else their email,
  * else null when no agent closed it (mirrors get_user_display_name).
  */
@@ -1322,7 +1328,7 @@ export async function get_user_metadata(
   };
 }
 
-export async function get_order_data(thread_id: string): Promise<OrderData[]> {
+export async function get_order_data(thread_id: string): Promise<OrderRow[]> {
   const db = getDb();
 
   // Scoped like every thread lookup: the caller's stores, and for a support

@@ -60,7 +60,7 @@ export type ReportingTier = "basic" | "advanced" | "custom";
 
 /** A plan the company can buy, priced monthly and (optionally) yearly. */
 export type BillingPlan = {
-  id: number;
+  id: string;
   code: string;
   name: string;
   description: string;
@@ -92,7 +92,7 @@ export type BillingPlan = {
 
 /** A credit pack the company can buy. */
 export type TopUpPack = {
-  id: number;
+  id: string;
   name: string;
   credits: number;
   price: string;
@@ -104,7 +104,7 @@ export type BillingProvider = "razorpay" | "shopify";
 
 /** One payment in the billing history (Razorpay or Shopify). */
 export type BillingPayment = {
-  id: number;
+  id: string;
   /** Set on Shopify rows; Razorpay rows leave it out. */
   provider?: BillingProvider;
   purpose: "monthly_plan" | "yearly_plan" | "top_up";
@@ -195,8 +195,8 @@ export type CheckoutPurpose = "monthly_plan" | "yearly_plan" | "top_up";
 /** What the backend needs to start a Razorpay payment. */
 export type CheckoutRequest = {
   purpose: CheckoutPurpose;
-  plan?: number;
-  top_up_pack?: number;
+  plan?: string;
+  top_up_pack?: string;
   /** Free-text top-up amount (in the active currency); credits derive from it. */
   amount?: number;
 };
@@ -346,7 +346,7 @@ export const fetchPaymentHistory = createAsyncThunk(
  */
 export const retryBillingPayment = createAsyncThunk(
   "billing/retryBillingPayment",
-  async (paymentId: number, thunkAPI) => {
+  async (paymentId: string, thunkAPI) => {
     try {
       const response = await axiosInstance.post(
         ENDPOINTS.retryBillingPayment(paymentId),
@@ -408,7 +408,7 @@ export const verifyBillingPayment = createAsyncThunk(
  */
 export const fetchPaymentInvoice = createAsyncThunk(
   "billing/fetchPaymentInvoice",
-  async (paymentId: number, thunkAPI) => {
+  async (paymentId: string, thunkAPI) => {
     try {
       const response = await axiosInstance.get(
         ENDPOINTS.fetchPaymentInvoice(paymentId),

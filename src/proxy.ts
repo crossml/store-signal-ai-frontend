@@ -67,8 +67,8 @@ export async function proxy(req: NextRequest) {
   }
 
   // No raw database ID in the address bar (src/lib/id-cipher.ts): a plain ID
-  // is redirected to its encrypted token, a token is rewritten back to the ID
-  // for the page, and a token that does not decrypt renders not-found.
+  // is redirected to its encrypted token, and a token that does not decrypt
+  // renders not-found. Pages take a valid token as it is: the API reads it.
   const encryptedIds = resolveEncryptedIds(pathname, req.nextUrl.searchParams);
   if (encryptedIds?.action === "not-found") {
     // No page lives here, so Next.js answers with app/not-found.tsx (404).
@@ -78,9 +78,7 @@ export async function proxy(req: NextRequest) {
     const url = req.nextUrl.clone();
     url.pathname = encryptedIds.pathname;
     url.search = encryptedIds.search;
-    return encryptedIds.action === "redirect"
-      ? NextResponse.redirect(url)
-      : NextResponse.rewrite(url);
+    return NextResponse.redirect(url);
   }
 
   // Otherwise, allow the request to continue

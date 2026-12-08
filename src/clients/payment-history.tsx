@@ -83,8 +83,8 @@ export default function PaymentHistoryClient({
   // Wait for typing to pause so a request isn't fired per keystroke.
   const search = useDebounce(searchInput.trim());
   const [loading, setLoading] = useState(true);
-  const [invoiceId, setInvoiceId] = useState<number | null>(null);
-  const [retryingId, setRetryingId] = useState<number | null>(null);
+  const [invoiceId, setInvoiceId] = useState<string | null>(null);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
   // Set before the first await so a fast double click can't start two payments.
   const paying = useRef(false);
 

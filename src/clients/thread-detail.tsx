@@ -505,7 +505,7 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
   // The issue picked in the Resolutions card or on the map; the nonce makes
   // a second click on the same issue scroll to it again.
   const [selectedResolution, setSelectedResolution] = useState<{
-    id: number;
+    id: string;
     nonce: number;
   } | null>(null);
   // Phones show one tab at a time: picking an issue in AI Review opens Chat,
@@ -514,7 +514,7 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
   // Opens an issue and makes its messages glow (the glow fades on its own).
   // In the card a second click on the open issue closes it (its "Why");
   // a map point always opens its issue.
-  const selectResolution = (id: number, toggle = false) => {
+  const selectResolution = (id: string, toggle = false) => {
     if (toggle && selectedResolution?.id === id) {
       setSelectedResolution(null);
       return;

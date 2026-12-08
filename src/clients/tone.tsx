@@ -18,11 +18,11 @@ import {
 } from "@/redux/api-slice/brand-voice-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { formikErrorsFromZod, applyServerFieldErrors } from "@/lib/form-errors";
-import { type ToneStylePayload } from "@/db/chat";
+import { type ToneStyleForm } from "@/db/chat";
 
 // Validation schema for the form using Zod
 const validationSchema = z.object({
-  preset: z.number().int(),
+  preset: z.string().min(1),
   warmth: z.coerce.number().min(0).max(100),
   formality: z.coerce.number().min(0).max(100),
   energy: z.coerce.number().min(0).max(100),
@@ -69,10 +69,10 @@ export default function BrandVoiceToneStyleEditor() {
   }, [dispatch, storeCode]);
 
   // Initialize formik for form state management
-  const formik = useFormik<ToneStylePayload>({
+  const formik = useFormik<ToneStyleForm>({
     enableReinitialize: true,
     initialValues: {
-      preset: FetchToneStyleData?.preset ?? FetchTonePresetsData[0]?.id ?? 0,
+      preset: FetchToneStyleData?.preset ?? FetchTonePresetsData[0]?.id ?? "",
       warmth:
         FetchToneStyleData?.warmth ?? FetchTonePresetsData[0]?.warmth ?? 50,
       formality:
@@ -112,7 +112,7 @@ export default function BrandVoiceToneStyleEditor() {
       );
       // If the action is fulfilled, reset the form with the new values
       if (createToneStyle.fulfilled.match(result)) {
-        formik.resetForm({ values: result.payload as ToneStylePayload });
+        formik.resetForm({ values: result.payload as ToneStyleForm });
       }
       if (createToneStyle.rejected.match(result)) {
         applyServerFieldErrors(formik, result.payload);
@@ -127,7 +127,7 @@ export default function BrandVoiceToneStyleEditor() {
     )?.id ?? null;
 
   // Update the active slider immediately in form state.
-  const handleSliderChange = (key: keyof ToneStylePayload, value: number) => {
+  const handleSliderChange = (key: keyof ToneStyleForm, value: number) => {
     formik.setFieldValue(key, value);
 
     if (customPresetId === null) return;
@@ -156,7 +156,7 @@ export default function BrandVoiceToneStyleEditor() {
   };
 
   // Handle preset selection and apply its values
-  const handlePresetSelect = (presetId: number) => {
+  const handlePresetSelect = (presetId: string) => {
     const tonePreset = FetchTonePresetsData.find(
       (preset) => preset.id === presetId,
     );

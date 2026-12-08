@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
 import CustomerDetail from "@/clients/customer-detail";
+import { readRouteId } from "@/lib/id-cipher";
 
 export const metadata = {
   title: "Customer",
@@ -13,8 +14,8 @@ export default async function Page({
   params: Promise<{ customerId: string }>;
 }) {
   const { customerId } = await params;
-  const id = Number(customerId);
-  if (!Number.isInteger(id) || id <= 0) notFound();
+  const id = readRouteId(customerId);
+  if (!id) notFound();
 
   // No SubPageShell here: its heading would sit directly above the
   // customer's name, which is the real heading of this page.

@@ -1049,9 +1049,13 @@ const useNotificationSound = (soundUrl: string = "/notification_sound.mp3") => {
   return play;
 };
 
-/** chat_thread.id is a uuid; anything else cannot be a thread. */
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/**
+ * chat_thread.id is a uuid. The API sends it as a 43-character token instead
+ * when IDs are encrypted (src/lib/id-cipher.ts), while socket events still
+ * carry the plain uuid. Anything else cannot be a thread.
+ */
+const THREAD_ID_PATTERN =
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[A-Za-z0-9_-]{43})$/i;
 
 export default function Support() {
   const dispatch = useAppDispatch();
@@ -1401,13 +1405,13 @@ export default function Support() {
   const selectedThreadStillExists =
     desiredThreadId !== null &&
     filterScopedThreads.some((thread) => thread.id === desiredThreadId);
-  // chat_thread.id is a uuid column, so anything else — a stale ?chat=
-  // value, a ticket number pasted into the URL — makes every thread-scoped
-  // query fail in Postgres and come back as a 500. Refusing it here turns
-  // seven failing requests into none, and the screen falls back to "no
-  // conversation selected" rather than a pane of broken cards.
+  // chat_thread.id is a uuid column (sent as its token), so anything else —
+  // a stale ?chat= value, a ticket number pasted into the URL — makes every
+  // thread-scoped query fail in Postgres and come back as a 500. Refusing it
+  // here turns seven failing requests into none, and the screen falls back to
+  // "no conversation selected" rather than a pane of broken cards.
   const activeThreadId =
-    selectedThreadStillExists && UUID_PATTERN.test(desiredThreadId)
+    selectedThreadStillExists && THREAD_ID_PATTERN.test(desiredThreadId)
       ? desiredThreadId
       : null;
 
@@ -2206,12 +2210,13 @@ export default function Support() {
 
     if (event.action_type === "thread_updated") {
       // A chat another agent now holds leaves a support agent's list (the
-      // server stops sending its messages too).
+      // server stops sending its messages too). Socket events carry plain
+      // IDs, as the session does, not the encrypted ones the API sends.
       const holderId = event.data.chat_handler_user?.id;
       if (
         session?.user?.queue_only &&
         holderId &&
-        holderId !== session.user.user_id
+        String(holderId) !== String(session.user.user_id)
       ) {
         removeClosedThread(event.data.thread_id);
         return;

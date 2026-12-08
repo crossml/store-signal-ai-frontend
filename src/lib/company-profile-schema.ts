@@ -18,7 +18,8 @@ const LOGO_MAX_SIZE_MB = 8;
 export const LOGO_ACCEPT = LOGO_EXTENSIONS.join(",");
 export const LOGO_HINT = `PNG, JPG or SVG, up to ${LOGO_MAX_SIZE_MB} MB.`;
 
-const locationId = z.number().int().positive().nullable();
+// A country, state or city, by its encrypted id (src/lib/id-cipher.ts).
+const locationId = z.string().min(1).nullable();
 
 export const companyProfileSchema = z
   .object({

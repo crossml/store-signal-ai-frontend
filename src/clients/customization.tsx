@@ -167,7 +167,7 @@ export default function Customization() {
   );
 
   const store = stores.find((item) => item.code === storeCode);
-  const storeId = store ? Number(store.id) : null;
+  const storeId = store ? store.id : null;
   const storeLabel = store?.name ?? "Selected store";
 
   const [savingAll, setSavingAll] = useState(false);

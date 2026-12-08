@@ -55,7 +55,7 @@ export const GetStores = createAsyncThunk<Store[], GetStoresArgs>(
 
 /** A row on Settings → Stores, straight from Django's store list. */
 export type StoreListItem = {
-  id: number | string;
+  id: string;
   name: string;
   code: string;
   default_language: string;

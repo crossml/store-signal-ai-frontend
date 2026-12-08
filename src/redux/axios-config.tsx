@@ -26,6 +26,10 @@ axiosInstance.interceptors.request.use(
     const target = config.useBackend || isWrite ? "django" : "local";
     config.baseURL = createAPIUrl(undefined, target);
 
+    // Ask both APIs for encrypted IDs (src/lib/id-cipher.ts): every ID in a
+    // response arrives as a token, and tokens sent back are read server-side.
+    config.headers["X-Encrypted-Ids"] = "1";
+
     try {
       const session = await getSession();
       const token = session?.user?.access_token;

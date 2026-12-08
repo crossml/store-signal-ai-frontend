@@ -10,7 +10,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import type { TonePresetRecord } from "@/db/chat";
+import type { TonePreset } from "@/db/chat";
 import { cn } from "@/lib/utils";
 import {
   Field,
@@ -21,9 +21,9 @@ import {
 } from "@/components/ui/field";
 
 type BrandVoiceTonePresetSelectorProps = {
-  presets: readonly TonePresetRecord[];
-  activePreset: number;
-  onSelect: (presetId: number) => void;
+  presets: readonly TonePreset[];
+  activePreset: string;
+  onSelect: (presetId: string) => void;
   /** Grid overrides; the default columns assume a full-width page. */
   className?: string;
 };
@@ -49,14 +49,14 @@ export default function BrandVoiceTonePresetSelector({
             Custom while the radio still showed the old preset — and the
             selection also missed the presets arriving from the API. */}
         <RadioGroup
-          value={activePreset.toString()}
-          onValueChange={(value) => onSelect(parseInt(value, 10))}
+          value={activePreset}
+          onValueChange={onSelect}
           className={cn(
             "grid grid-cols-1 gap-3 sm:grid-cols-4 2xl:grid-cols-6",
             className,
           )}
         >
-          {presets.map((preset: TonePresetRecord) => (
+          {presets.map((preset: TonePreset) => (
             <FieldLabel
               key={preset.id}
               htmlFor={`preset-${preset.id}`}
@@ -79,10 +79,7 @@ export default function BrandVoiceTonePresetSelector({
                   </FieldTitle>
                   <FieldDescription>{preset.description}</FieldDescription>
                 </FieldContent>
-                <RadioGroupItem
-                  value={preset.id.toString()}
-                  id={`preset-${preset.id}`}
-                />
+                <RadioGroupItem value={preset.id} id={`preset-${preset.id}`} />
               </Field>
             </FieldLabel>
           ))}

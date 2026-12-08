@@ -10,15 +10,15 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import type { TonePresetRecord } from "@/db/chat";
+import type { TonePreset } from "@/db/chat";
 import { cn } from "@/lib/utils";
 
 type ToneStylePreviewPanelProps = {
-  preset: TonePresetRecord | null;
+  preset: TonePreset | null;
 
-  presetOrder: readonly TonePresetRecord[];
+  presetOrder: readonly TonePreset[];
   currentProfile: {
-    preset: number;
+    preset: string;
     warmth: number;
     formality: number;
     energy: number;

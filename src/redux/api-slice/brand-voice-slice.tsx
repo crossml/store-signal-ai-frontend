@@ -5,13 +5,13 @@ import { toast } from "sonner";
 import { ENDPOINTS } from "@/lib/config";
 import { axiosInstance } from "@/redux/axios-config";
 import type {
-  TonePresetRecord,
-  ToneStylePayload,
-  ToneStyleRecord,
+  NeverSayRulesPreset,
+  TonePreset,
+  ToneStyle,
+  ToneStyleForm,
+  Vocabulary,
   VocabularyPayload,
-  VocabularyRecord,
-  VocabularyPresetRecord,
-  NeverSayRulesPresetRecord,
+  VocabularyPreset,
 } from "@/db/chat";
 
 export type SelfReference = "i" | "we";
@@ -204,7 +204,7 @@ export const fetchTonePresets = createAsyncThunk(
 export const createToneStyle = createAsyncThunk(
   "createToneStyle",
   async (
-    { storeCode, payload }: { storeCode: string; payload: ToneStylePayload },
+    { storeCode, payload }: { storeCode: string; payload: ToneStyleForm },
     thunkAPI,
   ) => {
     try {
@@ -366,43 +366,43 @@ const BrandVoiceSlice = createSlice({
       FetchTonePresetsIsLoading: false,
       FetchTonePresetsIsSuccess: false,
       FetchTonePresetsIsError: null as null | string | object,
-      FetchTonePresetsData: [] as TonePresetRecord[],
+      FetchTonePresetsData: [] as TonePreset[],
     },
     FetchToneStyleState: {
       FetchToneStyleIsLoading: false,
       FetchToneStyleIsSuccess: false,
       FetchToneStyleIsError: null as null | string | object,
-      FetchToneStyleData: {} as ToneStyleRecord,
+      FetchToneStyleData: {} as ToneStyle,
     },
     CreateToneStyleState: {
       CreateToneStyleIsLoading: false,
       CreateToneStyleIsSuccess: false,
       CreateToneStyleIsError: null as null | string | object,
-      CreateToneStyleData: {} as ToneStyleRecord,
+      CreateToneStyleData: {} as ToneStyle,
     },
     FetchVocabularyState: {
       FetchVocabularyIsLoading: false,
       FetchVocabularyIsSuccess: false,
       FetchVocabularyIsError: null as null | string | object,
-      FetchVocabularyData: {} as VocabularyRecord,
+      FetchVocabularyData: {} as Vocabulary,
     },
     CreateVocabularyState: {
       CreateVocabularyIsLoading: false,
       CreateVocabularyIsSuccess: false,
       CreateVocabularyIsError: null as null | string | object,
-      CreateVocabularyData: {} as VocabularyRecord,
+      CreateVocabularyData: {} as Vocabulary,
     },
     FetchVocabularyPresetsState: {
       FetchVocabularyPresetsIsLoading: false,
       FetchVocabularyPresetsIsSuccess: false,
       FetchVocabularyPresetsIsError: null as null | string | object,
-      FetchVocabularyPresetsData: [] as VocabularyPresetRecord[],
+      FetchVocabularyPresetsData: [] as VocabularyPreset[],
     },
     FetchNeverSayRulesPresetsState: {
       FetchNeverSayRulesPresetsIsLoading: false,
       FetchNeverSayRulesPresetsIsSuccess: false,
       FetchNeverSayRulesPresetsIsError: null as null | string | object,
-      FetchNeverSayRulesPresetsData: [] as NeverSayRulesPresetRecord[],
+      FetchNeverSayRulesPresetsData: [] as NeverSayRulesPreset[],
     },
   },
   reducers: {},

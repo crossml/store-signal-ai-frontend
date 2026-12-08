@@ -9,7 +9,7 @@ import { axiosInstance } from "../axios-config";
 
 /** The shopper as the order endpoints nest them — an identity, not a full record. */
 export type OrderCustomerSummary = {
-  id: number;
+  id: string;
   first_name: string;
   last_name: string;
   email: string;
@@ -25,9 +25,9 @@ export type OrderCustomerSummary = {
  * render a confident zero.
  */
 export type OrderListRow = {
-  id: number;
+  id: string;
   /** Nested object in practice; a bare id is tolerated. Read via `orderCustomer`. */
-  customer: OrderCustomerSummary | number | null;
+  customer: OrderCustomerSummary | string | null;
   order_id: string;
   order_number: string;
   /** Display label from the platform, e.g. "#1001". */
@@ -78,7 +78,7 @@ export type OrderRecord = OrderListRow &
 
 /** One row of the Orders page table (GET /chat/orders/table/). */
 export type OrderTableRow = {
-  id: number;
+  id: string;
   /** The platform's own name, e.g. "#1001". */
   label: string;
   created_at: string;
@@ -90,7 +90,7 @@ export type OrderTableRow = {
   financial_status: string | null;
   fulfillment_status: string | null;
   cancelled_at: string | null;
-  customer: { id: number; name: string; email: string; vip: boolean } | null;
+  customer: { id: string; name: string; email: string; vip: boolean } | null;
 };
 
 export type OrderListResponse = {
@@ -145,7 +145,7 @@ export type OrderActivity = {
   at: string;
   title: string;
   detail?: string;
-  id?: number | string;
+  id?: string;
   ticket_id?: string;
   status?: string;
   handler?: string;
@@ -153,9 +153,9 @@ export type OrderActivity = {
 
 /** The order page's extra blocks (GET /chat/orders/<id>/profile/). */
 export type OrderProfile = {
-  id: number;
+  id: string;
   customer: {
-    id: number;
+    id: string;
     name: string;
     email: string;
     vip: boolean;
@@ -182,7 +182,7 @@ export function orderCustomer(order: OrderListRow) {
 
   return {
     id:
-      typeof order.customer === "number"
+      typeof order.customer === "string"
         ? order.customer
         : (nested?.id ?? null),
     name: nested
@@ -279,7 +279,7 @@ export const FetchCustomerOrders = createAsyncThunk(
       filters = {},
     }: {
       storeCode: string;
-      customerId: number;
+      customerId: string;
       page?: number;
       limit?: number;
       filters?: OrderFilters;
@@ -317,7 +317,7 @@ export const FetchCustomerOrders = createAsyncThunk(
 export const SyncCustomerOrders = createAsyncThunk(
   "SyncCustomerOrders",
   async (
-    { storeCode, customerId }: { storeCode: string; customerId: number },
+    { storeCode, customerId }: { storeCode: string; customerId: string },
     thunkAPI,
   ) => {
     try {
@@ -360,7 +360,7 @@ export const FetchOrderSummary = createAsyncThunk(
 export const FetchOrderProfile = createAsyncThunk(
   "FetchOrderProfile",
   async (
-    { storeCode, orderId }: { storeCode: string; orderId: number },
+    { storeCode, orderId }: { storeCode: string; orderId: string },
     thunkAPI,
   ) => {
     try {
@@ -382,7 +382,7 @@ export const FetchOrderProfile = createAsyncThunk(
 export const FetchOrderDetails = createAsyncThunk(
   "FetchOrderDetails",
   async (
-    { storeCode, orderId }: { storeCode: string; orderId: number },
+    { storeCode, orderId }: { storeCode: string; orderId: string },
     thunkAPI,
   ) => {
     try {

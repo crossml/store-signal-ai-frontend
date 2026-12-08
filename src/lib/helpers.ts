@@ -18,7 +18,7 @@ export const getThreadHref = (threadId: string, isActive: boolean) =>
   isActive ? `/support/?chat=${threadId}` : `/threads/${threadId}`;
 
 /** A knowledge item's own page (an article is sent on to its editor from there). */
-export const getKnowledgeItemHref = (itemId: number | string) =>
+export const getKnowledgeItemHref = (itemId: string) =>
   `/knowledge/items/${itemId}`;
 
 export const formatDateTime = (dateInput: string | null) => {

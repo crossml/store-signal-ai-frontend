@@ -126,6 +126,22 @@ export type VocabularyPayload = {
   word_replacements: WordReplacementPayload[];
 };
 
+// As the dashboard receives them: the API routes send each database id as an
+// encrypted token (src/lib/id-cipher.ts), a string where the rows above hold
+// a number.
+
+/** A record with the named id fields as the dashboard receives them. */
+type AsSent<T, K extends keyof T> = Omit<T, K> & { [P in K]: string };
+
+export type TonePreset = AsSent<TonePresetRecord, "id">;
+export type ToneStyle = AsSent<ToneStyleRecord, "preset">;
+export type ToneStyleForm = AsSent<ToneStylePayload, "preset">;
+export type Vocabulary = Omit<VocabularyRecord, "word_replacements"> & {
+  word_replacements: AsSent<WordReplacementRecord, "id">[];
+};
+export type VocabularyPreset = AsSent<VocabularyPresetRecord, "id">;
+export type NeverSayRulesPreset = AsSent<NeverSayRulesPresetRecord, "id">;
+
 // Queries
 
 /**

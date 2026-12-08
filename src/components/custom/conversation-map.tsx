@@ -12,7 +12,7 @@ type Marker = {
   label: string;
   shape?: "diamond" | "check";
   /** A resolved issue's marker: clicking it selects that issue. */
-  resolutionId?: number;
+  resolutionId?: string;
 };
 
 type ConversationMapProps = {
@@ -24,7 +24,7 @@ type ConversationMapProps = {
   issueCount: number;
   /** Judged issues (SA-542); only resolved ones get a marker. */
   resolutions?: ThreadResolution[];
-  onSelectResolution?: (id: number) => void;
+  onSelectResolution?: (id: string) => void;
 };
 
 export default function ConversationMap({
