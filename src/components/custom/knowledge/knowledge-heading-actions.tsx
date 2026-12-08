@@ -27,7 +27,7 @@ export function KnowledgeHeadingActions({
         </Button>
       )}
       {canEdit && (
-        <Button size="sm" asChild>
+        <Button size="sm" asChild data-tour="knowledge-add">
           <Link href="/knowledge/new">
             <IconPlus className="size-4" />
             <span className="sm:hidden">Add</span>
