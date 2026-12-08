@@ -59,6 +59,59 @@ export const UpdateStoreAllowedIpsSettings = createAsyncThunk(
   },
 );
 
+/** Whether a store shows questions on its product pages, with its platform. */
+export type StoreProductFaqSetting = {
+  code: string;
+  name: string;
+  platform: string;
+  is_product_faq_enabled: boolean;
+};
+
+export const FetchStoreProductFaqSetting = createAsyncThunk(
+  "FetchStoreProductFaqSetting",
+  async (storeCode: string, thunkAPI) => {
+    try {
+      const response = await axiosInstance.get(
+        `${ENDPOINTS.storeProductFaqSetting()}?store_code=${storeCode}`,
+        { useBackend: true },
+      );
+      return response.data.data as StoreProductFaqSetting;
+    } catch (error) {
+      const response = isAxiosError(error) ? error.response : undefined;
+      const data = response?.data;
+      toast.error("Couldn't load the PDP questions setting.", {
+        description: data?.message || "Please try again later.",
+      });
+      return thunkAPI.rejectWithValue(data || "Couldn't load the setting.");
+    }
+  },
+);
+
+export const UpdateStoreProductFaqSetting = createAsyncThunk(
+  "UpdateStoreProductFaqSetting",
+  async (
+    { storeCode, isEnabled }: { storeCode: string; isEnabled: boolean },
+    thunkAPI,
+  ) => {
+    try {
+      const response = await axiosInstance.patch(
+        `${ENDPOINTS.storeProductFaqSetting()}?store_code=${storeCode}`,
+        { is_product_faq_enabled: isEnabled },
+        { useBackend: true },
+      );
+      toast.success(`PDP questions turned ${isEnabled ? "on" : "off"}.`);
+      return response.data.data as StoreProductFaqSetting;
+    } catch (error) {
+      const response = isAxiosError(error) ? error.response : undefined;
+      const data = response?.data;
+      toast.error("Couldn't save the setting.", {
+        description: data?.message || "Please try again later.",
+      });
+      return thunkAPI.rejectWithValue(data || "Couldn't save the setting.");
+    }
+  },
+);
+
 /** One platform workflow as the selected store sees it. */
 export type StoreWorkflow = {
   code: string;
@@ -602,6 +655,14 @@ const StoreSettingsSlice = createSlice({
       UpdateStoreAllowedIpsSettingsIsSuccess: false,
       UpdateStoreAllowedIpsSettingsIsError: null as null | string | object,
     },
+    FetchStoreProductFaqSettingState: {
+      FetchStoreProductFaqSettingIsLoading: false,
+      FetchStoreProductFaqSettingIsError: null as null | string | object,
+      FetchStoreProductFaqSettingData: null as StoreProductFaqSetting | null,
+    },
+    UpdateStoreProductFaqSettingState: {
+      UpdateStoreProductFaqSettingIsLoading: false,
+    },
     FetchStoreWorkflowsState: {
       FetchStoreWorkflowsIsLoading: false,
       FetchStoreWorkflowsIsSuccess: false,
@@ -695,6 +756,34 @@ const StoreSettingsSlice = createSlice({
         state.UpdateStoreAllowedIpsSettingsState.UpdateStoreAllowedIpsSettingsIsLoading = false;
         state.UpdateStoreAllowedIpsSettingsState.UpdateStoreAllowedIpsSettingsIsError =
           action.payload as string | object;
+      })
+      .addCase(FetchStoreProductFaqSetting.pending, (state) => {
+        state.FetchStoreProductFaqSettingState.FetchStoreProductFaqSettingIsLoading = true;
+        state.FetchStoreProductFaqSettingState.FetchStoreProductFaqSettingIsError =
+          null;
+      })
+      .addCase(FetchStoreProductFaqSetting.fulfilled, (state, action) => {
+        state.FetchStoreProductFaqSettingState.FetchStoreProductFaqSettingIsLoading = false;
+        state.FetchStoreProductFaqSettingState.FetchStoreProductFaqSettingData =
+          action.payload;
+      })
+      .addCase(FetchStoreProductFaqSetting.rejected, (state, action) => {
+        state.FetchStoreProductFaqSettingState.FetchStoreProductFaqSettingIsLoading = false;
+        state.FetchStoreProductFaqSettingState.FetchStoreProductFaqSettingData =
+          null;
+        state.FetchStoreProductFaqSettingState.FetchStoreProductFaqSettingIsError =
+          action.payload as string | object;
+      })
+      .addCase(UpdateStoreProductFaqSetting.pending, (state) => {
+        state.UpdateStoreProductFaqSettingState.UpdateStoreProductFaqSettingIsLoading = true;
+      })
+      .addCase(UpdateStoreProductFaqSetting.fulfilled, (state, action) => {
+        state.UpdateStoreProductFaqSettingState.UpdateStoreProductFaqSettingIsLoading = false;
+        state.FetchStoreProductFaqSettingState.FetchStoreProductFaqSettingData =
+          action.payload;
+      })
+      .addCase(UpdateStoreProductFaqSetting.rejected, (state) => {
+        state.UpdateStoreProductFaqSettingState.UpdateStoreProductFaqSettingIsLoading = false;
       })
       .addCase(FetchStoreWorkflows.pending, (state) => {
         state.FetchStoreWorkflowsState.FetchStoreWorkflowsIsLoading = true;

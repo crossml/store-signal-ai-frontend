@@ -41,6 +41,7 @@ import {
   IconCreditCard,
   IconPackage,
   IconReceipt,
+  IconMessageQuestion,
 } from "@tabler/icons-react";
 
 import { CreateTicketAction } from "@/components/custom/helpdesk/create-ticket-action";
@@ -343,6 +344,14 @@ export const NAV_AREAS = {
         //       icon: IconPackageImport,
         //     },
         //   ],
+      },
+      {
+        href: "/settings/product-faq",
+        title: "PDP Questions",
+        description: "Questions shoppers can tap on your product detail pages.",
+        pageDescription:
+          "Show a few questions on each product detail page (PDP). When a shopper taps one, or types their own, the chat opens and the AI answers it about that product.",
+        icon: IconMessageQuestion,
       },
     ],
   },

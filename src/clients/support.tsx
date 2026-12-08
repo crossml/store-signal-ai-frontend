@@ -2909,6 +2909,7 @@ export default function Support() {
                   return (
                     <ConversationRow
                       key={thread.id}
+                      tourTarget="support-chat-row"
                       active={thread.id === activeThreadId}
                       activeClassName={
                         thread.need_escalation
@@ -3002,7 +3003,7 @@ export default function Support() {
                   </Typography>
                 </div>
               ) : (
-                <div className="p-4 text-center">
+                <div className="p-4 text-center" data-tour="support-empty">
                   <Typography variant="muted">
                     No active chats for this store yet.
                   </Typography>
