@@ -1119,16 +1119,7 @@ export default function Support() {
   // shares it). Picking a chat from it falls back to its first one and
   // rewrites ?chat= before this page's own list lands, so a deep link to a
   // chat lost its target.
-  // A company switch is the same: until the new company's list lands, the
-  // old one would keep its open chat selected for a render, and that chat's
-  // details were requested under the new company — answered "Invalid thread
-  // ID", shown as an error toast.
-  const [listOnArrival, setListOnArrival] = useState(FetchThreadsListData);
-  const [listStoreCode, setListStoreCode] = useState(storeCode);
-  if (storeCode !== listStoreCode) {
-    setListStoreCode(storeCode);
-    setListOnArrival(FetchThreadsListData);
-  }
+  const [listOnArrival] = useState(FetchThreadsListData);
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   // Below `lg` there is room for the chat list or the conversation, not
   // both. This only picks which one shows there. A chat id in the URL (a
