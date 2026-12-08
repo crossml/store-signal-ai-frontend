@@ -14,6 +14,7 @@ import {
   type GroupReply,
   type UploadSnapshot,
 } from "@/lib/knowledge-upload";
+import type { ScopeKind } from "@/components/custom/knowledge/knowledge-scope";
 
 // --- Types ------------------------------------------------------------
 // Kept flat (rather than a discriminated union) because the Add/Edit form
@@ -438,7 +439,10 @@ export const FetchKnowledgeItems = createAsyncThunk(
       page = 1,
       pageSize = 25,
       search = "",
-      type = [],
+      appliesTo = [],
+      productIds = [],
+      categoryIds = [],
+      collectionIds = [],
       source,
       status = [],
       aiScope = [],
@@ -452,7 +456,11 @@ export const FetchKnowledgeItems = createAsyncThunk(
       pageSize?: number;
       search?: string;
       /** Each filter keeps an item that matches any of its values. */
-      type?: KnowledgeType[];
+      appliesTo?: ScopeKind[];
+      /** Narrow the matching `appliesTo` value to these entries. */
+      productIds?: string[];
+      categoryIds?: string[];
+      collectionIds?: string[];
       source?: KnowledgeSource;
       status?: KnowledgeStatus[];
       aiScope?: AIScope[];
@@ -477,7 +485,11 @@ export const FetchKnowledgeItems = createAsyncThunk(
       if (search.trim()) params.set("search", search.trim());
       if (source) params.set("source", source);
       // The API takes several values for one filter, comma-separated.
-      if (type.length) params.set("type", type.join(","));
+      if (appliesTo.length) params.set("applies_to", appliesTo.join(","));
+      if (productIds.length) params.set("product_ids", productIds.join(","));
+      if (categoryIds.length) params.set("category_ids", categoryIds.join(","));
+      if (collectionIds.length)
+        params.set("collection_ids", collectionIds.join(","));
       if (status.length) params.set("status", status.join(","));
       if (aiScope.length) params.set("ai_scope", aiScope.join(","));
       if (createdBy.length) params.set("created_by", createdBy.join(","));
@@ -1349,6 +1361,49 @@ export const FetchCollectionOptions = createAsyncThunk(
       const response = isAxiosError(error) ? error.response : undefined;
       return thunkAPI.rejectWithValue(
         response?.data || "Couldn't load collection options.",
+      );
+    }
+  },
+);
+
+/** The names of particular products, categories or collections, e.g. for the
+ * ones a list filter has ticked. Goes through the search endpoints, and leaves
+ * the type-ahead results alone. */
+export const FetchScopeOptionsByIds = createAsyncThunk(
+  "FetchScopeOptionsByIds",
+  async (
+    {
+      storeCode,
+      kind,
+      ids,
+    }: {
+      storeCode: string;
+      kind: Exclude<ScopeKind, "general">;
+      ids: string[];
+    },
+    thunkAPI,
+  ) => {
+    try {
+      const endpoint = {
+        product: ENDPOINTS.searchProducts,
+        category: ENDPOINTS.searchCategories,
+        collection: ENDPOINTS.searchCollections,
+      }[kind];
+      const params = new URLSearchParams({
+        store_code: storeCode,
+        ids: ids.join(","),
+      });
+
+      const response = await axiosInstance.get(
+        `${endpoint()}?${params.toString()}`,
+        { useBackend: true },
+      );
+      const data: ApiProductOption[] = response.data?.data ?? [];
+      return data.map((entry) => ({ id: String(entry.id), name: entry.name }));
+    } catch (error) {
+      const response = isAxiosError(error) ? error.response : undefined;
+      return thunkAPI.rejectWithValue(
+        response?.data || "Couldn't load the selected options.",
       );
     }
   },
