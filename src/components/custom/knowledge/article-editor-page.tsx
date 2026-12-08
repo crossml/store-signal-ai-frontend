@@ -1,8 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { IconArrowLeft, IconCloud, IconWorld } from "@tabler/icons-react";
+import {
+  IconArrowLeft,
+  IconCloud,
+  IconExternalLink,
+  IconWorld,
+} from "@tabler/icons-react";
 
 import {
   AlertDialog,
@@ -23,6 +29,7 @@ import {
   KNOWLEDGE_TITLE_MAX_LENGTH,
   KNOWLEDGE_TITLE_MIN_LENGTH,
 } from "@/lib/config";
+import { getKnowledgeItemHref } from "@/lib/helpers";
 import { richTextToPlainText } from "@/lib/rich-text";
 import { cn, goBackOr } from "@/lib/utils";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
@@ -31,6 +38,7 @@ import {
   FetchKnowledgeItem,
   PublishKnowledgeItems,
   UpdateKnowledgeItem,
+  type KnowledgeCopyRefusal,
   type KnowledgeItem,
   type KnowledgeStatus,
 } from "@/redux/api-slice/knowledge-rag-slice";
@@ -132,6 +140,9 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
   const [titleTouched, setTitleTouched] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
+  // Set when publishing was refused because the article looks like a copy of
+  // another item; the person is asked whether to publish it anyway.
+  const [copy, setCopy] = useState<KnowledgeCopyRefusal | null>(null);
   // Set once a draft was published: the page then shows the "added" screen.
   const [justPublished, setJustPublished] = useState(false);
   // On a tablet or phone the settings panel is a drawer, opened from the header.
@@ -368,14 +379,19 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
     setPublishOpen(true);
   };
 
-  const handleConfirmPublish = async () => {
+  const handleConfirmPublish = async (confirmDuplicate = false) => {
     if (!storeCode) return;
     setIsPublishing(true);
     const saved = await save();
     const articleIdToPublish = idRef.current;
     if (saved && articleIdToPublish) {
       const result = await dispatch(
-        PublishKnowledgeItems({ ids: [articleIdToPublish], storeCode }),
+        PublishKnowledgeItems({
+          ids: [articleIdToPublish],
+          storeCode,
+          askAboutCopy: !confirmDuplicate,
+          confirmDuplicate,
+        }),
       );
       if (
         PublishKnowledgeItems.fulfilled.match(result) &&
@@ -388,13 +404,24 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
           goBackOr(router, "/knowledge");
         } else {
           setPublishOpen(false);
+          setCopy(null);
           setJustPublished(true);
         }
+        return;
+      }
+      if (
+        PublishKnowledgeItems.fulfilled.match(result) &&
+        result.payload.copy
+      ) {
+        setCopy(result.payload.copy);
+        setIsPublishing(false);
+        setPublishOpen(false);
         return;
       }
     }
     setIsPublishing(false);
     setPublishOpen(false);
+    setCopy(null);
   };
 
   // A new article is one of the kinds of knowledge picked on the first step,
@@ -773,6 +800,59 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
                   <IconWorld />
                   Publish
                 </>
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={copy !== null}
+        onOpenChange={(open) => {
+          if (!open && !isPublishing) setCopy(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>This May Be A Copy</AlertDialogTitle>
+            <AlertDialogDescription className="[overflow-wrap:anywhere]">
+              {copy?.message}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {copy && (
+            <Button
+              asChild
+              variant="link"
+              size="sm"
+              className="self-start px-0"
+            >
+              <Link
+                href={getKnowledgeItemHref(copy.duplicateOfId)}
+                target="_blank"
+              >
+                <IconExternalLink className="size-4" />
+                Open Existing Item
+              </Link>
+            </Button>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isPublishing}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isPublishing}
+              onClick={(event) => {
+                event.preventDefault();
+                void handleConfirmPublish(true);
+              }}
+            >
+              {isPublishing ? (
+                <>
+                  <Spinner data-icon="inline-start" />
+                  Publishing…
+                </>
+              ) : (
+                "Publish Anyway"
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

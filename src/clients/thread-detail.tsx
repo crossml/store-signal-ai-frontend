@@ -29,6 +29,7 @@ import { ThreadCard } from "@/components/custom/thread-card";
 import { ConversationTranscript } from "@/components/custom/conversation-transcript";
 import ConversationMap from "@/components/custom/conversation-map";
 import type { MessageHighlight } from "@/components/custom/message-pan";
+import { ThreadAICostCard } from "@/components/custom/thread-ai-cost-card";
 import { ThreadResolutionsCard } from "@/components/custom/thread-resolutions-card";
 import { getInitials } from "@/components/custom/customer-avatar";
 import {
@@ -80,6 +81,7 @@ import {
   FetchFreshdeskTicketId,
   FetchOrders,
   FetchTags,
+  FetchThreadAICost,
   FetchThreadDetails,
   FetchThreadResolutions,
   FetchUserMetadata,
@@ -478,6 +480,11 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
   } = useAppSelector(
     (state) => state.GetThreadReducer.FetchThreadResolutionsState,
   );
+  const {
+    FetchThreadAICostData: aiCost,
+    FetchThreadAICostIsLoading: aiCostLoading,
+    FetchThreadAICostIsError: aiCostFailed,
+  } = useAppSelector((state) => state.GetThreadReducer.FetchThreadAICostState);
   const threadTags = useAppSelector(
     (state) =>
       (
@@ -545,6 +552,7 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
       dispatch(FetchConversationSummary(threadId));
       dispatch(FetchAIInsight(threadId));
       dispatch(FetchThreadResolutions(threadId));
+      dispatch(FetchThreadAICost(threadId));
       dispatch(FetchCart(threadId));
       dispatch(FetchUserMetadata(threadId));
       dispatch(FetchFeedbackSequence(threadId));
@@ -771,6 +779,11 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
   );
   const review = (
     <div className="space-y-4">
+      <ThreadAICostCard
+        cost={aiCost}
+        loading={aiCostLoading}
+        failed={aiCostFailed}
+      />
       <ThreadCard>
         <div className="flex items-center gap-4 border-b px-5 py-5">
           {hasInsights && <ResolutionRing value={resolutionRate} />}

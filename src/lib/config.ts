@@ -5,6 +5,8 @@ import {
   IconBrandWhatsapp,
 } from "@tabler/icons-react";
 
+import type { KnowledgeFailureReason } from "@/redux/api-slice/knowledge-rag-slice";
+
 const DJANGO_BASE_URL =
   process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:8000";
 const LOCAL_BASE_URL = process.env.NEXT_PUBLIC_FRONTEND_URL || "";
@@ -175,6 +177,28 @@ export const ENDPOINTS = {
   fetchAIUsageCreditDaily: () => "/usage/ai-usage/daily/",
   fetchAIUsageByFeature: () => "/usage/ai-usage/by-feature/",
   fetchCreditStatus: () => "/billing/credits/",
+  // Razorpay plan payments and credit top-ups (Django billing app; owner only).
+  fetchBillingPlans: () => "/billing/plans/",
+  fetchTopUpPacks: () => "/billing/top-up-packs/",
+  fetchBillingOverview: () => "/billing/payments/overview/",
+  fetchPaymentHistory: (
+    page: number,
+    pageSize: number,
+    status?: string,
+    search?: string,
+  ) =>
+    `/billing/payments/history/?page=${page}&page_size=${pageSize}${
+      status ? `&status=${status}` : ""
+    }${search ? `&search=${encodeURIComponent(search)}` : ""}`,
+  createBillingCheckout: () => "/billing/payments/checkout/",
+  verifyBillingPayment: () => "/billing/payments/verify/",
+  cancelAutoRenew: () => "/billing/payments/cancel-auto-renew/",
+  // Back from Shopify's approval page: the backend checks the charges.
+  confirmShopifyReturn: () => "/billing/payments/shopify/return/",
+  retryBillingPayment: (paymentId: number) =>
+    `/billing/payments/${paymentId}/retry/`,
+  fetchPaymentInvoice: (paymentId: number) =>
+    `/billing/payments/${paymentId}/invoice/`,
 
   // Geography (Django Cities Light). Countries is intentionally limited to
   // India by the backend; states and cities are dependent lists.
@@ -200,6 +224,9 @@ export const ENDPOINTS = {
   // Django: the customer issues judged when the chat closed (SA-542).
   fetchThreadResolutions: (threadId: string) =>
     `/analytics/threads/${threadId}/resolutions/`,
+  // Django: what the AI spent on the chat, in USD (hidden cost card).
+  fetchThreadAICost: (threadId: string) =>
+    `/analytics/threads/${threadId}/ai-cost/`,
   // POST — run the AI analysis for an ended thread, on the merchant's request.
   generateAIInsight: (threadId: string) =>
     createAPIUrl(`/analytics/threads/${threadId}/ai-insights/`, "django"),
@@ -908,6 +935,27 @@ export const SIGNUP_EMAIL_MAX_LENGTH = 254;
 // stop taking characters there.
 export const AGENT_NAME_MAX_LENGTH = 100;
 
+// The rest of the persona's limits. The inputs stop taking characters there
+// too. The server allows more (role and sign-off 255, backstory unlimited),
+// so these are the stricter of the two.
+export const AGENT_ROLE_MAX_LENGTH = 200;
+export const AGENT_BACKSTORY_MAX_LENGTH = 500;
+export const AGENT_EMAIL_SIGNATURE_MAX_LENGTH = 30;
+
+// The subject and description inputs stop taking characters at the maximum.
+export const TICKET_SUBJECT_MIN_LENGTH = 3;
+export const TICKET_SUBJECT_MAX_LENGTH = 100;
+export const TICKET_DESCRIPTION_MIN_LENGTH = 10;
+export const TICKET_DESCRIPTION_MAX_LENGTH = 500;
+
+// At least one letter, in any script: a ticket subject or description made
+// only of digits and symbols says nothing.
+export const HAS_LETTER = /\p{L}/u;
+
+// Most characters in a Help Desk reply or internal note, not counting
+// formatting. The composer stops typing at it; the backend takes any length.
+export const TICKET_REPLY_MAX_LENGTH = 1000;
+
 // sessionStorage flag set right before the hop to Shopify and cleared when
 // Shopify sends the user back; still set means they came back on their own.
 export const SHOPIFY_OAUTH_PENDING_KEY = "shopifyOauthPending";
@@ -1093,6 +1141,27 @@ export const KNOWLEDGE_FILE_MAX_RECORDS = 5000;
 export const KNOWLEDGE_URL_MAX_LENGTH = 2048;
 // How long the pages field waits after typing stops before it is read.
 export const KNOWLEDGE_URL_INPUT_DELAY_MS = 500;
+// The file types the backend accepts for a document, as an `<input accept>`
+// value: the extensions, then their MIME types.
+export const KNOWLEDGE_FILE_ACCEPT =
+  ".pdf,.doc,.docx,.jpg,.jpeg,.png,.json,.csv,.xlsx,.xls,.pptx,.odt,.ods," +
+  "application/pdf,application/json,text/csv,image/jpeg,image/png," +
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document," +
+  "application/msword,application/vnd.oasis.opendocument.text," +
+  "application/vnd.oasis.opendocument.spreadsheet," +
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet," +
+  "application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.presentationml.presentation";
+// Failures that trying a failed document or page again can get past: the
+// service was down, the cause is not known, or the store was out of vector
+// storage (which the person can free up). The others come from the file or
+// page itself, so it has to change instead.
+export const KNOWLEDGE_RETRYABLE_FAILURES: readonly KnowledgeFailureReason[] = [
+  "temporary_error",
+  "processing_error",
+  "storage_limit",
+];
+// The Add Knowledge page.
+export const KNOWLEDGE_NEW_HREF = "/knowledge/new";
 
 // What knowledge filed under no knowledge category is called, and what its card
 // says about it.
