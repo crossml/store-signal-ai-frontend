@@ -466,7 +466,7 @@ const STATUS_TRANSITIONS: Record<SupportTicketStatus, SupportTicketStatus[]> = {
 /** Marks an optimistic message: server ids are encrypted tokens, never this. */
 const TEMP_MESSAGE_PREFIX = "temp-";
 const createTempMessageId = () => `${TEMP_MESSAGE_PREFIX}${Date.now()}`;
-/** A message still being sent. `String()`: a live socket event's id is a number. */
+/** A message still being sent. `String()`: without ID_CIPHER_KEY an id is a number. */
 const isTempMessage = (message: SupportTicketMessage) =>
   String(message.id).startsWith(TEMP_MESSAGE_PREFIX);
 

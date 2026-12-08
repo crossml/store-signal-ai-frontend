@@ -2210,13 +2210,13 @@ export default function Support() {
 
     if (event.action_type === "thread_updated") {
       // A chat another agent now holds leaves a support agent's list (the
-      // server stops sending its messages too). Socket events carry plain
-      // IDs, as the session does, not the encrypted ones the API sends.
-      const holderId = event.data.chat_handler_user?.id;
+      // server stops sending its messages too). Compared by email: the
+      // event's user id is encrypted, the session's is not.
+      const holderEmail = event.data.chat_handler_user?.email;
       if (
         session?.user?.queue_only &&
-        holderId &&
-        String(holderId) !== String(session.user.user_id)
+        holderEmail &&
+        holderEmail !== session.user.email
       ) {
         removeClosedThread(event.data.thread_id);
         return;

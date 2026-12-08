@@ -33,8 +33,11 @@ export function createWebSocketUrl(path?: string) {
   const baseUrl = DJANGO_BASE_URL.replace(/\/$/, "");
   const wsBaseUrl = baseUrl.replace(/^http/, "ws");
   const formattedPath = path ? (path.startsWith("/") ? path : `/${path}`) : "";
+  // Ask for encrypted IDs in the socket's messages, as axios-config.tsx does
+  // with its header: a browser can't set headers on a WebSocket.
+  const separator = formattedPath.includes("?") ? "&" : "?";
 
-  return `${wsBaseUrl}/ws${formattedPath}`;
+  return `${wsBaseUrl}/ws${formattedPath}${separator}encrypted_ids=1`;
 }
 
 export const ENDPOINTS = {
