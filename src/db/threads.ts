@@ -118,7 +118,7 @@ export function threadChannelScope(
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function isValidUuid(value: string): boolean {
+export function isValidUuid(value: string): boolean {
   return UUID_RE.test(value);
 }
 

@@ -1208,6 +1208,11 @@ const ThreadSlice = createSlice({
         state.FetchThreadDetailsState.FetchThreadDetailsIsError =
           action.payload;
         state.FetchThreadDetailsState.FetchThreadDetailsIsSuccess = false;
+        // Drop what was held: after a store switch it is this same thread as
+        // the previous store saw it, and keeping it would leave that thread
+        // on screen instead of redirecting on "Invalid thread ID".
+        state.FetchThreadDetailsState.FetchThreadDetailsData =
+          {} as ThreadDetails;
       })
       .addCase(CreateInternalNote.pending, (state) => {
         state.CreateInternalNoteState.CreateInternalNoteIsLoading = true;
