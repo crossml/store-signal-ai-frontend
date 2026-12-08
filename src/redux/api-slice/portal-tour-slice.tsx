@@ -11,7 +11,8 @@ export type PortalTourStatus = "completed" | "skipped" | "dismissed";
 /** The stored outcome; empty for a user who has never seen the tour. */
 export type PortalTourData = {
   status?: PortalTourStatus;
-  last_step?: number;
+  /** The id of the step they left on, e.g. "live-chat". */
+  last_step?: string;
 };
 
 export const FetchPortalTour = createAsyncThunk(
@@ -38,7 +39,7 @@ export const FetchPortalTour = createAsyncThunk(
 export const UpdatePortalTour = createAsyncThunk(
   "UpdatePortalTour",
   async (
-    payload: { status: PortalTourStatus; last_step: number },
+    payload: { status: PortalTourStatus; last_step: string },
     thunkAPI,
   ) => {
     try {

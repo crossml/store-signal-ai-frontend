@@ -291,11 +291,11 @@ function PortalTourOverlay({ pathname }: { pathname: string | null }) {
       void dispatch(
         UpdatePortalTour({
           status: outcome,
-          last_step: Math.max(index + 1, 0),
+          last_step: step?.id ?? "",
         }),
       );
     },
-    [dispatch, index],
+    [dispatch, step],
   );
 
   const goNext = useCallback(() => {

@@ -118,7 +118,7 @@ export function buildPortalTourSteps(
     {
       id: "welcome",
       title: "Welcome to StoreSignal",
-      body: "A quick look at how to get set up and look after customers. Press Next and we'll take you there.",
+      body: "A quick look at the things you'll do here. Press Next and we'll take you to each one.",
       targets: [],
     },
     ...jobs,
