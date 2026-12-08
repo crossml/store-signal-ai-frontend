@@ -14,8 +14,8 @@ import type {
   KnowledgeCreator,
   KnowledgeSource,
   KnowledgeStatus,
-  KnowledgeType,
 } from "@/redux/api-slice/knowledge-rag-slice";
+import type { ScopeKind } from "@/components/custom/knowledge/knowledge-scope";
 import {
   AI_SCOPE_OPTIONS,
   KNOWLEDGE_STATUS_META,
@@ -28,7 +28,12 @@ export type KnowledgeFilterSelection = {
   source: KnowledgeSource | "";
   status: KnowledgeStatus[];
   aiScope: AIScope[];
-  type: KnowledgeType[];
+  appliesTo: ScopeKind[];
+  /** Chosen in the dropdowns beside the Filter button, one for each ticked
+   * "Specific …" option. None picked means every one of that kind. */
+  productIds: string[];
+  categoryIds: string[];
+  collectionIds: string[];
   /** Ids of the users who added the knowledge. */
   createdBy: string[];
 };
@@ -37,7 +42,10 @@ export const EMPTY_KNOWLEDGE_FILTERS: KnowledgeFilterSelection = {
   source: "",
   status: [],
   aiScope: [],
-  type: [],
+  appliesTo: [],
+  productIds: [],
+  categoryIds: [],
+  collectionIds: [],
   createdBy: [],
 };
 
@@ -46,7 +54,7 @@ export function countActiveKnowledgeFilters(filters: KnowledgeFilterSelection) {
   return (
     filters.status.length +
     filters.aiScope.length +
-    filters.type.length +
+    filters.appliesTo.length +
     filters.createdBy.length
   );
 }
@@ -64,9 +72,11 @@ const AI_SCOPE_FILTER_OPTIONS: Option<AIScope>[] = AI_SCOPE_OPTIONS.map(
   ({ value, label }) => ({ value, label }),
 );
 
-const APPLIES_TO_OPTIONS: Option<KnowledgeType>[] = [
+const APPLIES_TO_OPTIONS: Option<ScopeKind>[] = [
   { value: "general", label: "Whole Store" },
   { value: "product", label: "Specific Products" },
+  { value: "category", label: "Specific Categories" },
+  { value: "collection", label: "Specific Collections" },
 ];
 
 /** Whether two selections tick the same options, whatever the order. */
@@ -79,7 +89,7 @@ function sameSelection(
   return (
     same(a.status, b.status) &&
     same(a.aiScope, b.aiScope) &&
-    same(a.type, b.type) &&
+    same(a.appliesTo, b.appliesTo) &&
     same(a.createdBy, b.createdBy)
   );
 }
@@ -181,7 +191,11 @@ export function KnowledgeFilterPopover({
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 gap-5">
+      <PopoverContent
+        align="start"
+        collisionPadding={8}
+        className="max-h-(--radix-popover-content-available-height) w-80 gap-5"
+      >
         <div className="flex items-center justify-between">
           <h3 className="font-semibold">Filter</h3>
           <button
@@ -189,12 +203,11 @@ export function KnowledgeFilterPopover({
             disabled={activeCount === 0 && draftCount === 0}
             onClick={() => {
               // Clearing needs no Apply: nothing is left to choose.
-              const cleared = {
+              onFiltersChange({
                 ...EMPTY_KNOWLEDGE_FILTERS,
                 source: filters.source,
-              };
-              setDraft(cleared);
-              onFiltersChange(cleared);
+              });
+              setOpen(false);
             }}
             className="text-sm font-medium text-primary hover:underline disabled:pointer-events-none disabled:opacity-50"
           >
@@ -202,32 +215,36 @@ export function KnowledgeFilterPopover({
           </button>
         </div>
 
-        <FilterSection
-          title="Status"
-          options={STATUS_OPTIONS}
-          selected={draft.status}
-          onChange={(status) => setDraft({ ...draft, status })}
-        />
-        <FilterSection
-          title="Used By"
-          options={AI_SCOPE_FILTER_OPTIONS}
-          selected={draft.aiScope}
-          onChange={(aiScope) => setDraft({ ...draft, aiScope })}
-        />
-        <FilterSection
-          title="Applies To"
-          options={APPLIES_TO_OPTIONS}
-          selected={draft.type}
-          onChange={(type) => setDraft({ ...draft, type })}
-        />
-        {creatorOptions.length > 0 && (
+        {/* Scrolls when the screen is too short for every option (a phone), so
+            the buttons below stay in reach. */}
+        <div className="flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain">
           <FilterSection
-            title="Added By"
-            options={creatorOptions}
-            selected={draft.createdBy}
-            onChange={(createdBy) => setDraft({ ...draft, createdBy })}
+            title="Status"
+            options={STATUS_OPTIONS}
+            selected={draft.status}
+            onChange={(status) => setDraft({ ...draft, status })}
           />
-        )}
+          <FilterSection
+            title="Used By"
+            options={AI_SCOPE_FILTER_OPTIONS}
+            selected={draft.aiScope}
+            onChange={(aiScope) => setDraft({ ...draft, aiScope })}
+          />
+          <FilterSection
+            title="Applies To"
+            options={APPLIES_TO_OPTIONS}
+            selected={draft.appliesTo}
+            onChange={(appliesTo) => setDraft({ ...draft, appliesTo })}
+          />
+          {creatorOptions.length > 0 && (
+            <FilterSection
+              title="Added By"
+              options={creatorOptions}
+              selected={draft.createdBy}
+              onChange={(createdBy) => setDraft({ ...draft, createdBy })}
+            />
+          )}
+        </div>
 
         <div className="flex gap-2">
           <Button
