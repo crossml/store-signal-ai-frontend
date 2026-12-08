@@ -56,6 +56,7 @@ export function CreateTicketAction({
         <Button
           size="icon-lg"
           aria-label="Create ticket"
+          data-tour="helpdesk-create"
           className={cn("size-11 rounded-full shadow-md", className)}
           onClick={() => setOpen(true)}
         >
@@ -64,6 +65,7 @@ export function CreateTicketAction({
       ) : (
         <Button
           className={cn("h-10 w-full justify-center text-sm", className)}
+          data-tour="helpdesk-create"
           onClick={() => setOpen(true)}
         >
           <IconPlus data-icon="inline-start" />

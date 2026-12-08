@@ -643,6 +643,8 @@ function TicketListPanel({
         <button
           type="button"
           className="flex min-w-0 items-center gap-1.5 rounded-md text-left"
+          // Holds "Create Ticket" when the left panel is hidden (an iPad).
+          data-tour={withTags ? undefined : "helpdesk-views-menu"}
         >
           <span className="truncate text-xl font-semibold tracking-tight">
             {title}

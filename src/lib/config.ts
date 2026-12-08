@@ -45,6 +45,10 @@ export const ENDPOINTS = {
   verifyToken: () => createAPIUrl("/auth/token/verify/", "django"),
   logout: () => createAPIUrl("/auth/logout/", "django"),
   profile: () => createAPIUrl("/auth/profile/", "django"),
+  // The caller's own portal tour outcome (Django, any role). GET (needs
+  // useBackend) says whether to start the tour on its own; PATCH records
+  // `status` ("completed" | "skipped" | "dismissed") and `last_step`.
+  portalTour: () => "/auth/tour/",
 
   // Password reset (Django, public). Called without the session token: a
   // revoked token on a public endpoint would fail authentication.

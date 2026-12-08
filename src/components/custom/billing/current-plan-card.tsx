@@ -212,6 +212,7 @@ export function CurrentPlanCard({
             <Button
               disabled={!overview.payments_enabled}
               onClick={onChangePlan}
+              data-tour="billing-change-plan"
             >
               {onPaidPlan ? "Change plan" : "Choose a plan"}
             </Button>
@@ -367,7 +368,12 @@ export function CreditsCard({
         ) : null}
 
         <div className="mt-auto flex flex-wrap items-center gap-2">
-          <Button variant="outline" disabled={!canBuy} onClick={onBuyCredits}>
+          <Button
+            variant="outline"
+            disabled={!canBuy}
+            onClick={onBuyCredits}
+            data-tour="billing-buy-credits"
+          >
             Buy credits
           </Button>
           <Button variant="link" size="sm" asChild>
