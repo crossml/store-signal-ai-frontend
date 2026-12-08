@@ -3,13 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { IconLayoutSidebarLeftCollapse, IconPlus } from "@tabler/icons-react";
+import { IconHeadset, IconPlus } from "@tabler/icons-react";
 
 import {
   CreateTicketAction,
   useCanCreateTicket,
 } from "@/components/custom/helpdesk/create-ticket-action";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -139,17 +138,9 @@ export function HelpdeskNavPanel({
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
       {onCollapse ? (
-        <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b px-4">
+        <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
+          <IconHeadset className="size-5" />
           <h2 className="text-lg font-semibold tracking-tight">Help Desk</h2>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            aria-label="Hide Help Desk menu"
-            onClick={onCollapse}
-          >
-            <IconLayoutSidebarLeftCollapse className="size-4" />
-          </Button>
         </header>
       ) : null}
 
