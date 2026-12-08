@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -56,6 +56,8 @@ import {
   countActiveKnowledgeFilters,
   type KnowledgeFilterSelection,
 } from "@/components/custom/knowledge/knowledge-filters";
+import { KnowledgeScopeFilter } from "@/components/custom/knowledge/knowledge-scope-filter";
+import type { ScopeKind } from "@/components/custom/knowledge/knowledge-scope";
 import {
   isKnowledgeItemSelectable,
   KnowledgeList,
@@ -67,14 +69,12 @@ import {
   AI_SCOPE_META,
   isKnowledgeItemEditable,
   KNOWLEDGE_STATUS_META,
-  KNOWLEDGE_TYPE_META,
 } from "@/components/custom/knowledge/knowledge-meta";
 import type {
   AIScope,
   KnowledgeCounts,
   KnowledgeSource,
   KnowledgeStatus,
-  KnowledgeType,
 } from "@/redux/api-slice/knowledge-rag-slice";
 
 const DEFAULT_PAGE_SIZE = 25;
@@ -92,6 +92,21 @@ const SOURCE_TABS: {
   { value: "url", label: "Website Pages", countKey: "urls" },
   { value: "faq", label: "Q&A", countKey: "faqs" },
 ];
+
+const SCOPE_KINDS: ScopeKind[] = [
+  "general",
+  "product",
+  "category",
+  "collection",
+];
+
+/** The "Applies To" options that get their own dropdown, in the order shown,
+ * with the filter that holds each one's picks. */
+const SCOPE_PICKERS = [
+  { kind: "product", key: "productIds" },
+  { kind: "category", key: "categoryIds" },
+  { kind: "collection", key: "collectionIds" },
+] as const;
 
 /** The values of a comma-separated URL param. */
 function splitParam(value: string) {
@@ -147,7 +162,7 @@ export default function KnowledgeLibraryTabContent({
     [isAll, categoryFilter],
   );
 
-  // All list filters live in the URL (?q=&type=&source=&status=&page=&pageSize=)
+  // All list filters live in the URL (?q=&applies_to=&source=&status=&page=…)
   // so a reload, back/forward or a shared link restores the same view.
   const pathname = usePathname() ?? "/knowledge";
   const searchParams = useSearchParams();
@@ -188,10 +203,19 @@ export default function KnowledgeLibraryTabContent({
   const sourceParam = searchParams?.get("source") ?? "";
   // The multi-value filters are comma-separated in the URL; the raw strings
   // are what the list reloads on, since the arrays are new on every render.
-  const typeParam = searchParams?.get("type") ?? "";
+  const appliesToParam = searchParams?.get("applies_to") ?? "";
+  const productIdsParam = searchParams?.get("product_ids") ?? "";
+  const categoryIdsParam = searchParams?.get("category_ids") ?? "";
+  const collectionIdsParam = searchParams?.get("collection_ids") ?? "";
   const statusParam = searchParams?.get("status") ?? "";
   const aiScopeParam = searchParams?.get("ai_scope") ?? "";
   const createdByParam = searchParams?.get("created_by") ?? "";
+  const appliesTo = splitParam(appliesToParam).filter(
+    (value): value is ScopeKind => SCOPE_KINDS.includes(value as ScopeKind),
+  );
+  // Picks count only while their "Applies To" option is ticked.
+  const pickedIds = (kind: ScopeKind, param: string) =>
+    appliesTo.includes(kind) ? splitParam(param) : [];
   const filters: KnowledgeFilterSelection = {
     source: (["file", "url", "faq", "article"].includes(sourceParam)
       ? sourceParam
@@ -202,9 +226,10 @@ export default function KnowledgeLibraryTabContent({
     aiScope: splitParam(aiScopeParam).filter(
       (value): value is AIScope => value in AI_SCOPE_META,
     ),
-    type: splitParam(typeParam).filter(
-      (value): value is KnowledgeType => value in KNOWLEDGE_TYPE_META,
-    ),
+    appliesTo,
+    productIds: pickedIds("product", productIdsParam),
+    categoryIds: pickedIds("category", categoryIdsParam),
+    collectionIds: pickedIds("collection", collectionIdsParam),
     createdBy: splitParam(createdByParam),
   };
 
@@ -259,10 +284,36 @@ export default function KnowledgeLibraryTabContent({
     updateParams({
       status: next.status.join(","),
       ai_scope: next.aiScope.join(","),
-      type: next.type.join(","),
+      applies_to: next.appliesTo.join(","),
+      // Unticking an option drops what was picked for it.
+      product_ids: next.appliesTo.includes("product")
+        ? next.productIds.join(",")
+        : null,
+      category_ids: next.appliesTo.includes("category")
+        ? next.categoryIds.join(",")
+        : null,
+      collection_ids: next.appliesTo.includes("collection")
+        ? next.collectionIds.join(",")
+        : null,
       created_by: next.createdBy.join(","),
       page: null,
     });
+
+  // Picked products, categories and collections belong to one store, so they
+  // are dropped when another store is chosen.
+  const previousStoreCode = useRef(storeCode);
+  useEffect(() => {
+    const previous = previousStoreCode.current;
+    previousStoreCode.current = storeCode;
+    if (!previous || previous === storeCode) return;
+    updateParams({
+      product_ids: null,
+      category_ids: null,
+      collection_ids: null,
+      page: null,
+    });
+  }, [storeCode, updateParams]);
+
   // Debounce so a request isn't fired per keystroke; the settled value is
   // written to the URL, which is the source of truth for the fetch.
   useEffect(() => {
@@ -283,7 +334,10 @@ export default function KnowledgeLibraryTabContent({
         source: filters.source || undefined,
         status: filters.status,
         aiScope: filters.aiScope,
-        type: filters.type,
+        appliesTo: filters.appliesTo,
+        productIds: filters.productIds,
+        categoryIds: filters.categoryIds,
+        collectionIds: filters.collectionIds,
         createdBy: filters.createdBy,
         knowledgeCategory: categoryFilters,
         approvalWaiting,
@@ -300,7 +354,10 @@ export default function KnowledgeLibraryTabContent({
     pageSize,
     debouncedSearch,
     filters.source,
-    typeParam,
+    appliesToParam,
+    productIdsParam,
+    categoryIdsParam,
+    collectionIdsParam,
     statusParam,
     aiScopeParam,
     createdByParam,
@@ -341,7 +398,10 @@ export default function KnowledgeLibraryTabContent({
           source: filters.source || undefined,
           status: filters.status,
           aiScope: filters.aiScope,
-          type: filters.type,
+          appliesTo: filters.appliesTo,
+          productIds: filters.productIds,
+          categoryIds: filters.categoryIds,
+          collectionIds: filters.collectionIds,
           createdBy: filters.createdBy,
           knowledgeCategory: categoryFilters,
           approvalWaiting,
@@ -368,7 +428,10 @@ export default function KnowledgeLibraryTabContent({
     filters.source,
     filters.status,
     filters.aiScope,
-    filters.type,
+    filters.appliesTo,
+    filters.productIds,
+    filters.categoryIds,
+    filters.collectionIds,
     filters.createdBy,
     categoryFilters,
     approvalWaiting,
@@ -587,27 +650,46 @@ export default function KnowledgeLibraryTabContent({
             onFiltersChange={applyFilters}
           />
 
+          {/* On a phone these take a row of their own, so they don't squeeze
+              the search box; wider, they sit in line after Filter. */}
           {hasClearableFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground max-sm:hidden"
-              onClick={() => {
-                setSearchInput("");
-                updateParams({
-                  q: null,
-                  status: null,
-                  ai_scope: null,
-                  type: null,
-                  created_by: null,
-                  page: null,
-                });
-              }}
-            >
-              <IconX />
-              Clear
-            </Button>
+            <div className="flex w-full flex-wrap items-center gap-2 sm:contents">
+              {SCOPE_PICKERS.filter(({ kind }) =>
+                filters.appliesTo.includes(kind),
+              ).map(({ kind, key }) => (
+                <KnowledgeScopeFilter
+                  key={kind}
+                  kind={kind}
+                  storeCode={storeCode}
+                  selected={filters[key]}
+                  onChange={(ids) => applyFilters({ ...filters, [key]: ids })}
+                />
+              ))}
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground"
+                onClick={() => {
+                  setSearchInput("");
+                  updateParams({
+                    q: null,
+                    status: null,
+                    ai_scope: null,
+                    applies_to: null,
+                    product_ids: null,
+                    category_ids: null,
+                    collection_ids: null,
+                    created_by: null,
+                    page: null,
+                  });
+                }}
+              >
+                <IconX />
+                Clear
+              </Button>
+            </div>
           )}
 
           <Button

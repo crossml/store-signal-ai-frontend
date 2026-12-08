@@ -18,6 +18,7 @@ export type Permission =
   | "conversations"
   | "copilot"
   | "knowledge"
+  | "catalog_search"
   | "team_metrics"
   | "ticket_tags"
   | "reassignment"
