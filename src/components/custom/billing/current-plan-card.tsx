@@ -294,54 +294,7 @@ export function CurrentPlanCard({
   );
 }
 
-/** A small circular progress ring with the percentage in the middle. */
-function UsageRing({ percent }: { percent: number }) {
-  const radius = 20;
-  const circumference = 2 * Math.PI * radius;
-  const offset = circumference - (percent / 100) * circumference;
-  return (
-    <svg
-      width="52"
-      height="52"
-      viewBox="0 0 52 52"
-      className="shrink-0"
-      role="img"
-      aria-label={`${percent}% of monthly credits left`}
-    >
-      <circle
-        cx="26"
-        cy="26"
-        r={radius}
-        fill="none"
-        strokeWidth="5"
-        className="stroke-primary/15"
-      />
-      <circle
-        cx="26"
-        cy="26"
-        r={radius}
-        fill="none"
-        strokeWidth="5"
-        strokeLinecap="round"
-        className="stroke-primary"
-        strokeDasharray={circumference}
-        strokeDashoffset={offset}
-        transform="rotate(-90 26 26)"
-      />
-      <text
-        x="26"
-        y="27"
-        textAnchor="middle"
-        dominantBaseline="central"
-        className="fill-foreground text-[11px] font-semibold"
-      >
-        {percent}%
-      </text>
-    </svg>
-  );
-}
-
-/** Credits left, a usage ring and bar, and where to buy more. */
+/** Credits left, a bar of how much of the month's credits is left, and where to buy more. */
 export function CreditsCard({
   credits,
   canBuy,
@@ -354,9 +307,10 @@ export function CreditsCard({
   if (!credits) return <Skeleton className="h-64 rounded-xl" />;
   const monthly = credits.monthly_credits ?? 0;
   // Share of this month's allocation still available (capped for carry-over).
+  // Rounded down, so a month with any credits used never shows as full.
   const percent =
     monthly > 0
-      ? Math.min(100, Math.round((credits.balance / monthly) * 100))
+      ? Math.min(100, Math.floor((credits.balance / monthly) * 100))
       : credits.balance > 0
         ? 100
         : 0;
@@ -372,7 +326,6 @@ export function CreditsCard({
               AI credits
             </Typography>
           </div>
-          {monthly > 0 && <UsageRing percent={percent} />}
         </div>
 
         <div>
@@ -409,8 +362,7 @@ export function CreditsCard({
 
         {monthly > 0 ? (
           <Typography variant="caption" as="p">
-            {formatCredits(credits.balance)} of {monthly.toLocaleString()}{" "}
-            monthly credits left. Paid credits carry forward.
+            Paid credits carry forward.
           </Typography>
         ) : null}
 
