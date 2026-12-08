@@ -131,6 +131,10 @@ export const ENDPOINTS = {
   // GET returns the settings, PATCH updates them.
   storeAllowedIPsSettings: () =>
     createAPIUrl("/store/settings/allowed-ips/", "django"),
+  // Per-store switch for the questions shown on product pages (Django).
+  // GET returns it with the store's platform, PATCH turns it on or off.
+  storeProductFaqSetting: () =>
+    createAPIUrl("/store/settings/product-faq/", "django"),
   // Workflows for a store (Django). GET lists every platform workflow with
   // the store's on/off state; POST turns one on or off.
   storeWorkflows: () => createAPIUrl("/chat/workflows/", "django"),
@@ -646,6 +650,25 @@ export const ENDPOINTS = {
 export const WIDGET_SCRIPT_SRC =
   process.env.NEXT_PUBLIC_WIDGET_SCRIPT_URL || "";
 export const WIDGET_API_BASE = createAPIUrl(undefined, "django");
+
+// Product-page questions block (Shopify only). The widget looks for a div
+// with this id on a product page and fills it with that product's questions.
+export const PRODUCT_FAQ_SNIPPET =
+  '<div id="store-signal-pdp-questions"></div>';
+export const PRODUCT_FAQ_INSTALL_STEPS = [
+  "In your Shopify admin, open Online Store → Themes, then click Customize on your live theme.",
+  "Click the page name at the top (it says Home page) and choose Products → Default product.",
+  "In the left panel, open Product information → Details, click Add block and choose Custom Liquid.",
+  "Copy the snippet and paste it into the Liquid code box.",
+  "Drag the Custom Liquid block to just under Buy buttons, then click Save.",
+  "Open a product on your store. The questions show once the product has them.",
+] as const;
+// Example questions for the Settings preview; real ones are written per product.
+export const PRODUCT_FAQ_PREVIEW_QUESTIONS = [
+  "What material is it made of?",
+  "How should I clean it?",
+  "What comes in the box?",
+] as const;
 
 export const DEFAULT_API_PAGE_SIZE = 15;
 
