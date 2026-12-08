@@ -5,10 +5,8 @@ import { toast } from "sonner";
 import { ENDPOINTS } from "@/lib/config";
 import { axiosInstance } from "../axios-config";
 
-/** How a user left the tour. `exempt` marks accounts older than the tour. */
-export type PortalTourStatus = "completed" | "skipped" | "dismissed" | "exempt";
-/** What the dashboard may record; `exempt` is the backend's own. */
-export type PortalTourOutcome = Exclude<PortalTourStatus, "exempt">;
+/** How a user left the tour. */
+export type PortalTourStatus = "completed" | "skipped" | "dismissed";
 
 /** The stored outcome; empty for a user who has never seen the tour. */
 export type PortalTourData = {
@@ -40,7 +38,7 @@ export const FetchPortalTour = createAsyncThunk(
 export const UpdatePortalTour = createAsyncThunk(
   "UpdatePortalTour",
   async (
-    payload: { status: PortalTourOutcome; last_step: number },
+    payload: { status: PortalTourStatus; last_step: number },
     thunkAPI,
   ) => {
     try {

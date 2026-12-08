@@ -24,7 +24,7 @@ import {
   FetchPortalTour,
   openTour,
   UpdatePortalTour,
-  type PortalTourOutcome,
+  type PortalTourStatus,
 } from "@/redux/api-slice/portal-tour-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 
@@ -40,9 +40,8 @@ const RESOLVE_PAGE_MS = 2500;
  *
  * It starts once the user is past onboarding and the portal has loaded, so
  * it begins on the screen they land on after the setup wizard — not over
- * it — and only when they have no recorded outcome (accounts older than
- * the tour are recorded as `exempt`). Anyone can replay it from the user
- * menu.
+ * it — and only when they have no recorded outcome. Anyone can replay it
+ * from the user menu.
  *
  * Mounted once in the main layout.
  */
@@ -273,7 +272,7 @@ function PortalTourOverlay({ pathname }: { pathname: string | null }) {
   }, [step, measure]);
 
   const finish = useCallback(
-    (outcome: PortalTourOutcome) => {
+    (outcome: PortalTourStatus) => {
       dispatch(closeTour());
       void dispatch(
         UpdatePortalTour({
