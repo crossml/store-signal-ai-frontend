@@ -31,6 +31,22 @@ export type Permission =
  */
 export type PermissionMap = Partial<Record<Permission, "read" | "write">>;
 
+/** A part of the product only some plans include (billing.constants.PlanFeature). */
+export type PlanFeature =
+  | "ai_support_agent"
+  | "workflow_customisation"
+  | "knowledge_testing"
+  | "live_chat"
+  | "ai_copilot"
+  | "sla_policies"
+  | "staff_roles";
+
+/** What the company's plan includes, as Django sent it (Django enforces it). */
+export type PlanFeatureMap = Partial<Record<PlanFeature, boolean>>;
+
+/** For each feature, the smallest plan that has it (null: none on sale). */
+export type PlanUpgradeMap = Partial<Record<PlanFeature, string | null>>;
+
 /** The identity bundle the dashboard carries for tenant routing + access. */
 export type Identity = {
   /** Tenant schema (= company code); null for the platform superuser. */
@@ -41,6 +57,12 @@ export type Identity = {
   role: StaffRole | null;
   /** What the role allows (see `can` in access-rules). */
   permissions: PermissionMap;
+  /** What the company's plan includes (see usePlanFeature). */
+  plan_features: PlanFeatureMap;
+  /** The plan in force; null with no plan (e.g. the trial ended). */
+  plan_name: string | null;
+  /** The plan to upgrade to for each feature (the upgrade page names it). */
+  plan_upgrades: PlanUpgradeMap;
   /** The user's id; an agent sends it to take a ticket for themselves. */
   user_id: number | null;
   /** Staff roles this user may give on the team page (empty: none). */

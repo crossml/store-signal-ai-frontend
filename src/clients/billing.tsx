@@ -42,8 +42,8 @@ import {
   fetchTopUpPacks,
   verifyBillingPayment,
   type CheckoutRequest,
+  type CheckoutResult,
 } from "@/redux/api-slice/billing-slice";
-import { FetchStaff } from "@/redux/api-slice/tenancy-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 
 // Re-read billing this long after an unconfirmed payment (ms), so a webhook
@@ -51,6 +51,42 @@ import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 const RECHECK_AFTER_MS = [4000, 12000];
 // Shopify sends the owner back to this page with this query flag.
 const SHOPIFY_RETURN_PARAM = "shopify_return";
+// A Razorpay approval the backend hasn't confirmed yet (the connection
+// dropped, or the tab closed). Confirming is safe to repeat, so it is sent
+// again on the rechecks and on the next visit; the webhook and the hourly
+// check confirm it anyway, this is only faster.
+const UNCONFIRMED_KEY = "billing:unconfirmed-payment";
+// After this long the backend's own check has long settled it.
+const UNCONFIRMED_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+
+/** Remember (or forget, with null) an approval not confirmed yet. */
+function keepUnconfirmed(result: CheckoutResult | null) {
+  try {
+    if (result) {
+      localStorage.setItem(
+        UNCONFIRMED_KEY,
+        JSON.stringify({ result, savedAt: Date.now() }),
+      );
+    } else {
+      localStorage.removeItem(UNCONFIRMED_KEY);
+    }
+  } catch {
+    // Storage blocked: the webhook and the hourly check still confirm it.
+  }
+}
+
+/** The approval still waiting for confirmation, if any and not too old. */
+function readUnconfirmed(): CheckoutResult | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(UNCONFIRMED_KEY) ?? "null");
+    if (!saved?.result || Date.now() - saved.savedAt > UNCONFIRMED_MAX_AGE_MS) {
+      return null;
+    }
+    return saved.result as CheckoutResult;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Plans & Billing: the current plan, every plan to move to (with what each
@@ -76,15 +112,12 @@ export default function Billing({
   const plans = FetchBillingPlansState.FetchBillingPlansData;
   const packs = FetchTopUpPacksState.FetchTopUpPacksData;
   const overview = FetchBillingOverviewState.FetchBillingOverviewData;
-  const staff = useAppSelector((state) => state.GetTenancyReducer.staff);
 
   // The owner's pick; until then the view follows the cycle they pay on.
   const [pickedCycle, setCycle] = useState<Cycle | null>(null);
   const [target, setTarget] = useState<PlanTarget | null>(null);
   const [packsOpen, setPacksOpen] = useState(false);
-  const [confirm, setConfirm] = useState<"turn_off" | "cancel_change" | null>(
-    null,
-  );
+  const [confirm, setConfirm] = useState(false);
   // Which payment is waiting, e.g. "top_up-3", so only its button spins.
   const [busy, setBusy] = useState<string | null>(null);
   // Set before the first await: a fast double click can't start two payments.
@@ -101,9 +134,30 @@ export default function Billing({
   useEffect(() => {
     refresh();
     dispatch(fetchTopUpPacks());
-    // Staff count drives the "Team members" fact on the plan card.
-    dispatch(FetchStaff());
   }, [dispatch, refresh]);
+
+  /**
+   * Send a remembered approval to the backend again; quietly keeps it for
+   * the next try when this one fails too.
+   */
+  const confirmUnconfirmed = useCallback(async () => {
+    const result = readUnconfirmed();
+    if (!result) return;
+    try {
+      const verified = await dispatch(verifyBillingPayment(result)).unwrap();
+      keepUnconfirmed(null);
+      toast.success(verified.message);
+    } catch {
+      // Still unreachable: the next recheck or visit tries again.
+    } finally {
+      refresh();
+    }
+  }, [dispatch, refresh]);
+
+  // A payment approved on an earlier visit whose confirmation never arrived.
+  useEffect(() => {
+    confirmUnconfirmed();
+  }, [confirmUnconfirmed]);
 
   // Back from Shopify's approval page: have the backend check the charge
   // (never trust the URL), say what happened, then drop the flag so a reload
@@ -124,10 +178,14 @@ export default function Billing({
     );
     dispatch(confirmShopifyReturn())
       .unwrap()
-      .then(({ result, name }) => {
+      .then(({ result, name, starts_on }) => {
         if (result === "paid") {
           toast.success("Approved on Shopify.", {
             description: `${name} is active now.`,
+          });
+        } else if (result === "scheduled" && starts_on) {
+          toast.success("Approved on Shopify.", {
+            description: `${name} starts on ${formatDate(starts_on)}. Until then you keep your current plan.`,
           });
         } else if (result === "pending") {
           toast.info("Shopify hasn't confirmed the charge yet.", {
@@ -178,6 +236,13 @@ export default function Billing({
     try {
       const options = await dispatch(createBillingCheckout(request)).unwrap();
       if (options.provider === "shopify") {
+        // The plan in force simply goes on: nothing to approve.
+        if (options.kept) {
+          toast.success(`You're staying on ${options.description}.`);
+          setTarget(null);
+          refresh();
+          return;
+        }
         // Keep the spinner on while the browser moves to Shopify.
         leaving = true;
         window.location.assign(options.confirmation_url);
@@ -188,7 +253,9 @@ export default function Billing({
       setPacksOpen(false);
       const result = await openRazorpayCheckout(options);
       approvedInRazorpay = true;
+      keepUnconfirmed(result);
       const verified = await dispatch(verifyBillingPayment(result)).unwrap();
+      keepUnconfirmed(null);
       if (verified.result === "needs_review") {
         toast.warning("Payment received, but it needs a manual check.", {
           description: verified.message,
@@ -213,7 +280,9 @@ export default function Billing({
         toast.warning("Payment received. We're still confirming it.", {
           description: "Please don't pay again. This page updates shortly.",
         });
-        RECHECK_AFTER_MS.forEach((delay) => setTimeout(refresh, delay));
+        RECHECK_AFTER_MS.forEach((delay) =>
+          setTimeout(confirmUnconfirmed, delay),
+        );
       } else {
         toast.error("Couldn't start the payment.", { description: message });
       }
@@ -226,7 +295,7 @@ export default function Billing({
     }
   };
 
-  /** Turn off auto-renew, or drop the change waiting to start. */
+  /** Turn off auto-renew; a change waiting to start is dropped too. */
   const stopRenewal = async () => {
     setBusy("cancel");
     try {
@@ -239,8 +308,25 @@ export default function Billing({
       });
     } finally {
       setBusy(null);
-      setConfirm(null);
+      setConfirm(false);
     }
+  };
+
+  /**
+   * Keep the current plan instead of the scheduled change: buy it again to
+   * start when the paid period ends (the backend schedules it), which drops
+   * the change once approved.
+   */
+  const keepCurrentPlan = () => {
+    const keepCycle = currentCycle as Cycle | null;
+    const choice = keepCycle ? currentPlan?.choices?.[keepCycle] : null;
+    if (!currentPlan || !keepCycle || !choice) return;
+    setTarget({
+      plan: currentPlan,
+      cycle: keepCycle,
+      choice,
+      keep: overview?.scheduled_change?.plan.name,
+    });
   };
 
   const scheduled = overview?.scheduled_change;
@@ -264,15 +350,15 @@ export default function Billing({
           credits={credits}
           overview={overview}
           busy={busy !== null}
-          teamUsed={staff.length + 1}
-          teamLimit={currentPlan?.helpdesk_user_limit ?? null}
+          teamUsed={overview?.usage?.team_members}
+          teamLimit={overview?.usage?.team_limit ?? null}
           onChangePlan={() =>
             document
               .getElementById("plans")
               ?.scrollIntoView({ behavior: "smooth", block: "start" })
           }
-          onTurnOff={() => setConfirm("turn_off")}
-          onCancelChange={() => setConfirm("cancel_change")}
+          onTurnOff={() => setConfirm(true)}
+          onKeepPlan={keepCurrentPlan}
         />
         <CreditsCard
           credits={credits}
@@ -316,30 +402,24 @@ export default function Billing({
         onBuy={(amount) => pay({ purpose: "top_up", amount }, "top_up")}
       />
 
-      {/* Turn off auto-renew, or cancel a scheduled change. */}
+      {/* Turn off auto-renew (a scheduled change is dropped too). */}
       <AlertDialog
-        open={confirm !== null}
-        onOpenChange={(open) => !open && busy !== "cancel" && setConfirm(null)}
+        open={confirm}
+        onOpenChange={(open) => !open && busy !== "cancel" && setConfirm(false)}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              {confirm === "cancel_change" && scheduled
-                ? `Cancel the change to ${scheduled.plan.name}?`
-                : "Cancel your plan?"}
-            </AlertDialogTitle>
+            <AlertDialogTitle>Cancel your plan?</AlertDialogTitle>
             <AlertDialogDescription>
-              {confirm === "cancel_change" && scheduled
-                ? `${scheduled.plan.name} won't start on ${formatDate(scheduled.starts_on)}. Your ${credits?.plan?.name ?? "current"} plan still ends on ${overview?.paid_until ? formatDate(overview.paid_until) : "the end of this period"} and does not renew. To keep it after that, renew it from the plans below.`
-                : `Your ${autoRenew?.plan.name ?? "plan"} plan will be cancelled. You keep it until ${
-                    overview?.paid_until
-                      ? formatDate(overview.paid_until)
-                      : "the end of this period"
-                  }, then it won't renew. There is no refund for the current period.${
-                    scheduled?.can_cancel
-                      ? ` The scheduled change to ${scheduled.plan.name} is cancelled too.`
-                      : ""
-                  }`}
+              {`Your ${autoRenew?.plan.name ?? credits?.plan?.name ?? "current"} plan will be cancelled. You keep it until ${
+                overview?.paid_until
+                  ? formatDate(overview.paid_until)
+                  : "the end of this period"
+              }, then it won't renew. There is no refund for the current period.${
+                scheduled?.can_cancel
+                  ? ` The scheduled change to ${scheduled.plan.name} is cancelled too.`
+                  : ""
+              }`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -355,7 +435,7 @@ export default function Billing({
               }}
             >
               {busy === "cancel" && <Spinner className="size-4" />}
-              {confirm === "cancel_change" ? "Cancel change" : "Cancel plan"}
+              Cancel plan
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

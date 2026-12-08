@@ -11,6 +11,7 @@ import { KnowledgeHeadingActions } from "@/components/custom/knowledge/knowledge
 import { KnowledgeStorageCard } from "@/components/custom/knowledge/knowledge-storage-card";
 import { KnowledgeStorageNotice } from "@/components/custom/knowledge/knowledge-storage-notice";
 import { useCan } from "@/hooks/use-can";
+import { usePlanFeature } from "@/hooks/use-plan-feature";
 import { KNOWLEDGE_ALL_ROUTE, KNOWLEDGE_STATUS_POLL_MS } from "@/lib/config";
 import { cn } from "@/lib/utils";
 import {
@@ -28,6 +29,8 @@ import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 export default function KnowledgeOverview() {
   const dispatch = useAppDispatch();
   const canEditKnowledge = useCan("knowledge", { write: true });
+  // The coverage card is on plans with knowledge base testing.
+  const testing = usePlanFeature("knowledge_testing");
   const storeCode = useAppSelector(
     (state) => state.GetStoresReducer.selectedStore,
   );
@@ -110,7 +113,7 @@ export default function KnowledgeOverview() {
           <KnowledgeEmptyState />
         ) : (
           <>
-            {!isEmptyLibrary && <KnowledgeCoverageCard />}
+            {!isEmptyLibrary && testing && <KnowledgeCoverageCard />}
             <Link
               href={`/knowledge/categories/${KNOWLEDGE_ALL_ROUTE}`}
               className="inline-flex items-center gap-1 self-end text-xs font-medium text-primary hover:underline"

@@ -96,7 +96,7 @@ export function CurrentPlanCard({
   teamLimit,
   onChangePlan,
   onTurnOff,
-  onCancelChange,
+  onKeepPlan,
 }: {
   credits: CreditStatus | null;
   overview: BillingOverview | null;
@@ -107,7 +107,8 @@ export function CurrentPlanCard({
   teamLimit?: number | null;
   onChangePlan: () => void;
   onTurnOff: () => void;
-  onCancelChange: () => void;
+  /** Keep the current plan instead of the scheduled change. */
+  onKeepPlan: () => void;
 }) {
   if (!credits || !overview) {
     return <Skeleton className="h-64 rounded-xl desktop:col-span-2" />;
@@ -255,10 +256,10 @@ export function CurrentPlanCard({
                 variant="link"
                 size="sm"
                 className="h-auto p-0 text-inherit underline"
-                disabled={busy}
-                onClick={onCancelChange}
+                disabled={busy || !overview.payments_enabled}
+                onClick={onKeepPlan}
               >
-                Cancel this change
+                Keep {credits.plan?.name}
               </Button>
             ) : (
               <span className="text-xs opacity-80">
@@ -274,7 +275,8 @@ export function CurrentPlanCard({
           </Typography>
         )}
 
-        {autoRenew && !autoRenew.cancel_at_cycle_end && (
+        {((autoRenew && !autoRenew.cancel_at_cycle_end) ||
+          scheduled?.can_cancel) && (
           <div className="flex justify-end">
             <Button
               variant="ghost"
