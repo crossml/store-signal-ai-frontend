@@ -86,6 +86,8 @@ export type StoreWorkflow = {
   also_turns_off: string[];
   /** Codes of the workflows this one needs; turning it on turns them on. */
   also_turns_on: string[];
+  /** The company's plan keeps it off (no AI support agent), whatever the switch says. */
+  plan_locked: boolean;
   /** Whether the store can write its own policy for this workflow. */
   has_policy: boolean;
   /** The store's published policy version; 0 when it never saved one. */

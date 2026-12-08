@@ -129,6 +129,15 @@ async function fetchIdentity(accessToken: string): Promise<Identity | null> {
       role: d.role ?? null,
       permissions:
         d.permissions && typeof d.permissions === "object" ? d.permissions : {},
+      plan_features:
+        d.plan_features && typeof d.plan_features === "object"
+          ? d.plan_features
+          : {},
+      plan_name: typeof d.plan_name === "string" ? d.plan_name : null,
+      plan_upgrades:
+        d.plan_upgrades && typeof d.plan_upgrades === "object"
+          ? d.plan_upgrades
+          : {},
       user_id: typeof d.user_id === "number" ? d.user_id : null,
       managed_roles: Array.isArray(d.managed_roles) ? d.managed_roles : [],
       queue_only: Boolean(d.queue_only),

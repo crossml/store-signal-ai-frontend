@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { format, isMatch, isSameDay, parse } from "date-fns";
+import { format, isMatch, isSameDay, parse, subMonths } from "date-fns";
 import { IconCalendar } from "@tabler/icons-react";
 import type { DateRange } from "react-day-picker";
 
@@ -85,6 +85,7 @@ export function DateRangePicker({
   withTime = false,
   numberOfMonths = 2,
   placeholder = "Pick A Date Range",
+  align = "end",
   className,
 }: {
   from: string;
@@ -98,6 +99,8 @@ export function DateRangePicker({
   numberOfMonths?: 1 | 2;
   /** The button's text while no range is picked (date-only mode). */
   placeholder?: string;
+  /** The button edge the calendar lines up with; "start" opens it rightward. */
+  align?: "start" | "center" | "end";
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -216,7 +219,7 @@ export function DateRangePicker({
           {label}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="end">
+      <PopoverContent className="w-auto p-0" align={align}>
         {withTime ? (
           <div className="grid gap-3 p-4">
             <label className="grid gap-2 text-xs text-muted-foreground">
@@ -248,7 +251,18 @@ export function DateRangePicker({
               mode="range"
               numberOfMonths={numberOfMonths}
               min={1}
-              defaultMonth={draft?.from ?? committed?.from}
+              // Open with the end of the range (or today) in the last month
+              // shown, so the previous and current month appear by default.
+              defaultMonth={subMonths(
+                draft?.to ??
+                  draft?.from ??
+                  committed?.to ??
+                  committed?.from ??
+                  new Date(),
+                numberOfMonths - 1,
+              )}
+              // Neighbouring-month days would highlight the end date twice.
+              showOutsideDays={false}
               selected={draft}
               onSelect={handleSelect}
               disabled={disabled}

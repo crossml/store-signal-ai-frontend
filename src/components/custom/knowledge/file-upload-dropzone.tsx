@@ -21,6 +21,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Typography } from "@/components/ui/typography";
 import { BADGE_TONE_STYLES, type BadgeTone } from "@/lib/badge-tones";
 import {
+  KNOWLEDGE_FILE_ACCEPT,
   KNOWLEDGE_FILE_MAX_PAGES,
   KNOWLEDGE_FILE_MAX_RECORDS,
   KNOWLEDGE_FILE_MAX_SIZE_BYTES,
@@ -267,15 +268,7 @@ export function MultiFileUploadDropzone({
             ref={inputRef}
             type="file"
             multiple
-            accept={
-              ".pdf,.doc,.docx,.jpg,.jpeg,.png,.json,.csv,.xlsx,.xls,.pptx,.odt,.ods," +
-              "application/pdf,application/json,text/csv,image/jpeg,image/png," +
-              "application/vnd.openxmlformats-officedocument.wordprocessingml.document," +
-              "application/msword,application/vnd.oasis.opendocument.text," +
-              "application/vnd.oasis.opendocument.spreadsheet," +
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet," +
-              "application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.presentationml.presentation"
-            }
+            accept={KNOWLEDGE_FILE_ACCEPT}
             className="hidden"
             onChange={(event) => {
               handleFileList(event.target.files);
