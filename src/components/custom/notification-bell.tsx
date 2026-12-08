@@ -247,6 +247,13 @@ export function NotificationBell() {
         .FetchNotificationCountsData,
   );
   const unreadCount = counts.unread;
+  // The ticket loaded in the help desk. Its `?ticket=` in the address bar is
+  // an encrypted token (src/proxy.ts), so the open ticket is known from here.
+  const openTicketId = useAppSelector(
+    (state) =>
+      state.GetSupportTicketsReducer.FetchSupportTicketDetailsState
+        .FetchSupportTicketDetailsData?.id ?? null,
+  );
   const {
     FetchNotificationsIsLoading,
     FetchNotificationsPage,
@@ -328,8 +335,8 @@ export function NotificationBell() {
     const isViewingTicket =
       notification.ticket !== null &&
       window.location.pathname === "/helpdesk" &&
-      new URLSearchParams(window.location.search).get("ticket") ===
-        String(notification.ticket);
+      new URLSearchParams(window.location.search).has("ticket") &&
+      openTicketId === notification.ticket;
     if (!isViewingTicket) {
       toast.custom(
         (id) => (

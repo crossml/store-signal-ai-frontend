@@ -1759,13 +1759,21 @@ function ConversationPanel({
   );
 }
 
-export default function HelpDesk() {
+export default function HelpDesk({
+  linkedTicketId,
+}: {
+  /**
+   * Deep link to one ticket, e.g. from the Live Support detail panel: the
+   * `?ticket=` of the address bar as an id (0 or NaN when there is none). The
+   * address bar itself shows an encrypted token, which the page reads back
+   * on the server (src/app/helpdesk/page.tsx).
+   */
+  linkedTicketId: number;
+}) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
   const activeFilter = searchParams?.get("filter") ?? "";
-  /** Deep link to one ticket, e.g. from the Live Support detail panel. */
-  const linkedTicketId = Number(searchParams?.get("ticket") ?? "");
 
   const dispatch = useAppDispatch();
   const { data: session } = useSession();
@@ -2596,22 +2604,33 @@ export default function HelpDesk() {
   // link and the back button all land on the same ticket. `replace`, not
   // `push`: clicking down a queue should not bury the previous page under
   // twenty history entries.
+  //
+  // The address bar holds the ticket's encrypted token, not its id, so the
+  // comparison uses `linkedTicketId` (that token, read on the server). The id
+  // is written as is: the proxy swaps it for its token on the way, and this
+  // effect then sees the two agree.
   useEffect(() => {
     if (!pathname) return;
 
     const params = new URLSearchParams(searchParams?.toString() ?? "");
-    const current = params.get("ticket");
-    const next = activeTicketId ? String(activeTicketId) : null;
-    if (current === next) return;
+    const current =
+      Number.isInteger(linkedTicketId) && linkedTicketId > 0
+        ? linkedTicketId
+        : null;
+    const next = activeTicketId || null;
+    // An unreadable `?ticket=` with nothing open still gets cleared.
+    if (current === next && (current !== null || !params.has("ticket"))) {
+      return;
+    }
 
-    if (next) params.set("ticket", next);
+    if (next) params.set("ticket", String(next));
     else params.delete("ticket");
 
     const query = params.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, {
       scroll: false,
     });
-  }, [activeTicketId, pathname, router, searchParams]);
+  }, [activeTicketId, linkedTicketId, pathname, router, searchParams]);
 
   useEffect(() => {
     currentActiveSupportTicketIdRef.current = activeTicketId || null;

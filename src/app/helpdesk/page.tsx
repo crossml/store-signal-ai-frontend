@@ -14,10 +14,22 @@ export const metadata = {
   title: "Help Desk",
 };
 
-export default function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ ticket?: string | string[] }>;
+}) {
+  // The address bar carries the ticket as an encrypted token, which only the
+  // server can read. The proxy (src/proxy.ts) has rewritten it back to the
+  // ticket's id for this render, so it is handed down from here.
+  const { ticket } = await searchParams;
+  const linkedTicketId = Number(
+    (Array.isArray(ticket) ? ticket[0] : ticket) ?? "",
+  );
+
   return (
     <Suspense fallback={null}>
-      <HelpDesk />
+      <HelpDesk linkedTicketId={linkedTicketId} />
     </Suspense>
   );
 }
