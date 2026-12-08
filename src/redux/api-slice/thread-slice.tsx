@@ -556,10 +556,15 @@ export const FetchThreads = createAsyncThunk<ThreadsResponse, GetThreadsArgs>(
 
 export const FetchThreadDetails = createAsyncThunk(
   "ThreadDetails",
-  async (threadId: string, thunkAPI) => {
+  async (
+    { threadId, storeCode }: { threadId: string; storeCode: string },
+    thunkAPI,
+  ) => {
     try {
+      // Scoped to the selected store, so another store's thread is not found.
       const response = await axiosInstance.get(
         ENDPOINTS.fetchThreadDetails(threadId),
+        { params: { store_code: storeCode } },
       );
       const data = response.data.data;
 
@@ -734,6 +739,76 @@ export const FetchThreadTagOptions = createAsyncThunk(
       });
 
       return thunkAPI.rejectWithValue(data || "Couldn't fetch tag options.");
+    }
+  },
+);
+
+/**
+ * One customer issue found when the chat closed, and how it ended. The two
+ * message ids point at the customer's question and the reply that settled it
+ * (the last reply when it wasn't settled).
+ */
+export type ThreadResolution = {
+  id: number;
+  query: string;
+  /** The workflow that answered, e.g. "order_status". */
+  resolution_type: string;
+  outcome:
+    | "answer"
+    | "action_done"
+    | "products"
+    | "policy_outcome"
+    | "question_back"
+    | "cannot_help"
+    | "nothing";
+  status: "resolved" | "not_resolved";
+  /** Empty when the issue was not resolved. */
+  resolved_by: "ai" | "agent" | "";
+  resolved_by_name: string | null;
+  first_message: number;
+  answer_message: number | null;
+  answer_text: string | null;
+  customer_turns: number;
+  reason: string;
+  confidence: number;
+  resolved_at: string | null;
+};
+
+export const FetchThreadResolutions = createAsyncThunk(
+  "ThreadResolutions",
+  async (threadId: string, thunkAPI) => {
+    try {
+      const response = await axiosInstance.get(
+        ENDPOINTS.fetchThreadResolutions(threadId),
+        { useBackend: true },
+      );
+      return (response.data?.data ?? []) as ThreadResolution[];
+    } catch {
+      // A side panel: it says it couldn't load, no toast over the page.
+      return thunkAPI.rejectWithValue(null);
+    }
+  },
+);
+
+/** What the AI spent on one chat, in USD, by kind of AI work. */
+export type ThreadAICost = {
+  total_cost: string;
+  calls: number;
+  lines: { feature: string; label: string; calls: number; cost: string }[];
+};
+
+export const FetchThreadAICost = createAsyncThunk(
+  "ThreadAICost",
+  async (threadId: string, thunkAPI) => {
+    try {
+      const response = await axiosInstance.get(
+        ENDPOINTS.fetchThreadAICost(threadId),
+        { useBackend: true },
+      );
+      return (response.data?.data ?? null) as ThreadAICost | null;
+    } catch {
+      // A hidden card: no toast over the page.
+      return thunkAPI.rejectWithValue(null);
     }
   },
 );
@@ -1030,6 +1105,16 @@ const ThreadSlice = createSlice({
       FetchThreadTagOptionsIsError: null as null | string | object | unknown,
       FetchThreadTagOptionsData: [] as ThreadTagOption[],
     },
+    FetchThreadResolutionsState: {
+      FetchThreadResolutionsIsLoading: false,
+      FetchThreadResolutionsIsError: false,
+      FetchThreadResolutionsData: [] as ThreadResolution[],
+    },
+    FetchThreadAICostState: {
+      FetchThreadAICostIsLoading: false,
+      FetchThreadAICostIsError: false,
+      FetchThreadAICostData: null as ThreadAICost | null,
+    },
     FetchAIInsightState: {
       FetchAIInsightIsLoading: false,
       FetchAIInsightIsSuccess: false,
@@ -1123,6 +1208,11 @@ const ThreadSlice = createSlice({
         state.FetchThreadDetailsState.FetchThreadDetailsIsError =
           action.payload;
         state.FetchThreadDetailsState.FetchThreadDetailsIsSuccess = false;
+        // Drop what was held: after a store switch it is this same thread as
+        // the previous store saw it, and keeping it would leave that thread
+        // on screen instead of redirecting on "Invalid thread ID".
+        state.FetchThreadDetailsState.FetchThreadDetailsData =
+          {} as ThreadDetails;
       })
       .addCase(CreateInternalNote.pending, (state) => {
         state.CreateInternalNoteState.CreateInternalNoteIsLoading = true;
@@ -1220,6 +1310,35 @@ const ThreadSlice = createSlice({
         state.FetchThreadTagOptionsState.FetchThreadTagOptionsIsError =
           action.payload;
         state.FetchThreadTagOptionsState.FetchThreadTagOptionsIsSuccess = false;
+      })
+      .addCase(FetchThreadResolutions.pending, (state) => {
+        state.FetchThreadResolutionsState.FetchThreadResolutionsIsLoading = true;
+        state.FetchThreadResolutionsState.FetchThreadResolutionsIsError = false;
+        // Another thread's issues must not show while this one loads.
+        state.FetchThreadResolutionsState.FetchThreadResolutionsData = [];
+      })
+      .addCase(FetchThreadResolutions.fulfilled, (state, action) => {
+        state.FetchThreadResolutionsState.FetchThreadResolutionsIsLoading = false;
+        state.FetchThreadResolutionsState.FetchThreadResolutionsData =
+          action.payload;
+      })
+      .addCase(FetchThreadResolutions.rejected, (state) => {
+        state.FetchThreadResolutionsState.FetchThreadResolutionsIsLoading = false;
+        state.FetchThreadResolutionsState.FetchThreadResolutionsIsError = true;
+      })
+      .addCase(FetchThreadAICost.pending, (state) => {
+        state.FetchThreadAICostState.FetchThreadAICostIsLoading = true;
+        state.FetchThreadAICostState.FetchThreadAICostIsError = false;
+        // Another thread's cost must not show while this one loads.
+        state.FetchThreadAICostState.FetchThreadAICostData = null;
+      })
+      .addCase(FetchThreadAICost.fulfilled, (state, action) => {
+        state.FetchThreadAICostState.FetchThreadAICostIsLoading = false;
+        state.FetchThreadAICostState.FetchThreadAICostData = action.payload;
+      })
+      .addCase(FetchThreadAICost.rejected, (state) => {
+        state.FetchThreadAICostState.FetchThreadAICostIsLoading = false;
+        state.FetchThreadAICostState.FetchThreadAICostIsError = true;
       })
       .addCase(FetchAIInsight.pending, (state) => {
         state.FetchAIInsightState.FetchAIInsightIsLoading = true;

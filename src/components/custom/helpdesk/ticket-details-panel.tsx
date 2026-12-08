@@ -31,7 +31,9 @@ import { toast } from "sonner";
 import { AssigneeSelect } from "@/components/custom/assignee-select";
 import { CustomerAvatar } from "@/components/custom/customer-avatar";
 import { LoadingState } from "@/components/custom/loading-state";
+import { SearchInput } from "@/components/custom/search-input";
 import { TicketCopilotPanel } from "@/components/custom/ticket-copilot-panel";
+import { usePlanFeature } from "@/hooks/use-plan-feature";
 import { useCan } from "@/hooks/use-can";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
@@ -446,9 +448,8 @@ function TagsSection({
     (tag) => tag.name.toLowerCase() === search.toLowerCase(),
   );
   const assigned = (id?: number) => ticket.tags.some((tag) => tag.id === id);
-  // On the phone page a tag comes off by unticking it in Add Tag.
-  const phone = useContext(PhoneLayout);
-  const removable = !isClosed && !phone;
+  // Its cross takes a tag off, as does unticking it in Add Tag.
+  const removable = !isClosed;
 
   return (
     <Section icon={IconTag} title="Tags">
@@ -472,7 +473,13 @@ function TagsSection({
           </span>
         ))}
       </div>
-      <Popover open={isTagPickerOpen} onOpenChange={onTagPickerOpenChange}>
+      {/* Modal: below `xl` the panel is a drawer, which locks scrolling and
+          taps outside itself, and a popover is drawn outside it. */}
+      <Popover
+        modal
+        open={isTagPickerOpen}
+        onOpenChange={onTagPickerOpenChange}
+      >
         <PopoverTrigger asChild>
           <Button
             variant="outline"
@@ -484,18 +491,21 @@ function TagsSection({
             Add Tag
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-72 p-0">
+        {/* No taller than the room on screen: the list shrinks and
+            scrolls instead of running off a phone's bottom edge. */}
+        <PopoverContent
+          align="start"
+          className="max-h-(--radix-popover-content-available-height) w-72 p-0"
+        >
           <div className="p-2">
-            <input
-              autoFocus
+            <SearchInput
               value={tagSearch}
-              onChange={(event) => onTagSearchChange(event.target.value)}
+              onChange={onTagSearchChange}
               placeholder="Search or create a tag"
-              aria-label="Search or create a tag"
-              className="h-9 w-full rounded-md border border-primary/60 bg-background px-3 text-sm outline-none focus:ring-3 focus:ring-primary/20"
+              label="Search or create a tag"
             />
           </div>
-          <div className="max-h-64 overflow-x-hidden overflow-y-auto px-1 pb-1">
+          <div className="max-h-64 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1 pb-1">
             {tagsLoading && !isLoadingMoreTags ? (
               <LoadingState label="Loading tags…" className="py-6" />
             ) : (
@@ -848,8 +858,6 @@ export type TicketDetailsProps = TagProps & {
   staff: StaffMember[];
   canAssign: boolean;
   onAssign: (staffId: number | null) => void;
-  /** Set for a support agent: takes an unassigned ticket for themselves. */
-  onTake?: () => void;
   onLanguageSentimentChange: (payload: {
     language?: TicketLanguage;
     sentiment?: TicketSentiment;
@@ -874,20 +882,11 @@ function AssigneePicker({
   canAssign,
   isClosed,
   onAssign,
-  onTake,
 }: Pick<
   TicketDetailsProps,
-  "ticket" | "staff" | "canAssign" | "isClosed" | "onAssign" | "onTake"
+  "ticket" | "staff" | "canAssign" | "isClosed" | "onAssign"
 >) {
   const assignee = ticket.internal_assignee;
-  // A support agent may only take an unassigned ticket, for themselves.
-  if (!canAssign && onTake && !assignee && !isClosed) {
-    return (
-      <Button size="sm" variant="outline" className="h-8" onClick={onTake}>
-        Take Ticket
-      </Button>
-    );
-  }
   return (
     <AssigneeSelect
       noun="ticket"
@@ -938,6 +937,7 @@ function LanguagePicker({
 
   return (
     <Popover
+      modal
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -955,18 +955,20 @@ function LanguagePicker({
           <MenuChevron hidden={disabled} />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 p-0">
+      {/* Fits the room on screen, keeping the search and the note. */}
+      <PopoverContent
+        align="end"
+        className="max-h-(--radix-popover-content-available-height) w-64 p-0"
+      >
         <div className="p-2">
-          <input
-            autoFocus
+          <SearchInput
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={setSearch}
             placeholder="Search languages"
-            aria-label="Search languages"
-            className="h-9 w-full rounded-md border border-primary/60 bg-background px-3 text-sm outline-none focus:ring-3 focus:ring-primary/20"
+            label="Search languages"
           />
         </div>
-        <div className="max-h-60 overflow-x-hidden overflow-y-auto px-1 pb-1">
+        <div className="max-h-60 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1 pb-1">
           {matches.map((item) => (
             <button
               key={item.code}
@@ -986,6 +988,11 @@ function LanguagePicker({
               ) : null}
             </button>
           ))}
+          {matches.length === 0 ? (
+            <p className="px-2 py-4 text-center text-sm text-muted-foreground">
+              No languages found.
+            </p>
+          ) : null}
         </div>
         <p className="border-t px-3 py-2 text-xs text-muted-foreground">
           {note}
@@ -1088,11 +1095,12 @@ function TicketTab(props: TicketDetailsProps) {
     </FieldRow>
   );
 
-  const assigneeRow = (
+  // Only owners and managers (who can reassign) see the assignee; agents don't.
+  const assigneeRow = props.canAssign ? (
     <FieldRow label="Assignee">
       <AssigneePicker {...props} />
     </FieldRow>
-  );
+  ) : null;
 
   // The newest language change in the activity (newest first), if an agent
   // made one: then the note says who, instead of the AI having detected it.
@@ -1637,7 +1645,9 @@ function PanelTabs({
   ...props
 }: TicketDetailsProps & { closeButton?: boolean; copilotMounted: boolean }) {
   const canUseCopilot = useCan("copilot");
-  const copilot = canUseCopilot ? props.copilot : undefined;
+  // The Copilot tab needs the role and a plan with the AI copilot.
+  const copilotIncluded = usePlanFeature("ai_copilot");
+  const copilot = canUseCopilot && copilotIncluded ? props.copilot : undefined;
   const phone = useContext(PhoneLayout);
 
   return (
@@ -1681,9 +1691,7 @@ function PanelTabs({
             >
               {tab.value === "copilot" ? <IconSparkles /> : null}
               {tab.label}
-              {tab.value === "activity" &&
-              props.activity.length > 0 &&
-              !phone ? (
+              {tab.value === "activity" && props.activity.length > 0 ? (
                 <span className="rounded-full bg-primary/10 px-1.5 text-xs font-semibold text-primary">
                   {props.activity.length}
                 </span>
@@ -1762,7 +1770,13 @@ export function TicketDetailsPanel({
       <aside className="hidden min-h-0 w-[360px] shrink-0 flex-col overflow-hidden border-l bg-background xl:flex 2xl:w-[380px]">
         {/* Copilot runs model calls, so it mounts in the pane or the sheet,
             never both. */}
-        <PanelTabs {...props} copilotMounted={!open} />
+        <PanelTabs
+          {...props}
+          copilotMounted={!open}
+          // The tag picker's open state is shared, so only the panel on
+          // screen gets it; the hidden one would open a second list.
+          isTagPickerOpen={props.isTagPickerOpen && !open}
+        />
       </aside>
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
@@ -1780,7 +1794,12 @@ export function TicketDetailsPanel({
             The ticket&apos;s fields, its customer and its history.
           </SheetDescription>
           <PhoneLayout.Provider value={phone}>
-            <PanelTabs {...props} closeButton copilotMounted={open} />
+            <PanelTabs
+              {...props}
+              closeButton
+              copilotMounted={open}
+              isTagPickerOpen={props.isTagPickerOpen && open}
+            />
           </PhoneLayout.Provider>
         </SheetContent>
       </Sheet>

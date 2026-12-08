@@ -5,6 +5,7 @@ import { isAxiosError } from "axios";
 import { axiosInstance } from "@/redux/axios-config";
 import { ENDPOINTS } from "@/lib/config";
 import { toPaginatedList } from "@/lib/helpers";
+import { bestErrorMessage } from "@/lib/api-errors";
 import { firstMessage } from "@/lib/form-errors";
 import {
   uploadInGroups,
@@ -55,7 +56,24 @@ export type KnowledgeStatus =
 export type KnowledgeFailureReason =
   | "storage_limit"
   | "record_limit"
-  | "no_content";
+  | "no_content"
+  | "entry_too_long"
+  | "unreadable_file"
+  | "duplicate_content"
+  | "temporary_error"
+  | "processing_error";
+
+/** The item a failed item was refused for repeating. */
+export type DuplicateOf = {
+  id: number;
+  title: string;
+  source: KnowledgeSource;
+  /** How much of the matched item (0 to 100) is the same. */
+  percent: number;
+  /** The new item is almost the same text (`same`), is inside the existing one
+   * (`inside`), or holds all of it (`contains`). Absent on older records. */
+  relation?: "same" | "inside" | "contains";
+};
 
 export type AIScope = "sales" | "support" | "social" | "internal";
 
@@ -134,6 +152,15 @@ export type KnowledgeItem = {
   processingError?: string | null;
   /** Why a failed item failed, when known: plan storage full, too many records, or nothing to index. */
   failureReason?: KnowledgeFailureReason;
+  /** For a failed document or page: how many more times it can be tried again
+   * or given a new file or address. At 0 it can only be deleted. */
+  retriesLeft?: number;
+  /** A failed item's earlier content is still stored, so the assistant still
+   * answers from it. */
+  previousVersionLive?: boolean;
+  /** For an item refused as a copy: the item it repeats, and how much of one is
+   * the same as the other (a percentage). */
+  duplicateOf?: DuplicateOf;
   lastProcessedAt?: string | null;
 
   // Google Drive
@@ -272,6 +299,9 @@ type ApiKnowledgeItem = {
   updated_by: { name: string; username: string } | null;
   created_by: { name: string; username: string } | null;
   has_unpublished_changes?: boolean;
+  retries_left?: number | null;
+  previous_version_live?: boolean;
+  duplicate_of?: DuplicateOf | null;
   created_at: string;
   updated_at: string;
 };
@@ -296,6 +326,9 @@ function mapApiKnowledgeItem(api: ApiKnowledgeItem): KnowledgeItem {
     updatedBy: api.updated_by?.name || api.updated_by?.username || undefined,
     createdBy: api.created_by?.name || api.created_by?.username || undefined,
     hasUnpublishedChanges: api.has_unpublished_changes || undefined,
+    retriesLeft: api.retries_left ?? undefined,
+    previousVersionLive: api.previous_version_live || undefined,
+    duplicateOf: api.duplicate_of ?? undefined,
     content: api.content || undefined,
     knowledgeCategories: api.knowledge_categories ?? [],
     products: api.products ?? [],
@@ -320,8 +353,16 @@ type KnowledgeItemWritableInput = {
   question?: string;
   answer?: string;
   url?: string;
-  /** The raw file being uploaded — only present for `source: "file"`. */
+  /** The raw file being uploaded — only present for `source: "file"`. On an
+   * existing item it replaces the document, which is then processed again. */
   file?: File;
+  /** Processes the item again as it is: a website page's same address read
+   * again to pick up changes (the "read this page again" tick), or a failed
+   * document or page tried again. Only for an existing item. */
+  reprocess?: boolean;
+  /** Adds a document or page that failed as a copy of another item anyway, as
+   * it is. */
+  confirmDuplicate?: boolean;
   /** The products, categories and collections an item applies to. Left out
    * of the request when unset, so an edit that doesn't touch them keeps them. */
   productIds?: string[];
@@ -354,6 +395,14 @@ function buildKnowledgeItemPayload(
     (input.knowledgeCategoryIds ?? []).forEach((id) =>
       formData.append("knowledge_categories", String(id)),
     );
+    // The file travels with the rest of the edit, so where it applies goes too.
+    (input.productIds ?? []).forEach((id) => formData.append("products", id));
+    (input.categoryIds ?? []).forEach((id) =>
+      formData.append("categories", id),
+    );
+    (input.collectionIds ?? []).forEach((id) =>
+      formData.append("collections", id),
+    );
     formData.append("file", input.file);
     return formData;
   }
@@ -367,6 +416,8 @@ function buildKnowledgeItemPayload(
     question: input.question,
     answer: input.answer,
     url: input.url,
+    reprocess: input.reprocess,
+    confirm_duplicate: input.confirmDuplicate,
     products: input.productIds,
     categories: input.categoryIds,
     collections: input.collectionIds,
@@ -997,7 +1048,7 @@ export const UpdateKnowledgeItem = createAsyncThunk(
       const response = isAxiosError(error) ? error.response : undefined;
       const data = response?.data;
       toast.error("Couldn't update knowledge.", {
-        description: data?.message || "Please try again later.",
+        description: bestErrorMessage(data, "Please try again later."),
       });
       return thunkAPI.rejectWithValue(data || "Couldn't update knowledge.");
     }
@@ -1064,29 +1115,68 @@ export const DeleteKnowledgeItems = createAsyncThunk(
   },
 );
 
+/** Why a publish was refused as a copy: what to tell the person, and the item
+ * theirs repeats. */
+export type KnowledgeCopyRefusal = { message: string; duplicateOfId: string };
+
+/** Reads such a refusal from a failed publish's response body. */
+export function copyRefusal(
+  envelope: unknown,
+): KnowledgeCopyRefusal | undefined {
+  const fields = (envelope as { data?: Record<string, unknown> } | undefined)
+    ?.data;
+  const duplicateOfId = fields?.duplicate_of;
+  if (typeof duplicateOfId !== "string" || !duplicateOfId) return undefined;
+  return {
+    message: bestErrorMessage(envelope, "This looks like a copy."),
+    duplicateOfId,
+  };
+}
+
 /**
  * Publishes draft knowledge items one after another (there is no bulk
  * endpoint), which queues each for processing; they become "published" once
  * that finishes. Reports once rather than per item. It stops at the first
  * "storage limit reached" answer, since every item after it would get the
  * same one; items it did not publish come back in `failedIds`.
+ *
+ * An article refused as a copy of another item can be published anyway. With
+ * `askAboutCopy`, such a refusal is not reported here but returned in `copy`,
+ * for the caller to ask about and send again with `confirmDuplicate`.
  */
 export const PublishKnowledgeItems = createAsyncThunk(
   "PublishKnowledgeItems",
-  async ({ ids, storeCode }: { ids: string[]; storeCode: string }) => {
+  async ({
+    ids,
+    storeCode,
+    askAboutCopy = false,
+    confirmDuplicate = false,
+  }: {
+    ids: string[];
+    storeCode: string;
+    askAboutCopy?: boolean;
+    confirmDuplicate?: boolean;
+  }) => {
     const publishedIds: string[] = [];
     const failedIds: string[] = [];
     let errorMessage = "";
+    let copy: KnowledgeCopyRefusal | undefined;
 
     for (const [index, id] of ids.entries()) {
       try {
         await axiosInstance.post(
           `${ENDPOINTS.knowledgeItemPublish(Number(id))}?store_code=${storeCode}`,
+          confirmDuplicate ? { confirm_duplicate: true } : undefined,
         );
         publishedIds.push(id);
       } catch (error) {
         const response = isAxiosError(error) ? error.response : undefined;
-        errorMessage ||= response?.data?.message || "";
+        const refusal = copyRefusal(response?.data);
+        if (askAboutCopy && refusal) {
+          copy = refusal;
+          continue;
+        }
+        errorMessage ||= bestErrorMessage(response?.data, "");
         failedIds.push(id);
 
         if (response?.status === 403) {
@@ -1109,7 +1199,7 @@ export const PublishKnowledgeItems = createAsyncThunk(
       );
     }
 
-    return { publishedIds, failedIds };
+    return { publishedIds, failedIds, copy };
   },
 );
 

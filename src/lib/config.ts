@@ -5,11 +5,17 @@ import {
   IconBrandWhatsapp,
 } from "@tabler/icons-react";
 
+import type { KnowledgeFailureReason } from "@/redux/api-slice/knowledge-rag-slice";
+
 const DJANGO_BASE_URL =
   process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:8000";
 const LOCAL_BASE_URL = process.env.NEXT_PUBLIC_FRONTEND_URL || "";
 
 export type APITarget = "django" | "local";
+
+// Shopify's OAuth callback, finished with a session (connect) or without one
+// (install from Shopify).
+const SHOPIFY_OAUTH_CALLBACK_PATH = "/store/shopify/oauth/callback/";
 
 /**
  * Build an API URL against the requested backend.
@@ -88,6 +94,9 @@ export const ENDPOINTS = {
   fetchStoresDirectory: () => "/store/list/",
   // The store's widget key, for showing its embed script after onboarding.
   storeWidgetInit: () => "/store/widget-init/",
+  // Whether a store's widget is live (Shopify app stores: read from the
+  // live theme), for the install steps.
+  storeWidgetStatus: () => "/store/widget-status/",
   // Detail route for one store; PATCH { is_active: false } deactivates it.
   // NOTE: endpoint is still being finalised by the backend dev; adjust the
   // path here once it's confirmed.
@@ -95,9 +104,18 @@ export const ENDPOINTS = {
   // Shopify connect (Django, OAuth). Start returns the consent URL to send
   // the browser to; Shopify then redirects back to this app with
   // code/shop/state/hmac/timestamp, which the callback GET forwards verbatim
-  // (the HMAC covers every param) — no auth header, tenant comes from `state`.
+  // (the HMAC covers every param). The user's token goes with it: only the
+  // user who started a connect may finish it.
+  // Shopify's install page for the public app, built by the backend from
+  // the app's client id (so each environment uses its own app).
+  shopifyInstallLink: () => "/store/shopify/install/link/",
   shopifyOauthStart: () => "/store/shopify/oauth/start/",
-  shopifyOauthCallback: () => "/store/shopify/oauth/callback/",
+  shopifyOauthCallback: () => SHOPIFY_OAUTH_CALLBACK_PATH,
+  // Install from Shopify with no StoreSignal session: public, absolute URLs.
+  shopifyInstallStart: () =>
+    createAPIUrl("/store/shopify/install/start/", "django"),
+  shopifyInstallCallback: () =>
+    createAPIUrl(SHOPIFY_OAUTH_CALLBACK_PATH, "django"),
   // Company onboarding (Django, company admin). GET (needs useBackend) is the
   // step + connected stores with their widget keys; PATCH sets
   // `onboarding_step` to "brand_voice", "completed" or "skipped".
@@ -159,6 +177,28 @@ export const ENDPOINTS = {
   fetchAIUsageCreditDaily: () => "/usage/ai-usage/daily/",
   fetchAIUsageByFeature: () => "/usage/ai-usage/by-feature/",
   fetchCreditStatus: () => "/billing/credits/",
+  // Razorpay plan payments and credit top-ups (Django billing app; owner only).
+  fetchBillingPlans: () => "/billing/plans/",
+  fetchTopUpPacks: () => "/billing/top-up-packs/",
+  fetchBillingOverview: () => "/billing/payments/overview/",
+  fetchPaymentHistory: (
+    page: number,
+    pageSize: number,
+    status?: string,
+    search?: string,
+  ) =>
+    `/billing/payments/history/?page=${page}&page_size=${pageSize}${
+      status ? `&status=${status}` : ""
+    }${search ? `&search=${encodeURIComponent(search)}` : ""}`,
+  createBillingCheckout: () => "/billing/payments/checkout/",
+  verifyBillingPayment: () => "/billing/payments/verify/",
+  cancelAutoRenew: () => "/billing/payments/cancel-auto-renew/",
+  // Back from Shopify's approval page: the backend checks the charges.
+  confirmShopifyReturn: () => "/billing/payments/shopify/return/",
+  retryBillingPayment: (paymentId: number) =>
+    `/billing/payments/${paymentId}/retry/`,
+  fetchPaymentInvoice: (paymentId: number) =>
+    `/billing/payments/${paymentId}/invoice/`,
 
   // Geography (Django Cities Light). Countries is intentionally limited to
   // India by the backend; states and cities are dependent lists.
@@ -181,6 +221,12 @@ export const ENDPOINTS = {
   fetchThreadTagOptions: () => "/analytics/threads/tags",
   fetchAIInsight: (threadId: string) =>
     `/analytics/threads/${threadId}/ai-insights`,
+  // Django: the customer issues judged when the chat closed (SA-542).
+  fetchThreadResolutions: (threadId: string) =>
+    `/analytics/threads/${threadId}/resolutions/`,
+  // Django: what the AI spent on the chat, in USD (hidden cost card).
+  fetchThreadAICost: (threadId: string) =>
+    `/analytics/threads/${threadId}/ai-cost/`,
   // POST — run the AI analysis for an ended thread, on the merchant's request.
   generateAIInsight: (threadId: string) =>
     createAPIUrl(`/analytics/threads/${threadId}/ai-insights/`, "django"),
@@ -784,6 +830,24 @@ export const REGIONAL_SPELLING_CHOICES: readonly DescribedOption[] = [
   },
 ];
 
+// Helper text under each tone slider (keyed by TONE_SLIDERS `key`).
+export const TONE_SLIDER_DESCRIPTIONS: Record<string, string> = {
+  warmth: "Uses the shopper\u2019s name and acknowledges feelings.",
+  formality: "Contractions and everyday words, no jargon.",
+  energy: "Short, upbeat sentences.",
+  playfulness: "Light jokes when the moment allows.",
+  directness: "Suggests rather than tells.",
+};
+
+// Overrides for an option's helper text on the Tone & Style writing rules,
+// keyed `<field>:<value>`. Options not listed fall back to their
+// `description` in the *_CHOICES lists above.
+export const WRITING_RULE_DESCRIPTION_OVERRIDES: Record<string, string> = {
+  "answer_length:thorough":
+    "Full, detailed explanations. Good for sizing and returns questions.",
+  "emoji_policy:free": "Whenever it feels natural.",
+};
+
 // Mirrors `onboarding_step` on the session user (Django user_context), in
 // the order the user walks through them.
 export const ONBOARDING_STEPS = [
@@ -800,6 +864,13 @@ export type OnboardingStep = (typeof ONBOARDING_STEPS)[number]["value"];
 // Where the widget embed code goes, per platform, shown as numbered steps
 // beside the snippet.
 export const WIDGET_INSTALL_STEPS = {
+  // Stores on the StoreSignal Shopify app: the chat is a theme app embed.
+  shopifyEmbed: [
+    "Click Open Theme Editor. Shopify opens your live theme with the StoreSignal chat switched on.",
+    "Check that the chat bubble shows in the preview, then click Save.",
+    "Come back to this tab. It shows Live once the chat is on.",
+  ],
+  // Stores on their own custom Shopify app (connected before the public app).
   shopify: [
     "In your Shopify admin, open Online Store → Themes.",
     "On your live theme, choose Edit code.",
@@ -826,7 +897,7 @@ export const STORE_PLATFORMS = [
     label: "Shopify",
     icon: "/shopify.svg",
     description:
-      "Connect with your store alias. We'll send you to Shopify to authorize access.",
+      "Install the StoreSignal app on your Shopify store. You'll come back here when it's done.",
   },
   // Magento is commented out until its connect flow ships.
   // {
@@ -840,15 +911,19 @@ export const STORE_PLATFORMS = [
 
 export type StorePlatform = (typeof STORE_PLATFORMS)[number]["value"];
 
-// Same formats the backend's ShopifyOAuthStartSerializer enforces: the client
-// ID is 32 hex chars; the secret is shpss_ + 32 hex chars, or 32 hex chars
-// in the legacy format.
-export const SHOPIFY_CLIENT_ID_RE = /^[0-9a-fA-F]{32}$/;
-export const SHOPIFY_CLIENT_SECRET_RE =
-  /^(shpss_[0-9a-fA-F]{32}|[0-9a-fA-F]{32})$/;
-// Longest value each accepts, so the inputs stop taking characters there.
-export const SHOPIFY_CLIENT_ID_MAX_LENGTH = 32;
-export const SHOPIFY_CLIENT_SECRET_MAX_LENGTH = 38;
+// The signed params Shopify adds when it opens our app after an install (or
+// from the Shopify admin). No `code` among them, unlike the OAuth return.
+export const SHOPIFY_LAUNCH_PARAMS = ["shop", "timestamp", "hmac"] as const;
+
+// How long Shopify's signature on a launch is accepted (the backend's
+// SHOPIFY_LAUNCH_MAX_AGE_SECONDS).
+export const SHOPIFY_LAUNCH_MAX_AGE_SECONDS = 600;
+// Our clock may run a little behind Shopify's (backend allows the same).
+export const SHOPIFY_LAUNCH_CLOCK_SKEW_SECONDS = 60;
+
+// sessionStorage flag: the install started from Settings → Stores, so the
+// connect that follows returns there instead of to onboarding.
+export const SHOPIFY_INSTALL_FROM_SETTINGS_KEY = "shopifyInstallFromSettings";
 
 // Signup field limits, the same as the backend's register serializers; the
 // inputs stop taking characters there.
@@ -860,9 +935,39 @@ export const SIGNUP_EMAIL_MAX_LENGTH = 254;
 // stop taking characters there.
 export const AGENT_NAME_MAX_LENGTH = 100;
 
+// The rest of the persona's limits. The inputs stop taking characters there
+// too. The server allows more (role and sign-off 255, backstory unlimited),
+// so these are the stricter of the two.
+export const AGENT_ROLE_MAX_LENGTH = 200;
+export const AGENT_BACKSTORY_MAX_LENGTH = 500;
+export const AGENT_EMAIL_SIGNATURE_MAX_LENGTH = 30;
+
+// The subject and description inputs stop taking characters at the maximum.
+export const TICKET_SUBJECT_MIN_LENGTH = 3;
+export const TICKET_SUBJECT_MAX_LENGTH = 100;
+export const TICKET_DESCRIPTION_MIN_LENGTH = 10;
+export const TICKET_DESCRIPTION_MAX_LENGTH = 500;
+
+// At least one letter, in any script: a ticket subject or description made
+// only of digits and symbols says nothing.
+export const HAS_LETTER = /\p{L}/u;
+
+// Most characters in a Help Desk reply or internal note, not counting
+// formatting. The composer stops typing at it; the backend takes any length.
+export const TICKET_REPLY_MAX_LENGTH = 1000;
+
 // sessionStorage flag set right before the hop to Shopify and cleared when
 // Shopify sends the user back; still set means they came back on their own.
 export const SHOPIFY_OAUTH_PENDING_KEY = "shopifyOauthPending";
+
+// sessionStorage flag set right before a logged-out install leaves for
+// Shopify's authorize page; still set on the login page means they came back
+// without finishing.
+export const SHOPIFY_INSTALL_PENDING_KEY = "shopifyInstallPending";
+
+// sessionStorage copy of a launch being connected by a logged-in user: when
+// their session runs out mid-connect, the login page picks it up.
+export const SHOPIFY_PENDING_LAUNCH_KEY = "shopifyPendingLaunch";
 
 export const SocialAIPlatformOptions: {
   readonly [key: string]: { label: string; icon: Icon; color: string };
@@ -1036,6 +1141,27 @@ export const KNOWLEDGE_FILE_MAX_RECORDS = 5000;
 export const KNOWLEDGE_URL_MAX_LENGTH = 2048;
 // How long the pages field waits after typing stops before it is read.
 export const KNOWLEDGE_URL_INPUT_DELAY_MS = 500;
+// The file types the backend accepts for a document, as an `<input accept>`
+// value: the extensions, then their MIME types.
+export const KNOWLEDGE_FILE_ACCEPT =
+  ".pdf,.doc,.docx,.jpg,.jpeg,.png,.json,.csv,.xlsx,.xls,.pptx,.odt,.ods," +
+  "application/pdf,application/json,text/csv,image/jpeg,image/png," +
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document," +
+  "application/msword,application/vnd.oasis.opendocument.text," +
+  "application/vnd.oasis.opendocument.spreadsheet," +
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet," +
+  "application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.presentationml.presentation";
+// Failures that trying a failed document or page again can get past: the
+// service was down, the cause is not known, or the store was out of vector
+// storage (which the person can free up). The others come from the file or
+// page itself, so it has to change instead.
+export const KNOWLEDGE_RETRYABLE_FAILURES: readonly KnowledgeFailureReason[] = [
+  "temporary_error",
+  "processing_error",
+  "storage_limit",
+];
+// The Add Knowledge page.
+export const KNOWLEDGE_NEW_HREF = "/knowledge/new";
 
 // What knowledge filed under no knowledge category is called, and what its card
 // says about it.

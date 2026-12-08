@@ -1,6 +1,9 @@
 import type { ComponentProps } from "react";
 
-import { MessagePan } from "@/components/custom/message-pan";
+import {
+  MessagePan,
+  type MessageHighlight,
+} from "@/components/custom/message-pan";
 import { LoadingState } from "@/components/custom/loading-state";
 import { ThreadCard } from "@/components/custom/thread-card";
 import type { ThreadMessage } from "@/redux/api-slice/thread-slice";
@@ -15,6 +18,7 @@ export function ConversationTranscript({
   customerName,
   closedAt,
   closedCartItemCount,
+  highlight,
 }: {
   messages: ThreadMessage[];
   totalMessages?: number;
@@ -23,6 +27,8 @@ export function ConversationTranscript({
   customerName: string;
   closedAt: MessagePanProps["closedAt"];
   closedCartItemCount: number;
+  /** A resolution's question and answer to mark (Resolutions card). */
+  highlight?: MessageHighlight | null;
 }) {
   return (
     <ThreadCard
@@ -45,6 +51,7 @@ export function ConversationTranscript({
             customerName={customerName}
             closedAt={closedAt}
             closedCartItemCount={closedCartItemCount}
+            highlight={highlight}
           />
         </div>
       ) : (

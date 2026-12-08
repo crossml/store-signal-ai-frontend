@@ -1,0 +1,125 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
+import { IconArrowLeft, IconCrown, IconSparkles } from "@tabler/icons-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { usePlanFeature } from "@/hooks/use-plan-feature";
+import type { PlanFeature } from "@/lib/tenant-types";
+
+/** How each plan feature is named on the "upgrade required" page. */
+export const PLAN_FEATURE_LABELS: Record<PlanFeature, string> = {
+  ai_support_agent: "The AI support agent",
+  workflow_customisation: "Customising workflows",
+  knowledge_testing: "Knowledge base testing",
+  live_chat: "Live chat",
+  ai_copilot: "The AI copilot",
+  sla_policies: "SLA policies",
+  staff_roles: "Staff roles",
+};
+
+/**
+ * Shows its page only when the company's plan includes `feature`; otherwise
+ * the "upgrade required" page. Django refuses the page's calls anyway; this
+ * avoids a screen whose every call fails.
+ */
+export function PlanGate({
+  feature,
+  children,
+}: {
+  feature: PlanFeature;
+  children: React.ReactNode;
+}) {
+  const included = usePlanFeature(feature);
+  if (included) return <>{children}</>;
+  return <UpgradeRequired feature={feature} />;
+}
+
+/**
+ * The page for a feature the company's plan doesn't include (same design as
+ * Access denied and Page not found): names the feature and the smallest plan
+ * that has it, links to the plans, and shows the plan in force. Nothing is
+ * deleted; the data waits for an upgrade.
+ */
+export function UpgradeRequired({ feature }: { feature: PlanFeature }) {
+  const router = useRouter();
+  const { data: session } = useSession();
+  const planName = session?.user?.plan_name ?? null;
+  const upgradeTo = session?.user?.plan_upgrades?.[feature] ?? null;
+  const label = PLAN_FEATURE_LABELS[feature];
+
+  // A page opened in a new tab has nothing to go back to.
+  const goBack = () =>
+    window.history.length > 1 ? router.back() : router.push("/");
+
+  return (
+    <div className="flex flex-1 flex-col items-center justify-start px-4 pt-6 pb-12 sm:min-h-[70vh] sm:justify-center sm:pt-12">
+      <div className="flex w-full max-w-[560px] flex-col items-center gap-7 text-center">
+        <div className="flex size-24 items-center justify-center rounded-full bg-primary/5 sm:size-30">
+          <div className="flex size-16 items-center justify-center rounded-full bg-primary/10 sm:size-22">
+            <IconSparkles
+              className="size-6 text-primary sm:size-8"
+              aria-hidden
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-col items-center gap-2.5">
+          <p className="text-xs leading-4 font-semibold tracking-[0.6px] text-primary uppercase">
+            Upgrade Required
+          </p>
+          <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.5px] text-foreground sm:text-3xl sm:leading-[38px]">
+            {upgradeTo
+              ? `Upgrade to ${upgradeTo} to use this`
+              : "Your plan doesn't include this"}
+          </h1>
+          <p className="text-sm leading-[22px] text-muted-foreground sm:text-[15px]">
+            <span className="font-semibold text-foreground">{label}</span>{" "}
+            {planName ? (
+              <>
+                isn&apos;t part of your{" "}
+                <span className="font-semibold text-foreground">
+                  {planName}
+                </span>{" "}
+                plan
+              </>
+            ) : (
+              <>needs an active plan</>
+            )}
+            {upgradeTo ? ` and comes with ${upgradeTo} and above` : ""}. Nothing
+            is deleted: everything is here when you upgrade.
+          </p>
+        </div>
+
+        {/* Stacked full width on a phone, side by side from tablet up. */}
+        <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+          <Button asChild className="w-full sm:w-auto">
+            <Link href="/settings/billing">
+              <IconCrown data-icon="inline-start" />
+              See Plans
+            </Link>
+          </Button>
+          <Button
+            variant="outline"
+            className="w-full sm:w-auto"
+            onClick={goBack}
+          >
+            <IconArrowLeft data-icon="inline-start" />
+            Go Back
+          </Button>
+        </div>
+
+        <div className="flex max-w-full items-center gap-2 rounded-full border bg-background py-1.5 pr-2 pl-3 text-xs text-muted-foreground">
+          <IconCrown className="size-3.5 shrink-0" aria-hidden />
+          <span>Your plan</span>
+          <Badge variant="secondary" className="shrink-0">
+            {planName ?? "No active plan"}
+          </Badge>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -34,6 +34,7 @@ import {
   CopilotMessageRate,
   FetchCopilotConversation,
 } from "@/redux/api-slice/support-ticket-slice";
+import { usePlanFeature } from "@/hooks/use-plan-feature";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { cn } from "@/lib/utils";
 
@@ -70,20 +71,29 @@ function toneBadge(tone: BadgeTone) {
  *
  * `refreshKey` changes when the ticket's status does, so the panel reloads
  * and shows or hides the resolved-ticket notice. The server decides whether
- * an action runs; the buttons are always available otherwise.
+ * an action runs; the buttons are always available otherwise. Shown only on
+ * a plan with the AI copilot.
  */
-export function TicketCopilotPanel({
-  storeCode,
-  ticketId,
-  refreshKey,
-  onInsertDraft,
-}: {
+export function TicketCopilotPanel(props: CopilotPanelProps) {
+  const included = usePlanFeature("ai_copilot");
+  return included ? <CopilotPanel {...props} /> : null;
+}
+
+type CopilotPanelProps = {
   storeCode: string;
   ticketId: number;
   refreshKey: string;
   /** Put the draft in the reply editor. Copilot never sends anything. */
   onInsertDraft: (text: string) => void;
-}) {
+};
+
+/** The copilot panel itself (see TicketCopilotPanel). */
+function CopilotPanel({
+  storeCode,
+  ticketId,
+  refreshKey,
+  onInsertDraft,
+}: CopilotPanelProps) {
   const dispatch = useAppDispatch();
   const { FetchCopilotConversationIsError, FetchCopilotConversationData } =
     useAppSelector(

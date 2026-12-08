@@ -2,6 +2,7 @@ import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 
+import { bestErrorMessage, errorEnvelope } from "@/lib/api-errors";
 import { ENDPOINTS } from "@/lib/config";
 import { axiosInstance } from "../axios-config";
 
@@ -28,6 +29,9 @@ export type OnboardingStore = {
   name: string;
   platform: string;
   widget_key: string;
+  /** Theme editor link that switches on the chat embed; set only for
+   * stores on the StoreSignal Shopify app, which need no pasted snippet. */
+  embed_url: string | null;
 };
 
 /** What the dashboard may set the step to; the backend owns the rest. */
@@ -80,44 +84,77 @@ export const UpdateOnboardingStep = createAsyncThunk(
   },
 );
 
-export const StartShopifyOauth = createAsyncThunk(
+/** Shopify's install page for the public app (the backend builds it). */
+export const GetShopifyInstallLink = createAsyncThunk<string, void>(
+  "GetShopifyInstallLink",
+  async (_, thunkAPI) => {
+    try {
+      const response = await axiosInstance.get(ENDPOINTS.shopifyInstallLink(), {
+        useBackend: true,
+      });
+      return response.data.data.install_url as string;
+    } catch (error) {
+      const response = isAxiosError(error) ? error.response : undefined;
+      // A 401 signs the user out (axios interceptor); no error toast then.
+      if (response?.status !== 401) {
+        toast.error("Couldn't open Shopify", {
+          description: bestErrorMessage(
+            errorEnvelope(error),
+            "Please try again in a minute.",
+          ),
+        });
+      }
+      return thunkAPI.rejectWithValue(response?.status);
+    }
+  },
+);
+
+export const StartShopifyOauth = createAsyncThunk<
+  { authorize_url: string | null },
+  { launch: Record<string, string>; redirectToSetting?: boolean },
+  // The HTTP status tells the caller whether the session ran out (401).
+  { rejectValue: { status?: number; message?: string } }
+>(
   "StartShopifyOauth",
   async (
     {
-      storeUrl,
-      clientId,
-      clientSecret,
+      launch,
       redirectToSetting = false,
     }: {
-      /** https://{alias}.myshopify.com */
-      storeUrl: string;
-      /** Client ID and secret of the store's own Shopify app. */
-      clientId: string;
-      clientSecret: string;
-      /** True only from Settings → Stores: Shopify then sends the user back
-       * to /settings/store, and a never-finished onboarding is marked
-       * completed instead of advancing to go-live. */
+      /** The signed query Shopify opened our app with after the install
+       * (shop, timestamp, host, hmac...), forwarded untouched: the backend
+       * verifies its HMAC to trust the shop. */
+      launch: Record<string, string>;
+      /** True when the install started from Settings → Stores: Shopify then
+       * sends the user back to /settings/store, and a never-finished
+       * onboarding is marked completed instead of advancing to go-live. */
       redirectToSetting?: boolean;
     },
     thunkAPI,
   ) => {
     try {
       const response = await axiosInstance.post(ENDPOINTS.shopifyOauthStart(), {
-        store_url: storeUrl,
-        client_id: clientId,
-        client_secret: clientSecret,
+        launch,
         ...(redirectToSetting && { redirect_to_setting: true }),
       });
-      return response.data.data as { authorize_url: string };
+      // authorize_url is null when the store is already live on the public
+      // app (opened from the Shopify admin): nothing to connect.
+      return response.data.data as { authorize_url: string | null };
     } catch (error) {
       const response = isAxiosError(error) ? error.response : undefined;
-      const data = response?.data;
-      toast.error("Couldn't start the Shopify connection", {
-        description: data?.message || "Please try again later.",
-      });
-      return thunkAPI.rejectWithValue(
-        data || "Couldn't start the Shopify connection",
+      const message = bestErrorMessage(
+        errorEnvelope(error),
+        "Please try again later.",
       );
+      // A 401 signs the user out (axios interceptor); no error toast then.
+      if (response?.status !== 401) {
+        // A launch that fails its signature or is too old says so in a
+        // field error, which bestErrorMessage prefers.
+        toast.error("Couldn't start the Shopify connection", {
+          description: message,
+        });
+      }
+      return thunkAPI.rejectWithValue({ status: response?.status, message });
     }
   },
 );
@@ -236,9 +273,12 @@ const OnboardingSlice = createSlice({
         state.StartShopifyOauthState.StartShopifyOauthIsSuccess = false;
         state.StartShopifyOauthState.StartShopifyOauthIsError = null;
       })
-      .addCase(StartShopifyOauth.fulfilled, (state) => {
-        // Loading stays true on purpose: the browser is about to leave for
-        // Shopify, and flipping the button back would invite a second click.
+      .addCase(StartShopifyOauth.fulfilled, (state, action) => {
+        // Loading stays true on purpose when the browser is about to leave
+        // for Shopify, so the "Finishing" state holds until it does. An
+        // already-connected store goes nowhere, so it ends here.
+        state.StartShopifyOauthState.StartShopifyOauthIsLoading =
+          !!action.payload.authorize_url;
         state.StartShopifyOauthState.StartShopifyOauthIsSuccess = true;
       })
       .addCase(StartShopifyOauth.rejected, (state, action) => {

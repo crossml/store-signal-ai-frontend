@@ -2033,34 +2033,6 @@ export const quickLink = pgTable(
   ],
 );
 
-export const otpStore = pgTable("otp_store", {
-  // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-  id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity({
-    name: "otp_store_id_seq",
-    startWith: 1,
-    increment: 1,
-    minValue: 1,
-    maxValue: 9223372036854775807,
-    cache: 1,
-  }),
-  threadId: varchar("thread_id", { length: 150 }),
-  email: varchar({ length: 254 }).notNull(),
-  otp: varchar({ length: 6 }).notNull(),
-  isVerified: boolean("is_verified").notNull(),
-  createdAt: timestamp("created_at", {
-    withTimezone: true,
-    mode: "string",
-  }).notNull(),
-  updatedAt: timestamp("updated_at", {
-    withTimezone: true,
-    mode: "string",
-  }).notNull(),
-  expiresAt: timestamp("expires_at", {
-    withTimezone: true,
-    mode: "string",
-  }).notNull(),
-});
-
 export const store = pgTable(
   "store",
   {
@@ -2106,6 +2078,10 @@ export const store = pgTable(
     knowledgeScanStatus: varchar("knowledge_scan_status", {
       length: 10,
     }).notNull(),
+    appUninstalledAt: timestamp("app_uninstalled_at", {
+      withTimezone: true,
+      mode: "string",
+    }),
   },
   (table) => [
     index("store_code_5512d74c_like").using(
@@ -2125,6 +2101,34 @@ export const store = pgTable(
     check("store_vector_storage_used_check", sql`vector_storage_used >= 0`),
   ],
 );
+
+export const otpStore = pgTable("otp_store", {
+  // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+  id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity({
+    name: "otp_store_id_seq",
+    startWith: 1,
+    increment: 1,
+    minValue: 1,
+    maxValue: 9223372036854775807,
+    cache: 1,
+  }),
+  threadId: varchar("thread_id", { length: 150 }),
+  email: varchar({ length: 254 }).notNull(),
+  otp: varchar({ length: 6 }).notNull(),
+  isVerified: boolean("is_verified").notNull(),
+  createdAt: timestamp("created_at", {
+    withTimezone: true,
+    mode: "string",
+  }).notNull(),
+  updatedAt: timestamp("updated_at", {
+    withTimezone: true,
+    mode: "string",
+  }).notNull(),
+  expiresAt: timestamp("expires_at", {
+    withTimezone: true,
+    mode: "string",
+  }).notNull(),
+});
 
 export const chatbotWidgetCustomization = pgTable(
   "chatbot_widget_customization",
@@ -2164,6 +2168,110 @@ export const chatbotWidgetCustomization = pgTable(
       name: "chatbot_widget_customization_store_id_c92a0380_fk_store_id",
     }),
     unique("chatbot_widget_customization_store_id_key").on(table.storeId),
+  ],
+);
+
+export const chatThread = pgTable(
+  "chat_thread",
+  {
+    id: uuid().primaryKey().notNull(),
+    name: varchar({ length: 255 }),
+    isActive: boolean("is_active").notNull(),
+    followupLevel: integer("followup_level").notNull(),
+    createdAt: timestamp("created_at", {
+      withTimezone: true,
+      mode: "string",
+    }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true, mode: "string" }),
+    updatedAt: timestamp("updated_at", {
+      withTimezone: true,
+      mode: "string",
+    }).notNull(),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    customerId: bigint("customer_id", { mode: "number" }),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    storeId: bigint("store_id", { mode: "number" }).notNull(),
+    externalId: varchar("external_id", { length: 255 }),
+    source: varchar({ length: 20 }).notNull(),
+    chatHandler: varchar("chat_handler", { length: 10 }).notNull(),
+    chatHandlerUserId: integer("chat_handler_user_id"),
+    aiResponding: boolean("ai_responding").notNull(),
+    escalationTime: timestamp("escalation_time", {
+      withTimezone: true,
+      mode: "string",
+    }),
+    needEscalation: boolean("need_escalation").notNull(),
+    closeReason: varchar("close_reason", { length: 20 }),
+    closedById: integer("closed_by_id"),
+    closedByType: varchar("closed_by_type", { length: 10 }),
+    customerSegment: varchar("customer_segment", { length: 20 }).notNull(),
+  },
+  (table) => [
+    index("chat_thread_chat_handler_44f4c9ad").using(
+      "btree",
+      table.chatHandler.asc().nullsLast().op("text_ops"),
+    ),
+    index("chat_thread_chat_handler_44f4c9ad_like").using(
+      "btree",
+      table.chatHandler.asc().nullsLast().op("varchar_pattern_ops"),
+    ),
+    index("chat_thread_chat_handler_user_id_b6c39021").using(
+      "btree",
+      table.chatHandlerUserId.asc().nullsLast().op("int4_ops"),
+    ),
+    index("chat_thread_close_reason_35647e41").using(
+      "btree",
+      table.closeReason.asc().nullsLast().op("text_ops"),
+    ),
+    index("chat_thread_close_reason_35647e41_like").using(
+      "btree",
+      table.closeReason.asc().nullsLast().op("varchar_pattern_ops"),
+    ),
+    index("chat_thread_closed_by_id_bc9b3723").using(
+      "btree",
+      table.closedById.asc().nullsLast().op("int4_ops"),
+    ),
+    index("chat_thread_closed_by_type_e3e64760").using(
+      "btree",
+      table.closedByType.asc().nullsLast().op("text_ops"),
+    ),
+    index("chat_thread_closed_by_type_e3e64760_like").using(
+      "btree",
+      table.closedByType.asc().nullsLast().op("varchar_pattern_ops"),
+    ),
+    index("chat_thread_customer_id_31f2879e").using(
+      "btree",
+      table.customerId.asc().nullsLast().op("int8_ops"),
+    ),
+    index("chat_thread_external_id_781a6db4").using(
+      "btree",
+      table.externalId.asc().nullsLast().op("text_ops"),
+    ),
+    index("chat_thread_external_id_781a6db4_like").using(
+      "btree",
+      table.externalId.asc().nullsLast().op("varchar_pattern_ops"),
+    ),
+    index("chat_thread_store_id_b856f451").using(
+      "btree",
+      table.storeId.asc().nullsLast().op("int8_ops"),
+    ),
+    uniqueIndex("uniq_store_external_thread")
+      .using(
+        "btree",
+        table.storeId.asc().nullsLast().op("text_ops"),
+        table.externalId.asc().nullsLast().op("text_ops"),
+      )
+      .where(sql`(external_id IS NOT NULL)`),
+    foreignKey({
+      columns: [table.customerId],
+      foreignColumns: [chatCustomer.id],
+      name: "chat_thread_customer_id_31f2879e_fk_chat_customer_id",
+    }),
+    foreignKey({
+      columns: [table.storeId],
+      foreignColumns: [store.id],
+      name: "chat_thread_store_id_b856f451_fk_store_id",
+    }),
   ],
 );
 
@@ -2310,110 +2418,6 @@ export const chatbotFeedback = pgTable(
       columns: [table.threadId],
       foreignColumns: [chatThread.id],
       name: "chatbot_feedback_thread_id_e45b9eb9_fk_chat_thread_id",
-    }),
-  ],
-);
-
-export const chatThread = pgTable(
-  "chat_thread",
-  {
-    id: uuid().primaryKey().notNull(),
-    name: varchar({ length: 255 }),
-    isActive: boolean("is_active").notNull(),
-    followupLevel: integer("followup_level").notNull(),
-    createdAt: timestamp("created_at", {
-      withTimezone: true,
-      mode: "string",
-    }).notNull(),
-    endedAt: timestamp("ended_at", { withTimezone: true, mode: "string" }),
-    updatedAt: timestamp("updated_at", {
-      withTimezone: true,
-      mode: "string",
-    }).notNull(),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    customerId: bigint("customer_id", { mode: "number" }),
-    customerSegment: varchar("customer_segment", { length: 20 }).notNull(),
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    storeId: bigint("store_id", { mode: "number" }).notNull(),
-    externalId: varchar("external_id", { length: 255 }),
-    source: varchar({ length: 20 }).notNull(),
-    chatHandler: varchar("chat_handler", { length: 10 }).notNull(),
-    chatHandlerUserId: integer("chat_handler_user_id"),
-    aiResponding: boolean("ai_responding").notNull(),
-    escalationTime: timestamp("escalation_time", {
-      withTimezone: true,
-      mode: "string",
-    }),
-    needEscalation: boolean("need_escalation").notNull(),
-    closeReason: varchar("close_reason", { length: 20 }),
-    closedById: integer("closed_by_id"),
-    closedByType: varchar("closed_by_type", { length: 10 }),
-  },
-  (table) => [
-    index("chat_thread_chat_handler_44f4c9ad").using(
-      "btree",
-      table.chatHandler.asc().nullsLast().op("text_ops"),
-    ),
-    index("chat_thread_chat_handler_44f4c9ad_like").using(
-      "btree",
-      table.chatHandler.asc().nullsLast().op("varchar_pattern_ops"),
-    ),
-    index("chat_thread_chat_handler_user_id_b6c39021").using(
-      "btree",
-      table.chatHandlerUserId.asc().nullsLast().op("int4_ops"),
-    ),
-    index("chat_thread_close_reason_35647e41").using(
-      "btree",
-      table.closeReason.asc().nullsLast().op("text_ops"),
-    ),
-    index("chat_thread_close_reason_35647e41_like").using(
-      "btree",
-      table.closeReason.asc().nullsLast().op("varchar_pattern_ops"),
-    ),
-    index("chat_thread_closed_by_id_bc9b3723").using(
-      "btree",
-      table.closedById.asc().nullsLast().op("int4_ops"),
-    ),
-    index("chat_thread_closed_by_type_e3e64760").using(
-      "btree",
-      table.closedByType.asc().nullsLast().op("text_ops"),
-    ),
-    index("chat_thread_closed_by_type_e3e64760_like").using(
-      "btree",
-      table.closedByType.asc().nullsLast().op("varchar_pattern_ops"),
-    ),
-    index("chat_thread_customer_id_31f2879e").using(
-      "btree",
-      table.customerId.asc().nullsLast().op("int8_ops"),
-    ),
-    index("chat_thread_external_id_781a6db4").using(
-      "btree",
-      table.externalId.asc().nullsLast().op("text_ops"),
-    ),
-    index("chat_thread_external_id_781a6db4_like").using(
-      "btree",
-      table.externalId.asc().nullsLast().op("varchar_pattern_ops"),
-    ),
-    index("chat_thread_store_id_b856f451").using(
-      "btree",
-      table.storeId.asc().nullsLast().op("int8_ops"),
-    ),
-    uniqueIndex("uniq_store_external_thread")
-      .using(
-        "btree",
-        table.storeId.asc().nullsLast().op("text_ops"),
-        table.externalId.asc().nullsLast().op("text_ops"),
-      )
-      .where(sql`(external_id IS NOT NULL)`),
-    foreignKey({
-      columns: [table.customerId],
-      foreignColumns: [chatCustomer.id],
-      name: "chat_thread_customer_id_31f2879e_fk_chat_customer_id",
-    }),
-    foreignKey({
-      columns: [table.storeId],
-      foreignColumns: [store.id],
-      name: "chat_thread_store_id_b856f451_fk_store_id",
     }),
   ],
 );
@@ -2571,49 +2575,6 @@ export const sessionResolutionVerdict = pgTable(
   ],
 );
 
-export const aiInsights = pgTable(
-  "ai_insights",
-  {
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity({
-      name: "ai_insights_id_seq",
-      startWith: 1,
-      increment: 1,
-      minValue: 1,
-      maxValue: 9223372036854775807,
-      cache: 1,
-    }),
-    underperformingCases: jsonb("underperforming_cases").notNull(),
-    overperformingCases: jsonb("overperforming_cases").notNull(),
-    resolutionSuccessRate: numeric("resolution_success_rate", {
-      precision: 5,
-      scale: 2,
-    }).notNull(),
-    reasonForScore: text("reason_for_score").notNull(),
-    tags: jsonb().notNull(),
-    aiInsightRequired: boolean("ai_insight_required").notNull(),
-    nextActionableItems: jsonb("next_actionable_items").notNull(),
-    createdAt: timestamp("created_at", {
-      withTimezone: true,
-      mode: "string",
-    }).notNull(),
-    updatedAt: timestamp("updated_at", {
-      withTimezone: true,
-      mode: "string",
-    }).notNull(),
-    threadId: uuid("thread_id").notNull(),
-    conversationSummary: text("conversation_summary"),
-  },
-  (table) => [
-    foreignKey({
-      columns: [table.threadId],
-      foreignColumns: [chatThread.id],
-      name: "ai_insights_thread_id_ff0c2d42_fk_chat_thread_id",
-    }),
-    unique("ai_insights_thread_id_key").on(table.threadId),
-  ],
-);
-
 export const supportTicket = pgTable(
   "support_ticket",
   {
@@ -2644,7 +2605,6 @@ export const supportTicket = pgTable(
     }).notNull(),
     // You can use { mode: "bigint" } if numbers are exceeding js number limitations
     customerId: bigint("customer_id", { mode: "number" }),
-    customerSegment: varchar("customer_segment", { length: 20 }).notNull(),
     // You can use { mode: "bigint" } if numbers are exceeding js number limitations
     storeId: bigint("store_id", { mode: "number" }).notNull(),
     threadId: uuid("thread_id"),
@@ -2724,6 +2684,7 @@ export const supportTicket = pgTable(
     }),
     // You can use { mode: "bigint" } if numbers are exceeding js number limitations
     slaTagId: bigint("sla_tag_id", { mode: "number" }),
+    customerSegment: varchar("customer_segment", { length: 20 }).notNull(),
   },
   (table) => [
     index("idx_ticket_sla_next_due")
@@ -2822,6 +2783,49 @@ export const supportTicket = pgTable(
     }),
     unique("support_ticket_ticket_id_key").on(table.ticketId),
     check("support_ticket_reopen_count_check", sql`reopen_count >= 0`),
+  ],
+);
+
+export const aiInsights = pgTable(
+  "ai_insights",
+  {
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity({
+      name: "ai_insights_id_seq",
+      startWith: 1,
+      increment: 1,
+      minValue: 1,
+      maxValue: 9223372036854775807,
+      cache: 1,
+    }),
+    underperformingCases: jsonb("underperforming_cases").notNull(),
+    overperformingCases: jsonb("overperforming_cases").notNull(),
+    resolutionSuccessRate: numeric("resolution_success_rate", {
+      precision: 5,
+      scale: 2,
+    }).notNull(),
+    reasonForScore: text("reason_for_score").notNull(),
+    tags: jsonb().notNull(),
+    aiInsightRequired: boolean("ai_insight_required").notNull(),
+    nextActionableItems: jsonb("next_actionable_items").notNull(),
+    createdAt: timestamp("created_at", {
+      withTimezone: true,
+      mode: "string",
+    }).notNull(),
+    updatedAt: timestamp("updated_at", {
+      withTimezone: true,
+      mode: "string",
+    }).notNull(),
+    threadId: uuid("thread_id").notNull(),
+    conversationSummary: text("conversation_summary"),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.threadId],
+      foreignColumns: [chatThread.id],
+      name: "ai_insights_thread_id_ff0c2d42_fk_chat_thread_id",
+    }),
+    unique("ai_insights_thread_id_key").on(table.threadId),
   ],
 );
 
@@ -3842,6 +3846,89 @@ export const personaIdentity = pgTable(
   ],
 );
 
+export const chatHistory = pgTable(
+  "chat_history",
+  {
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity({
+      name: "chat_history_id_seq",
+      startWith: 1,
+      increment: 1,
+      minValue: 1,
+      maxValue: 9223372036854775807,
+      cache: 1,
+    }),
+    role: varchar({ length: 20 }).notNull(),
+    jsonContent: jsonb("json_content").notNull(),
+    messageType: varchar("message_type", { length: 30 }).notNull(),
+    responseTime: doublePrecision("response_time").notNull(),
+    createdAt: timestamp("created_at", {
+      withTimezone: true,
+      mode: "string",
+    }).notNull(),
+    updatedAt: timestamp("updated_at", {
+      withTimezone: true,
+      mode: "string",
+    }).notNull(),
+    threadId: uuid("thread_id").notNull(),
+    workflow: varchar({ length: 100 }),
+    message: text().notNull(),
+    imageUrl: jsonb("image_url"),
+    messagedById: integer("messaged_by_id"),
+    totalCost: numeric("total_cost", { precision: 12, scale: 8 }).notNull(),
+    totalInputTokens: integer("total_input_tokens").notNull(),
+    totalOutputTokens: integer("total_output_tokens").notNull(),
+    confidence: doublePrecision(),
+    sourceUsed: varchar("source_used", { length: 255 }).notNull(),
+    isAnswered: boolean("is_answered"),
+    metadata: jsonb().notNull(),
+  },
+  (table) => [
+    index("chat_histor_created_2850f7_idx").using(
+      "btree",
+      table.createdAt.asc().nullsLast().op("timestamptz_ops"),
+    ),
+    index("chat_histor_is_answ_a49756_idx").using(
+      "btree",
+      table.isAnswered.asc().nullsLast().op("bool_ops"),
+      table.createdAt.asc().nullsLast().op("bool_ops"),
+    ),
+    index("chat_histor_message_aee83b_idx").using(
+      "btree",
+      table.messageType.asc().nullsLast().op("text_ops"),
+    ),
+    index("chat_histor_role_2d2777_idx").using(
+      "btree",
+      table.role.asc().nullsLast().op("text_ops"),
+    ),
+    index("chat_histor_thread__381e32_idx").using(
+      "btree",
+      table.threadId.asc().nullsLast().op("uuid_ops"),
+    ),
+    index("chat_history_messaged_by_id_3c647c76").using(
+      "btree",
+      table.messagedById.asc().nullsLast().op("int4_ops"),
+    ),
+    index("chat_history_thread_id_4bac8b19").using(
+      "btree",
+      table.threadId.asc().nullsLast().op("uuid_ops"),
+    ),
+    foreignKey({
+      columns: [table.threadId],
+      foreignColumns: [chatThread.id],
+      name: "chat_history_thread_id_4bac8b19_fk_chat_thread_id",
+    }),
+    check(
+      "chat_history_total_input_tokens_check",
+      sql`total_input_tokens >= 0`,
+    ),
+    check(
+      "chat_history_total_output_tokens_check",
+      sql`total_output_tokens >= 0`,
+    ),
+  ],
+);
+
 export const toneStyle = pgTable(
   "tone_style",
   {
@@ -3964,82 +4051,6 @@ export const wordReplacement = pgTable("word_replacement", {
     mode: "string",
   }).notNull(),
 });
-
-export const chatHistory = pgTable(
-  "chat_history",
-  {
-    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
-    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity({
-      name: "chat_history_id_seq",
-      startWith: 1,
-      increment: 1,
-      minValue: 1,
-      maxValue: 9223372036854775807,
-      cache: 1,
-    }),
-    role: varchar({ length: 20 }).notNull(),
-    jsonContent: jsonb("json_content").notNull(),
-    messageType: varchar("message_type", { length: 30 }).notNull(),
-    responseTime: doublePrecision("response_time").notNull(),
-    createdAt: timestamp("created_at", {
-      withTimezone: true,
-      mode: "string",
-    }).notNull(),
-    updatedAt: timestamp("updated_at", {
-      withTimezone: true,
-      mode: "string",
-    }).notNull(),
-    threadId: uuid("thread_id").notNull(),
-    workflow: varchar({ length: 100 }),
-    message: text().notNull(),
-    imageUrl: jsonb("image_url"),
-    messagedById: integer("messaged_by_id"),
-    totalCost: numeric("total_cost", { precision: 12, scale: 8 }).notNull(),
-    totalInputTokens: integer("total_input_tokens").notNull(),
-    totalOutputTokens: integer("total_output_tokens").notNull(),
-    confidence: doublePrecision(),
-    sourceUsed: varchar("source_used", { length: 255 }).notNull(),
-  },
-  (table) => [
-    index("chat_histor_created_2850f7_idx").using(
-      "btree",
-      table.createdAt.asc().nullsLast().op("timestamptz_ops"),
-    ),
-    index("chat_histor_message_aee83b_idx").using(
-      "btree",
-      table.messageType.asc().nullsLast().op("text_ops"),
-    ),
-    index("chat_histor_role_2d2777_idx").using(
-      "btree",
-      table.role.asc().nullsLast().op("text_ops"),
-    ),
-    index("chat_histor_thread__381e32_idx").using(
-      "btree",
-      table.threadId.asc().nullsLast().op("uuid_ops"),
-    ),
-    index("chat_history_messaged_by_id_3c647c76").using(
-      "btree",
-      table.messagedById.asc().nullsLast().op("int4_ops"),
-    ),
-    index("chat_history_thread_id_4bac8b19").using(
-      "btree",
-      table.threadId.asc().nullsLast().op("uuid_ops"),
-    ),
-    foreignKey({
-      columns: [table.threadId],
-      foreignColumns: [chatThread.id],
-      name: "chat_history_thread_id_4bac8b19_fk_chat_thread_id",
-    }),
-    check(
-      "chat_history_total_input_tokens_check",
-      sql`total_input_tokens >= 0`,
-    ),
-    check(
-      "chat_history_total_output_tokens_check",
-      sql`total_output_tokens >= 0`,
-    ),
-  ],
-);
 
 export const socialSubscription = pgTable(
   "social_subscription",
@@ -6016,6 +6027,7 @@ export const knowledgeItem = pgTable(
     fileHash: varchar("file_hash", { length: 64 }).notNull(),
     createdById: integer("created_by_id"),
     updatedById: integer("updated_by_id"),
+    failureReason: varchar("failure_reason", { length: 30 }).notNull(),
   },
   (table) => [
     index("knowledge_i_store_i_531098_idx").using(
@@ -6784,30 +6796,46 @@ export const knowledgeTestQuestion = pgTable(
       withTimezone: true,
       mode: "string",
     }).notNull(),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    categoryId: bigint("category_id", { mode: "number" }),
   },
   (table) => [
+    index("knowledge_test_question_category_id_61e14412").using(
+      "btree",
+      table.categoryId.asc().nullsLast().op("int8_ops"),
+    ),
     index("knowledge_test_question_question_d50ebe63_like").using(
       "btree",
       table.question.asc().nullsLast().op("varchar_pattern_ops"),
     ),
+    foreignKey({
+      columns: [table.categoryId],
+      foreignColumns: [knowledgeCategory.id],
+      name: "knowledge_test_quest_category_id_61e14412_fk_knowledge",
+    }),
     unique("knowledge_test_question_question_key").on(table.question),
   ],
 );
 
-export const knowledgeTestMessage = pgTable(
-  "knowledge_test_message",
+export const knowledgeStoreTestQuestion = pgTable(
+  "knowledge_store_test_question",
   {
     // You can use { mode: "bigint" } if numbers are exceeding js number limitations
     id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity({
-      name: "knowledge_test_message_id_seq",
+      name: "knowledge_store_test_question_id_seq",
       startWith: 1,
       increment: 1,
       minValue: 1,
       maxValue: 9223372036854775807,
       cache: 1,
     }),
-    sender: varchar({ length: 20 }).notNull(),
-    message: text().notNull(),
+    status: varchar({ length: 20 }),
+    confidence: doublePrecision(),
+    lastAskedAt: timestamp("last_asked_at", {
+      withTimezone: true,
+      mode: "string",
+    }),
+    feedback: varchar({ length: 10 }),
     metadata: jsonb().notNull(),
     createdAt: timestamp("created_at", {
       withTimezone: true,
@@ -6819,27 +6847,180 @@ export const knowledgeTestMessage = pgTable(
     }).notNull(),
     // You can use { mode: "bigint" } if numbers are exceeding js number limitations
     storeId: bigint("store_id", { mode: "number" }).notNull(),
-    userId: integer("user_id"),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    testQuestionId: bigint("test_question_id", { mode: "number" }).notNull(),
   },
   (table) => [
-    index("knowledge_t_store_i_b238b8_idx").using(
+    index("knowledge_s_store_i_1208ed_idx").using(
       "btree",
-      table.storeId.asc().nullsLast().op("int4_ops"),
-      table.userId.asc().nullsLast().op("int4_ops"),
-      table.createdAt.asc().nullsLast().op("timestamptz_ops"),
+      table.storeId.asc().nullsLast().op("int8_ops"),
+      table.status.asc().nullsLast().op("text_ops"),
     ),
-    index("knowledge_test_message_store_id_c501ef06").using(
+    index("knowledge_store_test_question_store_id_b56e4d63").using(
       "btree",
       table.storeId.asc().nullsLast().op("int8_ops"),
     ),
-    index("knowledge_test_message_user_id_f8eaeea0").using(
+    index("knowledge_store_test_question_test_question_id_a4dee31b").using(
       "btree",
-      table.userId.asc().nullsLast().op("int4_ops"),
+      table.testQuestionId.asc().nullsLast().op("int8_ops"),
     ),
     foreignKey({
       columns: [table.storeId],
       foreignColumns: [store.id],
-      name: "knowledge_test_message_store_id_c501ef06_fk_store_id",
+      name: "knowledge_store_test_question_store_id_b56e4d63_fk_store_id",
     }),
+    foreignKey({
+      columns: [table.testQuestionId],
+      foreignColumns: [knowledgeTestQuestion.id],
+      name: "knowledge_store_test_test_question_id_a4dee31b_fk_knowledge",
+    }),
+    unique("unique_test_question_per_store").on(
+      table.storeId,
+      table.testQuestionId,
+    ),
+  ],
+);
+
+export const threadResolution = pgTable(
+  "thread_resolution",
+  {
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity({
+      name: "thread_resolution_id_seq",
+      startWith: 1,
+      increment: 1,
+      minValue: 1,
+      maxValue: 9223372036854775807,
+      cache: 1,
+    }),
+    query: text().notNull(),
+    resolutionType: varchar("resolution_type", { length: 100 }).notNull(),
+    outcome: varchar({ length: 20 }).notNull(),
+    status: varchar({ length: 20 }).notNull(),
+    resolvedBy: varchar("resolved_by", { length: 10 }).notNull(),
+    customerTurns: smallint("customer_turns").notNull(),
+    reason: text().notNull(),
+    confidence: doublePrecision().notNull(),
+    resolvedAt: timestamp("resolved_at", {
+      withTimezone: true,
+      mode: "string",
+    }),
+    createdAt: timestamp("created_at", {
+      withTimezone: true,
+      mode: "string",
+    }).notNull(),
+    updatedAt: timestamp("updated_at", {
+      withTimezone: true,
+      mode: "string",
+    }).notNull(),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    answerMessageId: bigint("answer_message_id", { mode: "number" }),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    firstMessageId: bigint("first_message_id", { mode: "number" }).notNull(),
+    resolvedByUserId: integer("resolved_by_user_id"),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    storeId: bigint("store_id", { mode: "number" }),
+    threadId: uuid("thread_id").notNull(),
+  },
+  (table) => [
+    index("thread_reso_store_i_722a73_idx").using(
+      "btree",
+      table.storeId.asc().nullsLast().op("int8_ops"),
+      table.resolvedBy.asc().nullsLast().op("text_ops"),
+      table.status.asc().nullsLast().op("text_ops"),
+    ),
+    index("thread_reso_store_i_bae0f6_idx").using(
+      "btree",
+      table.storeId.asc().nullsLast().op("int8_ops"),
+      table.resolvedAt.asc().nullsLast().op("timestamptz_ops"),
+    ),
+    index("thread_resolution_answer_message_id_fe2b28e0").using(
+      "btree",
+      table.answerMessageId.asc().nullsLast().op("int8_ops"),
+    ),
+    index("thread_resolution_first_message_id_8b3b4d02").using(
+      "btree",
+      table.firstMessageId.asc().nullsLast().op("int8_ops"),
+    ),
+    index("thread_resolution_resolved_by_user_id_a90147a2").using(
+      "btree",
+      table.resolvedByUserId.asc().nullsLast().op("int4_ops"),
+    ),
+    index("thread_resolution_store_id_48c07276").using(
+      "btree",
+      table.storeId.asc().nullsLast().op("int8_ops"),
+    ),
+    index("thread_resolution_thread_id_01560159").using(
+      "btree",
+      table.threadId.asc().nullsLast().op("uuid_ops"),
+    ),
+    foreignKey({
+      columns: [table.answerMessageId],
+      foreignColumns: [chatHistory.id],
+      name: "thread_resolution_answer_message_id_fe2b28e0_fk_chat_history_id",
+    }),
+    foreignKey({
+      columns: [table.firstMessageId],
+      foreignColumns: [chatHistory.id],
+      name: "thread_resolution_first_message_id_8b3b4d02_fk_chat_history_id",
+    }),
+    foreignKey({
+      columns: [table.storeId],
+      foreignColumns: [store.id],
+      name: "thread_resolution_store_id_48c07276_fk_store_id",
+    }),
+    foreignKey({
+      columns: [table.threadId],
+      foreignColumns: [chatThread.id],
+      name: "thread_resolution_thread_id_01560159_fk_chat_thread_id",
+    }),
+    unique("unique_thread_resolution_start").on(
+      table.firstMessageId,
+      table.threadId,
+    ),
+    check("thread_resolution_customer_turns_check", sql`customer_turns >= 0`),
+  ],
+);
+
+export const shopifyPendingInstall = pgTable(
+  "shopify_pending_install",
+  {
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity({
+      name: "shopify_pending_install_id_seq",
+      startWith: 1,
+      increment: 1,
+      minValue: 1,
+      maxValue: 9223372036854775807,
+      cache: 1,
+    }),
+    shop: varchar({ length: 255 }).notNull(),
+    access: text().notNull(),
+    createdAt: timestamp("created_at", {
+      withTimezone: true,
+      mode: "string",
+    }).notNull(),
+    updatedAt: timestamp("updated_at", {
+      withTimezone: true,
+      mode: "string",
+    }).notNull(),
+    // You can use { mode: "bigint" } if numbers are exceeding js number limitations
+    companyId: bigint("company_id", { mode: "number" }).notNull(),
+  },
+  (table) => [
+    index("shopify_pending_install_company_id_bc06997d").using(
+      "btree",
+      table.companyId.asc().nullsLast().op("int8_ops"),
+    ),
+    index("shopify_pending_install_shop_48a8ed8c_like").using(
+      "btree",
+      table.shop.asc().nullsLast().op("varchar_pattern_ops"),
+    ),
+    foreignKey({
+      columns: [table.companyId],
+      foreignColumns: [company.id],
+      name: "shopify_pending_install_company_id_bc06997d_fk_company_id",
+    }),
+    unique("shopify_pending_install_shop_key").on(table.shop),
   ],
 );

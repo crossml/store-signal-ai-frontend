@@ -8,6 +8,8 @@ import { refreshIdentity } from "@/lib/session-verify";
 import type {
   AccessibleStore,
   PermissionMap,
+  PlanFeatureMap,
+  PlanUpgradeMap,
   StaffRole,
 } from "@/lib/tenant-types";
 
@@ -23,6 +25,9 @@ declare module "next-auth" {
     is_staff?: boolean;
     role?: StaffRole | null;
     permissions?: PermissionMap;
+    plan_features?: PlanFeatureMap;
+    plan_name?: string | null;
+    plan_upgrades?: PlanUpgradeMap;
     user_id?: number | null;
     managed_roles?: StaffRole[];
     queue_only?: boolean;
@@ -43,6 +48,9 @@ declare module "next-auth" {
       is_staff?: boolean;
       role?: StaffRole | null;
       permissions?: PermissionMap;
+      plan_features?: PlanFeatureMap;
+      plan_name?: string | null;
+      plan_upgrades?: PlanUpgradeMap;
       user_id?: number | null;
       managed_roles?: StaffRole[];
       queue_only?: boolean;
@@ -70,6 +78,9 @@ declare module "next-auth/jwt" {
     is_staff?: boolean;
     role?: StaffRole | null;
     permissions?: PermissionMap;
+    plan_features?: PlanFeatureMap;
+    plan_name?: string | null;
+    plan_upgrades?: PlanUpgradeMap;
     user_id?: number | null;
     managed_roles?: StaffRole[];
     queue_only?: boolean;
@@ -230,6 +241,9 @@ export const authOptions: AuthOptions = {
           is_staff: token.is_staff,
           role: token.role,
           permissions: token.permissions,
+          plan_features: token.plan_features,
+          plan_name: token.plan_name,
+          plan_upgrades: token.plan_upgrades,
           user_id: token.user_id,
           managed_roles: token.managed_roles,
           queue_only: token.queue_only,
@@ -259,6 +273,9 @@ export const authOptions: AuthOptions = {
         token.is_staff = user.is_staff ?? false;
         token.role = user.role ?? null;
         token.permissions = user.permissions ?? {};
+        token.plan_features = user.plan_features ?? {};
+        token.plan_name = user.plan_name ?? null;
+        token.plan_upgrades = user.plan_upgrades ?? {};
         token.user_id = user.user_id ?? null;
         token.managed_roles = user.managed_roles ?? [];
         token.queue_only = user.queue_only ?? false;
@@ -293,6 +310,9 @@ export const authOptions: AuthOptions = {
         token.is_staff = identity.is_staff;
         token.role = identity.role;
         token.permissions = identity.permissions;
+        token.plan_features = identity.plan_features;
+        token.plan_name = identity.plan_name;
+        token.plan_upgrades = identity.plan_upgrades;
         token.user_id = identity.user_id;
         token.managed_roles = identity.managed_roles;
         token.queue_only = identity.queue_only;

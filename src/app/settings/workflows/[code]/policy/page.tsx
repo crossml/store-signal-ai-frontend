@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import WorkflowPolicy from "@/clients/workflow-policy";
+import { PlanGate } from "@/components/custom/plan-gate";
 
 export const metadata = {
   title: "Workflow Policy",
@@ -16,5 +17,9 @@ export default async function Page({
 }) {
   const { code } = await params;
   if (!CODE_PATTERN.test(code)) notFound();
-  return <WorkflowPolicy code={code} />;
+  return (
+    <PlanGate feature="workflow_customisation">
+      <WorkflowPolicy code={code} />
+    </PlanGate>
+  );
 }

@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/sidebar";
 import { cn, randomId } from "@/lib/utils";
 import { useIsBelowLg } from "@/hooks/use-narrow-viewport";
+import { usePlanFeature } from "@/hooks/use-plan-feature";
 import { ConversationRow } from "@/components/custom/conversation-row";
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -1217,6 +1218,8 @@ export default function Support() {
   // the permission from their role. The backend enforces this too — checking
   // here spares a round trip and says why.
   const canHandleChats = can(session?.user, "conversations", { write: true });
+  // Taking over a chat (or handing it to an agent) is live chat: plan-gated.
+  const liveChat = usePlanFeature("live_chat");
   // Owners and managers may assign a chat to another agent.
   const canReassign = can(session?.user, "reassignment", { write: true });
   const staff: StaffMember[] = useAppSelector(
@@ -1608,7 +1611,7 @@ export default function Support() {
     const loadThreadData = () => {
       setThreadMessages([]);
       setHandlerEvents([]);
-      void dispatch(FetchThreadDetails(activeThreadId))
+      void dispatch(FetchThreadDetails({ threadId: activeThreadId, storeCode }))
         .unwrap()
         .then((result) => {
           // Ignore late responses after the user has switched threads.
@@ -1687,6 +1690,12 @@ export default function Support() {
       });
       return;
     }
+    if (!liveChat) {
+      toast.error("Live chat isn't included in your plan.", {
+        description: "Upgrade your plan to take over chats.",
+      });
+      return;
+    }
 
     if (
       !activeThreadId ||
@@ -1709,7 +1718,7 @@ export default function Support() {
       console.error(error);
       setTransitionState("idle");
     }
-  }, [activeThreadId, canHandleChats]);
+  }, [activeThreadId, canHandleChats, liveChat]);
 
   // Owner and manager: hands the chat to another agent. Sent over the same
   // handler_change channel as Take Over, naming the agent to assign.
@@ -1718,6 +1727,12 @@ export default function Support() {
       if (!canReassign) {
         toast.error("Permission Issue!", {
           description: "You do not have permission to perform this action.",
+        });
+        return;
+      }
+      if (!liveChat) {
+        toast.error("Live chat isn't included in your plan.", {
+          description: "Upgrade your plan to hand chats to your team.",
         });
         return;
       }
@@ -1746,7 +1761,7 @@ export default function Support() {
         setTransitionState("idle");
       }
     },
-    [activeThreadId, canReassign],
+    [activeThreadId, canReassign, liveChat],
   );
 
   const handleReturnToAI = useCallback(async () => {

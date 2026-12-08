@@ -35,7 +35,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { CardTitle } from "@/components/ui/card";
 import {
-  IconLayoutSidebar,
+  IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
 } from "@tabler/icons-react";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -174,7 +174,7 @@ export function AppSidebar({
           user their way around for almost no room; the sub-sidebar's 14rem
           is the width actually worth reclaiming. It stays on the rail, so
           bringing the menu back needs no separate control elsewhere. */}
-      {subSidebarItems && !isHelpdesk && (
+      {subSidebarItems && (
         <Button
           type="button"
           variant="outline"
@@ -190,7 +190,7 @@ export function AppSidebar({
           {subSidebarHidden ? (
             <IconLayoutSidebarLeftExpand className="size-4" />
           ) : (
-            <IconLayoutSidebar className="size-4" />
+            <IconLayoutSidebarLeftCollapse className="size-4" />
           )}
         </Button>
       )}
