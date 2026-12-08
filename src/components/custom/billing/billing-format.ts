@@ -14,9 +14,13 @@ export const formatDate = (value: string) =>
   format(parseISO(value), "d MMM yyyy");
 
 /** "₹2,500" style amount in the payment's own currency. */
-/** Credits for display; cents show since a chat resolution costs 0.40. */
-export const formatCredits = (value: number) =>
-  value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+/**
+ * Credits for display; cents show since a chat resolution costs 0.40. The
+ * API sends balances as decimal strings ("100000.00"), so it is read as a
+ * number first.
+ */
+export const formatCredits = (value: number | string) =>
+  Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 export const formatMoney = (amount: string | number, currency = "INR") =>
   new Intl.NumberFormat("en-IN", {
@@ -142,6 +146,8 @@ export function actionLabel(
       return cycle === "yearly" ? "Switch to yearly" : "Switch to monthly";
     case "renew":
       return "Renew";
+    case "contact":
+      return "Contact us";
     default:
       return "Not available now";
   }

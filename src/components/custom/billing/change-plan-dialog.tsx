@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   IconAlertTriangle,
   IconArrowRight,
@@ -25,13 +26,35 @@ import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { BADGE_TONE_STYLES } from "@/lib/badge-tones";
 import { cn } from "@/lib/utils";
-import type { BillingPlan, PlanChoice } from "@/redux/api-slice/billing-slice";
+import type {
+  BillingPlan,
+  PlanBarrier,
+  PlanChoice,
+} from "@/redux/api-slice/billing-slice";
+
+/** Where the owner fixes each kind of barrier (stores: in Shopify admin). */
+function barrierLink(barrier: PlanBarrier): string | null {
+  switch (barrier.kind) {
+    case "team_members":
+      return "/settings/staff-management";
+    case "channel":
+      return barrier.channel === "email"
+        ? "/settings/email"
+        : "/settings/social-ai";
+    case "knowledge_storage":
+      return "/knowledge";
+    default:
+      return null;
+  }
+}
 
 /** A plan the owner picked, waiting for them to confirm and pay. */
 export type PlanTarget = {
   plan: BillingPlan;
   cycle: Cycle;
   choice: PlanChoice;
+  /** Keeping the current plan: the name of the scheduled plan it drops. */
+  keep?: string;
 };
 
 const TITLES: Partial<Record<PlanChoice["action"], string>> = {
@@ -76,14 +99,20 @@ export default function ChangePlanDialog({
     : choice.starts_on
       ? formatDate(choice.starts_on)
       : "–";
-  const title = (TITLES[choice.action] ?? "Change to {plan}").replace(
-    "{plan}",
-    `${plan.name}${choice.action === "switch" || choice.action === "renew" ? ` (${cycle})` : ""}`,
-  );
+  const title = target.keep
+    ? `Keep ${plan.name} (${cycle})`
+    : (TITLES[choice.action] ?? "Change to {plan}").replace(
+        "{plan}",
+        `${plan.name}${choice.action === "switch" || choice.action === "renew" ? ` (${cycle})` : ""}`,
+      );
 
   // What happens around the change, in plain words.
   const notes: { text: string; warn?: boolean }[] = [];
-  if (choice.yearly_stops_on && currentPlanName) {
+  if (target.keep) {
+    notes.push({
+      text: `${target.keep} won't start. ${plan.name} carries on from ${startsWhen}.`,
+    });
+  } else if (choice.yearly_stops_on && currentPlanName) {
     notes.push({
       warn: true,
       text: `Your yearly ${currentPlanName} plan stops today. It was paid until ${formatDate(choice.yearly_stops_on)}; the months left are not refunded.`,
@@ -103,7 +132,12 @@ export default function ChangePlanDialog({
       text: `Nothing is charged today. Razorpay may take a small amount (like ₹5) to approve auto-pay and gives it back. The first ${formatMoney(choice.amount, currency)} is charged on ${startsWhen}.`,
     });
   }
-  if (onShopify) {
+  if (onShopify && !choice.starts_today) {
+    // A downgrade (or keeping the plan): approved now, billed when it starts.
+    notes.push({
+      text: `Nothing is charged today. Shopify bills ${formatMoney(choice.amount, currency)} on your Shopify invoice from ${startsWhen}, and the credits come then.`,
+    });
+  } else if (onShopify) {
     // Shopify bills it on the merchant's Shopify invoice. Replacing an
     // approved Shopify plan, it charges only the difference for the rest of
     // that plan's period (the backend says when).
@@ -111,6 +145,8 @@ export default function ChangePlanDialog({
       text: `Billed on your Shopify invoice${choice.shopify_prorates ? ". Shopify charges only the difference for the rest of your current plan's period" : ""}. Credits are added as soon as you approve it on Shopify.`,
     });
   }
+  // What stops being available (nothing is deleted).
+  choice.warnings.forEach((text) => notes.push({ warn: true, text }));
   notes.push({
     text: yearly
       ? onShopify
@@ -195,8 +231,44 @@ export default function ChangePlanDialog({
           ))}
         </ul>
 
+        {/* Over the plan's limits: the owner fixes these first. */}
+        {choice.barriers.length > 0 && (
+          <div
+            className={cn(
+              "flex flex-col gap-2 rounded-md border px-3 py-2.5 text-xs",
+              BADGE_TONE_STYLES.danger,
+            )}
+          >
+            <p className="font-semibold">
+              Before you can switch to {plan.name}:
+            </p>
+            <ul className="flex flex-col gap-1.5">
+              {choice.barriers.map((barrier) => {
+                const href = barrierLink(barrier);
+                return (
+                  <li key={barrier.message} className="flex items-start gap-2">
+                    <IconAlertTriangle className="mt-px size-4 shrink-0" />
+                    <span>
+                      {barrier.message}{" "}
+                      {href && (
+                        <Link href={href} className="font-medium underline">
+                          Fix this
+                        </Link>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p>Nothing is removed for you: once these fit, come back here.</p>
+          </div>
+        )}
+
         <DialogFooter className="flex-col gap-2 sm:flex-col">
-          <Button disabled={busy} onClick={() => onConfirm(target)}>
+          <Button
+            disabled={busy || choice.barriers.length > 0}
+            onClick={() => onConfirm(target)}
+          >
             {busy && <Spinner className="size-4" />}
             {onShopify
               ? "Continue to Shopify"

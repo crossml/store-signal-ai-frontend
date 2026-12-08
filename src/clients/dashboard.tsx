@@ -37,6 +37,11 @@ import {
   type MetricTrend,
 } from "@/redux/api-slice/dashboard-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import { PlanSummaryCard } from "@/components/custom/billing/plan-summary-card";
+import { can } from "@/lib/access-rules";
+import { fetchCreditStatus } from "@/redux/api-slice/ai-usage-slice";
+import { fetchBillingOverview } from "@/redux/api-slice/billing-slice";
+import { useSession } from "next-auth/react";
 import { subMonths } from "date-fns";
 import { useEffect, useState, useRef } from "react";
 import { IconDownload } from "@tabler/icons-react";
@@ -95,6 +100,24 @@ const defaultRange = (granularity: Granularity) => {
 
 export default function Dashboard() {
   const dispatch = useAppDispatch();
+  // The plan card is for the store owner: billing is owner-only.
+  const { data: session } = useSession();
+  const isOwner = can(session?.user, undefined);
+  const planCredits = useAppSelector(
+    (state) =>
+      state.GetAIUsageReducer.FetchCreditStatusState.FetchCreditStatusData,
+  );
+  const planOverview = useAppSelector(
+    (state) =>
+      state.GetBillingReducer.FetchBillingOverviewState
+        .FetchBillingOverviewData,
+  );
+  useEffect(() => {
+    if (!isOwner) return;
+    // Credits belong to the company, not a store.
+    dispatch(fetchCreditStatus({ storeCode: "" }));
+    dispatch(fetchBillingOverview());
+  }, [dispatch, isOwner]);
   const storeCode = useAppSelector(
     (state) => state.GetStoresReducer.selectedStore,
   );
@@ -617,6 +640,9 @@ export default function Dashboard() {
           </div>
         }
       />
+      {isOwner && (
+        <PlanSummaryCard credits={planCredits} overview={planOverview} />
+      )}
       <section className="flex flex-col gap-4">
         <Typography variant="h4">Performance Summary</Typography>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

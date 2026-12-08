@@ -33,6 +33,7 @@ import { CustomerAvatar } from "@/components/custom/customer-avatar";
 import { LoadingState } from "@/components/custom/loading-state";
 import { SearchInput } from "@/components/custom/search-input";
 import { TicketCopilotPanel } from "@/components/custom/ticket-copilot-panel";
+import { usePlanFeature } from "@/hooks/use-plan-feature";
 import { useCan } from "@/hooks/use-can";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
@@ -1644,7 +1645,9 @@ function PanelTabs({
   ...props
 }: TicketDetailsProps & { closeButton?: boolean; copilotMounted: boolean }) {
   const canUseCopilot = useCan("copilot");
-  const copilot = canUseCopilot ? props.copilot : undefined;
+  // The Copilot tab needs the role and a plan with the AI copilot.
+  const copilotIncluded = usePlanFeature("ai_copilot");
+  const copilot = canUseCopilot && copilotIncluded ? props.copilot : undefined;
   const phone = useContext(PhoneLayout);
 
   return (

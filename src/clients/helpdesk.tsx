@@ -74,6 +74,7 @@ import { Typography } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { useSubSidebar } from "@/hooks/use-sub-sidebar";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { usePlanFeature } from "@/hooks/use-plan-feature";
 
 import { SyncCustomerOrders } from "@/redux/api-slice/order-slice";
 import { ticketRef } from "@/components/custom/ticket-priority-bar";
@@ -1164,39 +1165,43 @@ function ConversationPanel({
   // Text is required, attachments or not: a file alone is not a reply.
   const canSend = reply.trim().length > 0 && !replyTooLong;
 
-  const translateMenu = (trigger: React.ReactNode) => (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild disabled={isClosed || isTranslating}>
-        {trigger}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-72 p-0">
-        <div className="border-b px-3 py-2.5">
-          <p className="text-sm font-semibold">Translate The Conversation</p>
-          <p className="text-xs text-muted-foreground">
-            Shows the messages in another language. Uses 1 AI credit.
-          </p>
-        </div>
-        <div className="max-h-64 overflow-y-auto p-1">
-          {SUPPORTED_LANGUAGES.map((language) => (
-            <DropdownMenuItem
-              key={language.code}
-              onSelect={() => onTranslate(language.code)}
-              className="justify-between py-2"
-            >
-              {language.name}
-              {language.code === translatedLanguage?.code ? (
-                <IconCheck className="size-4 text-primary" />
-              ) : language.code === ticketLanguage ? (
-                <span className="text-xs font-medium text-primary">
-                  Customer&apos;s Language
-                </span>
-              ) : null}
-            </DropdownMenuItem>
-          ))}
-        </div>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+  // Translating the conversation is an AI copilot action: plan-gated.
+  const copilotIncluded = usePlanFeature("ai_copilot");
+
+  const translateMenu = (trigger: React.ReactNode) =>
+    !copilotIncluded ? null : (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild disabled={isClosed || isTranslating}>
+          {trigger}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-72 p-0">
+          <div className="border-b px-3 py-2.5">
+            <p className="text-sm font-semibold">Translate The Conversation</p>
+            <p className="text-xs text-muted-foreground">
+              Shows the messages in another language. Uses 1 AI credit.
+            </p>
+          </div>
+          <div className="max-h-64 overflow-y-auto p-1">
+            {SUPPORTED_LANGUAGES.map((language) => (
+              <DropdownMenuItem
+                key={language.code}
+                onSelect={() => onTranslate(language.code)}
+                className="justify-between py-2"
+              >
+                {language.name}
+                {language.code === translatedLanguage?.code ? (
+                  <IconCheck className="size-4 text-primary" />
+                ) : language.code === ticketLanguage ? (
+                  <span className="text-xs font-medium text-primary">
+                    Customer&apos;s Language
+                  </span>
+                ) : null}
+              </DropdownMenuItem>
+            ))}
+          </div>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
 
   const attachButton = (
     <Button
@@ -3657,6 +3662,12 @@ export default function HelpDesk() {
   const ticketIsClosed =
     activeSupportTicket?.status === "closed" ||
     activeSupportTicket?.status === "resolved";
+  // Resolving needs an agent reply to the customer first; internal notes
+  // don't count. Send & Resolve is unaffected: it sends that reply itself.
+  const hasAgentReply = supportTikcetMessages.some(
+    (message) =>
+      message.sender_type === "agent" && message.message_type !== "internal",
+  );
 
   return (
     <div className="flex h-app-screen min-h-0 flex-col overflow-hidden">
@@ -3807,9 +3818,9 @@ export default function HelpDesk() {
                 : undefined
             }
             isClosed={ticketIsClosed}
-            allowedStatuses={
+            allowedStatuses={(
               STATUS_TRANSITIONS[activeSupportTicket.status] ?? []
-            }
+            ).filter((status) => status !== "resolved" || hasAgentReply)}
             onRequestStatus={(status) =>
               status !== "snoozed" && setPendingStatus(status)
             }

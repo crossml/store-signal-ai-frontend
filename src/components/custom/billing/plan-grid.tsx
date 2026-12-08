@@ -33,8 +33,15 @@ function bestYearlySaving(plans: BillingPlan[]) {
   return Math.round(best * 100);
 }
 
+/** Where "Contact us" goes for a custom-priced plan. */
+const SALES_EMAIL = "info@storesignal.ai";
+
 /** The small line under a plan's button: when it starts, or why it can't. */
 function choiceHint(choice: PlanChoice, cycle: Cycle) {
+  if (choice.action === "contact") return "Priced for your brands and stores";
+  if (choice.barriers.length) {
+    return `Fix ${choice.barriers.length} thing${choice.barriers.length > 1 ? "s" : ""} first`;
+  }
   if (choice.action === "current") {
     return cycle === "monthly" ? "Renews automatically" : "Your plan";
   }
@@ -78,8 +85,8 @@ export default function PlanGrid({
             Plans
           </Typography>
           <Typography variant="muted">
-            A higher plan starts today. To move to a smaller plan, let your
-            current plan run out, then choose it.
+            A higher plan starts today. A smaller plan starts when your current
+            plan&apos;s paid period ends.
           </Typography>
         </div>
         <Tabs
@@ -120,6 +127,7 @@ export default function PlanGrid({
           const locked =
             choice.action === "current" || choice.action === "unavailable";
           const popular = plan.code === POPULAR_PLAN_CODE && !choice.is_current;
+          const custom = choice.action === "contact";
           return (
             <div
               key={plan.id}
@@ -131,7 +139,7 @@ export default function PlanGrid({
             >
               {popular && (
                 <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap border-transparent bg-primary px-3 text-primary-foreground shadow-sm">
-                  Most popular
+                  Recommended
                 </Badge>
               )}
 
@@ -156,20 +164,24 @@ export default function PlanGrid({
               <div className="flex flex-col gap-1">
                 <div className="flex items-baseline gap-1">
                   <span className="text-3xl font-semibold tracking-tight tabular-nums">
-                    {formatMoney(price, plan.currency)}
+                    {custom ? "Custom" : formatMoney(price, plan.currency)}
                   </span>
-                  <span className="text-sm text-muted-foreground">
-                    / {yearly ? "year" : "month"}
-                  </span>
+                  {!custom && (
+                    <span className="text-sm text-muted-foreground">
+                      / {yearly ? "year" : "month"}
+                    </span>
+                  )}
                 </div>
                 <Typography variant="caption" as="p">
-                  {yearly
-                    ? `${formatMoney(Math.round(price / 12), plan.currency)} a month${
-                        yearlySaving > 0
-                          ? `, you save ${formatMoney(yearlySaving, plan.currency)}`
-                          : ""
-                      }`
-                    : "Billed every month"}
+                  {custom
+                    ? "For large brands and groups"
+                    : yearly
+                      ? `${formatMoney(Math.round(price / 12), plan.currency)} a month${
+                          yearlySaving > 0
+                            ? `, you save ${formatMoney(yearlySaving, plan.currency)}`
+                            : ""
+                        }`
+                      : "Billed every month"}
                 </Typography>
               </div>
 
@@ -197,13 +209,23 @@ export default function PlanGrid({
 
               {/* Action, and when it would start */}
               <div className="mt-auto flex flex-col gap-1.5">
-                <Button
-                  variant={primary ? "default" : "outline"}
-                  disabled={disabled || locked}
-                  onClick={() => onChoose(plan, choice)}
-                >
-                  {actionLabel(choice.action, cycle, changesCycle)}
-                </Button>
+                {custom ? (
+                  <Button variant="outline" asChild>
+                    <a
+                      href={`mailto:${SALES_EMAIL}?subject=${encodeURIComponent(`${plan.name} plan`)}`}
+                    >
+                      Contact us
+                    </a>
+                  </Button>
+                ) : (
+                  <Button
+                    variant={primary ? "default" : "outline"}
+                    disabled={disabled || locked}
+                    onClick={() => onChoose(plan, choice)}
+                  >
+                    {actionLabel(choice.action, cycle, changesCycle)}
+                  </Button>
+                )}
                 <Typography
                   variant="caption"
                   as="p"

@@ -29,6 +29,7 @@ import { formikErrorsFromZod, applyServerFieldErrors } from "@/lib/form-errors";
 import { CreateStaff } from "@/redux/api-slice/tenancy-slice";
 import { ASSIGNABLE_ROLES, ROLE_LABELS } from "@/lib/staff-roles";
 import { useManagedRoles } from "@/hooks/use-managed-roles";
+import { usePlanFeature } from "@/hooks/use-plan-feature";
 import { InfoIcon } from "@/components/custom/info-icon";
 
 // Mirrors the server's rule for staff names: letters and spaces only.
@@ -70,8 +71,12 @@ export default function StaffForm({
   const dispatch = useAppDispatch();
   // Only the roles this user may give (a manager: agent, content manager).
   const managedRoles = useManagedRoles();
-  const roleOptions = ASSIGNABLE_ROLES.filter((role) =>
-    managedRoles.includes(role.value),
+  // A plan without staff roles gives every new staff member the Manager role.
+  const staffRoles = usePlanFeature("staff_roles");
+  const roleOptions = ASSIGNABLE_ROLES.filter(
+    (role) =>
+      managedRoles.includes(role.value) &&
+      (staffRoles || role.value === "manager"),
   );
   const { staffSaving } = useAppSelector((state) => state.GetTenancyReducer);
 

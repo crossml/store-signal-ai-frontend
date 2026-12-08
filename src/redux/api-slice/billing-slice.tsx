@@ -13,6 +13,7 @@ export type PlanAction =
   | "downgrade"
   | "switch"
   | "renew"
+  | "contact"
   | "unavailable";
 
 /** One plan on one billing cycle, as the backend sees it for this company. */
@@ -34,6 +35,18 @@ export type PlanChoice = {
   free_credits_end: boolean;
   /** An approved Shopify plan is replaced: Shopify charges only the difference. */
   shopify_prorates: boolean;
+  /** What the company must bring down first (empty when it fits the plan). */
+  barriers: PlanBarrier[];
+  /** What stops being available on this plan (nothing is deleted). */
+  warnings: string[];
+};
+
+/** Something over a plan's limit, which the owner fixes before switching. */
+export type PlanBarrier = {
+  kind: "team_members" | "stores" | "channel" | "knowledge_storage";
+  /** For a channel: email, whatsapp, facebook or instagram. */
+  channel: string;
+  message: string;
 };
 
 /** Knowledge-base tier a plan includes (SA-517). */
@@ -110,6 +123,8 @@ export type BillingPayment = {
   invoice_number: string | null;
   /** Whether a retry can be offered (a failed yearly plan or top-up). */
   can_retry: boolean;
+  /** Short line when the gateway sent the money back (Razorpay rows). */
+  money_note?: string;
   created_at: string;
 };
 
@@ -119,6 +134,8 @@ export type PaginatedPayments = {
   next: string | null;
   previous: string | null;
   results: BillingPayment[];
+  /** Where to get help if a failed payment's money left the account. */
+  money_help?: string;
 };
 
 type PlanRef = { code: string; name: string };
@@ -154,6 +171,23 @@ export type BillingOverview = {
   } | null;
   paid_until: string | null;
   recent_payments: BillingPayment[];
+  /** Counted the way the plan limits count them (owner included). */
+  usage: {
+    team_members: number;
+    stores: number;
+    /** The plan in force's limits; null = unlimited (or no plan). */
+    team_limit: number | null;
+    store_limit: number | null;
+  };
+  /** How strongly the dashboard draws the owner's eye (backend decides). */
+  attention: {
+    /** 0 calm, 1 soon, 2 close, 3 act now. */
+    level: 0 | 1 | 2 | 3;
+    reason: "" | "expiry" | "credits" | "no_plan";
+    /** Days until the plan ends (null when it renews or nothing ends). */
+    days_left: number | null;
+    credits_left_percent: number | null;
+  };
 };
 
 export type CheckoutPurpose = "monthly_plan" | "yearly_plan" | "top_up";
@@ -185,6 +219,8 @@ export type CheckoutOptions = {
 /** A Shopify charge waiting for approval on Shopify's own page. */
 export type ShopifyCheckout = {
   provider: "shopify";
+  /** The plan in force simply goes on: nothing to approve on Shopify. */
+  kept?: boolean;
   confirmation_url: string;
   purpose: CheckoutPurpose;
   description: string;
@@ -194,9 +230,11 @@ export type ShopifyCheckout = {
 
 /** What the backend found after the owner came back from Shopify. */
 export type ShopifyReturnResult = {
-  result: "paid" | "pending" | "declined" | "none";
+  /** "scheduled": an approved downgrade that starts on ``starts_on``. */
+  result: "paid" | "scheduled" | "pending" | "declined" | "none";
   kind: "subscription" | "one_time" | "";
   name: string;
+  starts_on: string | null;
 };
 
 /** What Razorpay Checkout hands back after a payment. */
