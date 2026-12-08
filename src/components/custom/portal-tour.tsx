@@ -92,7 +92,21 @@ export function PortalTour() {
   const due =
     portalReady && FetchPortalTourIsSuccess && !FetchPortalTourData.status;
   useEffect(() => {
-    if (due) dispatch(openTour());
+    if (!due) return;
+    // Never over a dialog the user is in — a store connect finishing, say:
+    // it starts once that is closed.
+    const dialogOpen = () =>
+      !!document.querySelector('[role="dialog"], [role="alertdialog"]');
+    if (!dialogOpen()) {
+      dispatch(openTour());
+      return;
+    }
+    const timer = window.setInterval(() => {
+      if (dialogOpen()) return;
+      window.clearInterval(timer);
+      dispatch(openTour());
+    }, 500);
+    return () => window.clearInterval(timer);
   }, [dispatch, due]);
 
   if (!open || !portalReady) return null;
