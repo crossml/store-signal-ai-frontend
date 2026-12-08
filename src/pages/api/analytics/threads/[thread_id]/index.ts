@@ -1,4 +1,4 @@
-import { get_thread_details } from "@/db/threads";
+import { get_thread_details, isValidUuid } from "@/db/threads";
 import { APIResponse } from "@/lib/config";
 import { createAPIResponse } from "@/lib/helpers";
 import type { NextApiRequest, NextApiResponse } from "next";
@@ -20,6 +20,17 @@ async function handler(req: NextApiRequest, res: NextApiResponse<APIResponse>) {
   }
 
   const { thread_id } = req.query;
+  if (typeof thread_id !== "string" || !isValidUuid(thread_id)) {
+    return res
+      .status(400)
+      .json(
+        createAPIResponse(
+          false,
+          "Invalid thread ID. Check the link and try again.",
+          {},
+        ),
+      );
+  }
 
   let limit: number | null = null;
   const limitParam = Array.isArray(req.query.limit)
@@ -39,6 +50,20 @@ async function handler(req: NextApiRequest, res: NextApiResponse<APIResponse>) {
     : req.query.store_code;
 
   const data = await get_thread_details(thread_id as string, limit, storeCode);
+
+  // No such thread in the selected store: an unknown id, or one from another
+  // company (e.g. a thread left open while switching company). Not a success.
+  if (!("id" in data)) {
+    return res
+      .status(404)
+      .json(
+        createAPIResponse(
+          false,
+          "Invalid thread ID. Check the link and try again.",
+          {},
+        ),
+      );
+  }
 
   return res
     .status(200)
