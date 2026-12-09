@@ -19,6 +19,8 @@ export const PLAN_FEATURE_LABELS: Record<PlanFeature, string> = {
   ai_copilot: "The AI copilot",
   sla_policies: "SLA policies",
   staff_roles: "Staff roles",
+  email_channel: "The email channel",
+  social_ai: "Social AI",
 };
 
 /**

@@ -3,6 +3,7 @@ import { axiosInstance } from "@/redux/axios-config";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { ENDPOINTS } from "@/lib/config";
+import { firstMessage } from "@/lib/form-errors";
 import type { StaffRole } from "@/lib/tenant-types";
 
 /**
@@ -267,8 +268,13 @@ export const UpdateStaff = createAsyncThunk(
       );
       return res.data.data as StaffMember;
     } catch (error) {
+      // These dialogs have no fields to show it under: the toast says why.
+      const fieldError = isAxiosError(error)
+        ? firstMessage(error.response?.data?.data)
+        : null;
       toast.error("Couldn't update staff user.", {
-        description: errorMessage(error, "Please try again later."),
+        description:
+          fieldError || errorMessage(error, "Please try again later."),
       });
       return thunkAPI.rejectWithValue(errorMessage(error, "Failed"));
     }
