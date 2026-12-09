@@ -1,17 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import Image from "next/image";
+import { useSession } from "next-auth/react";
 import { IconArrowRight } from "@tabler/icons-react";
 
 import {
   SHOPIFY_INSTALL_FROM_SETTINGS_KEY,
   SHOPIFY_OAUTH_PENDING_KEY,
   STORE_PLATFORMS,
+  type StorePlatform,
 } from "@/lib/config";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
-import { GetShopifyInstallLink } from "@/redux/api-slice/onboarding-slice";
+import {
+  CreateCustomStore,
+  GetShopifyInstallLink,
+} from "@/redux/api-slice/onboarding-slice";
 import { useAppDispatch } from "@/redux/hooks";
 import {
   Field,
@@ -24,17 +32,23 @@ import {
 
 export function StoreSetupForm({
   redirectToSetting = false,
+  onCustomStoreAdded,
 }: {
   /** Pass true when the form is opened from Settings → Stores, so the
    * connect returns the user there instead of the onboarding page. */
   redirectToSetting?: boolean;
+  /** Called once a custom store is created (the session is already
+   * refreshed by then, so onboarding shows the next step). */
+  onCustomStoreAdded?: () => void;
 }) {
-  // Magento is commented out in STORE_PLATFORMS until its connect flow
-  // ships, so Shopify is the only platform.
-  const platform = STORE_PLATFORMS[0];
   const dispatch = useAppDispatch();
+  const { update } = useSession();
+  const [platform, setPlatform] = useState<StorePlatform>("shopify");
   // True from the click until the browser leaves for Shopify.
   const [opening, setOpening] = useState(false);
+  // A custom store: its website address, as typed (the backend cleans it).
+  const [url, setUrl] = useState("");
+  const [adding, setAdding] = useState(false);
 
   // Back from Shopify restores this page from the back/forward cache with
   // the button still "Opening…": make it usable again.
@@ -66,41 +80,117 @@ export function StoreSetupForm({
     window.location.assign(result.payload);
   };
 
+  // Create the custom store; our team connects its data afterwards.
+  const addCustomStore = async (event: FormEvent) => {
+    event.preventDefault();
+    setAdding(true);
+    const result = await dispatch(CreateCustomStore(url));
+    if (!CreateCustomStore.fulfilled.match(result)) {
+      setAdding(false);
+      return;
+    }
+    // The first store moves onboarding on; the session carries the step.
+    await update();
+    setAdding(false);
+    setUrl("");
+    onCustomStoreAdded?.();
+  };
+
   return (
     <FieldGroup>
       <Field>
-        <FieldLabel>Platform</FieldLabel>
-        <Field orientation="horizontal" className="rounded-md border p-4">
-          <FieldContent>
-            <FieldTitle className="flex items-center gap-2">
-              <Image
-                src={platform.icon}
-                alt=""
-                width={24}
-                height={24}
-                className="size-6 object-contain"
-              />
-              {platform.label}
-            </FieldTitle>
-            <FieldDescription>{platform.description}</FieldDescription>
-          </FieldContent>
-        </Field>
-      </Field>
-      <Field>
-        <Button
-          size="lg"
-          className="relative"
-          onClick={install}
-          disabled={opening}
+        <FieldLabel id="store-platform-label">Platform</FieldLabel>
+        <RadioGroup
+          value={platform}
+          aria-labelledby="store-platform-label"
+          className="gap-3"
+          onValueChange={(value) => setPlatform(value as StorePlatform)}
         >
-          {opening ? "Opening Shopify…" : "Install On Shopify"}
-          {opening ? (
-            <Spinner className="absolute right-4" />
-          ) : (
-            <IconArrowRight className="absolute right-4" />
-          )}
-        </Button>
+          {STORE_PLATFORMS.map((option) => (
+            <FieldLabel
+              key={option.value}
+              htmlFor={`store-platform-${option.value}`}
+            >
+              <Field
+                orientation="horizontal"
+                data-disabled={option.comingSoon || undefined}
+              >
+                <RadioGroupItem
+                  value={option.value}
+                  id={`store-platform-${option.value}`}
+                  disabled={option.comingSoon}
+                />
+                <FieldContent>
+                  <FieldTitle className="flex items-center gap-2">
+                    <Image
+                      src={option.icon}
+                      alt=""
+                      width={24}
+                      height={24}
+                      className="size-6 object-contain"
+                    />
+                    {option.label}
+                    {option.comingSoon && (
+                      <Badge variant="secondary">Coming Soon</Badge>
+                    )}
+                  </FieldTitle>
+                  <FieldDescription>{option.description}</FieldDescription>
+                </FieldContent>
+              </Field>
+            </FieldLabel>
+          ))}
+        </RadioGroup>
       </Field>
+
+      {platform === "custom" ? (
+        <form onSubmit={addCustomStore} className="flex flex-col gap-4">
+          <Field>
+            <FieldLabel htmlFor="custom-store-url">Store Website</FieldLabel>
+            <Input
+              id="custom-store-url"
+              inputMode="url"
+              autoComplete="url"
+              placeholder="mystore.com"
+              value={url}
+              onChange={(event) => setUrl(event.target.value)}
+              disabled={adding}
+            />
+            <FieldDescription>
+              Your store&apos;s main website address. Our team then connects its
+              products and orders with you.
+            </FieldDescription>
+          </Field>
+          <Button
+            type="submit"
+            size="lg"
+            className="relative"
+            disabled={adding || !url.trim()}
+          >
+            {adding ? "Adding Store…" : "Add Store"}
+            {adding ? (
+              <Spinner className="absolute right-4" />
+            ) : (
+              <IconArrowRight className="absolute right-4" />
+            )}
+          </Button>
+        </form>
+      ) : (
+        <Field>
+          <Button
+            size="lg"
+            className="relative"
+            onClick={install}
+            disabled={opening}
+          >
+            {opening ? "Opening Shopify…" : "Install On Shopify"}
+            {opening ? (
+              <Spinner className="absolute right-4" />
+            ) : (
+              <IconArrowRight className="absolute right-4" />
+            )}
+          </Button>
+        </Field>
+      )}
     </FieldGroup>
   );
 }

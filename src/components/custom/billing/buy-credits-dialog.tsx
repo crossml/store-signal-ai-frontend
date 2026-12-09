@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 // Mirrors the backend (billing/constants.py): the owner enters any amount of at
 // least MIN_TOPUP_AMOUNT and gets CREDITS_PER_UNIT credits per currency unit.
 const MIN_TOPUP_AMOUNT = 10;
-const CREDITS_PER_UNIT = 2.5;
+const CREDITS_PER_UNIT = 1;
 
 /** Buy AI credits: the owner types an amount and sees the credits it buys. */
 export default function BuyCreditsDialog({
@@ -126,7 +126,8 @@ export default function BuyCreditsDialog({
                 </>
               ) : (
                 <>
-                  {CREDITS_PER_UNIT} credits per {formatMoney(1, currency)}.
+                  One credit costs {formatMoney(1 / CREDITS_PER_UNIT, currency)}
+                  .
                 </>
               )}
             </Typography>

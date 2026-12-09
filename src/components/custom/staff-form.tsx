@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useFormik } from "formik";
+import { useSession } from "next-auth/react";
 import z from "zod";
 import { IconUserPlus } from "@tabler/icons-react";
 
@@ -31,6 +32,7 @@ import { ASSIGNABLE_ROLES, ROLE_LABELS } from "@/lib/staff-roles";
 import { useManagedRoles } from "@/hooks/use-managed-roles";
 import { usePlanFeature } from "@/hooks/use-plan-feature";
 import { InfoIcon } from "@/components/custom/info-icon";
+import { StoreAccessField } from "@/components/custom/store-access-field";
 
 // Mirrors the server's rule for staff names: letters and spaces only.
 const personName = z
@@ -40,13 +42,21 @@ const personName = z
   .max(100, "Use 100 characters or fewer")
   .regex(/^[\p{L} ]+$/u, "Use letters and spaces only");
 
-const validationSchema = z.object({
-  first_name: personName,
-  last_name: personName,
-  email: z.string().trim().email("Enter a valid email"),
-  // The select offers only valid roles, and the server checks it again.
-  role: z.string().min(1, "Choose a role"),
-});
+const validationSchema = z
+  .object({
+    first_name: personName,
+    last_name: personName,
+    email: z.string().trim().email("Enter a valid email"),
+    // The select offers only valid roles, and the server checks it again.
+    role: z.string().min(1, "Choose a role"),
+    all_stores: z.boolean(),
+    stores: z.array(z.string()),
+  })
+  // Mirrors the server: without "All stores" at least one store is needed.
+  .refine((values) => values.all_stores || values.stores.length > 0, {
+    path: ["stores"],
+    message: "Choose at least one store",
+  });
 
 type AssignableRole = (typeof ASSIGNABLE_ROLES)[number]["value"];
 
@@ -55,6 +65,8 @@ type StaffFormValues = {
   last_name: string;
   email: string;
   role: AssignableRole | "";
+  all_stores: boolean;
+  stores: string[];
 };
 
 type StaffFormProps = {
@@ -72,16 +84,27 @@ export default function StaffForm({
   // Only the roles this user may give (a manager: agent, content manager).
   const managedRoles = useManagedRoles();
   // A plan without staff roles gives every new staff member the Manager role.
-  const staffRoles = usePlanFeature("staff_roles");
+  const staffRoles = usePlanFeature("staff_roles", true);
   const roleOptions = ASSIGNABLE_ROLES.filter(
     (role) =>
       managedRoles.includes(role.value) &&
       (staffRoles || role.value === "manager"),
   );
   const { staffSaving } = useAppSelector((state) => state.GetTenancyReducer);
+  // Someone with every store starts new staff on every store, as before;
+  // anyone else picks from their own stores.
+  const { data: session } = useSession();
+  const callerHasAllStores = Boolean(session?.user?.all_stores);
 
   const formik = useFormik<StaffFormValues>({
-    initialValues: { first_name: "", last_name: "", email: "", role: "" },
+    initialValues: {
+      first_name: "",
+      last_name: "",
+      email: "",
+      role: "",
+      all_stores: callerHasAllStores,
+      stores: [],
+    },
     validate: (values) => {
       const result = validationSchema.safeParse(values);
       if (result.success) return {};
@@ -111,9 +134,13 @@ export default function StaffForm({
   const isComplete = validationSchema.safeParse(formik.values).success;
 
   useEffect(() => {
-    if (open) formik.resetForm();
+    if (open) {
+      formik.resetForm({
+        values: { ...formik.initialValues, all_stores: callerHasAllStores },
+      });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, callerHasAllStores]);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -123,7 +150,7 @@ export default function StaffForm({
           <SheetDescription>
             Create a staff account for your company. A temporary password is
             auto-generated and emailed to them. Their role decides what they can
-            do, in every store.
+            do in the stores you give them.
           </SheetDescription>
         </SheetHeader>
 
@@ -217,6 +244,23 @@ export default function StaffForm({
                 <p className="text-xs text-destructive">{formik.errors.role}</p>
               )}
             </Field>
+            <StoreAccessField
+              value={{
+                all_stores: formik.values.all_stores,
+                stores: formik.values.stores,
+              }}
+              disabled={staffSaving}
+              onChange={(next) => {
+                formik.setValues({ ...formik.values, ...next });
+                formik.setFieldTouched("stores", true, false);
+              }}
+              error={
+                formik.touched.stores &&
+                typeof formik.errors.stores === "string"
+                  ? formik.errors.stores
+                  : undefined
+              }
+            />
           </FieldGroup>
 
           <SheetFooter>
