@@ -26,10 +26,16 @@ export const formatMoney = (amount: string | number, currency = "INR") =>
     minimumFractionDigits: Number.isInteger(Number(amount)) ? 0 : 2,
   }).format(Number(amount));
 
+/** The currency's sign for an amount field, e.g. "$" or "₹". */
+export const currencySymbol = (currency = "INR") =>
+  new Intl.NumberFormat("en-IN", { style: "currency", currency })
+    .formatToParts(0)
+    .find((part) => part.type === "currency")?.value ?? currency;
+
 /** What a payment was for, in words. */
 export function paymentLabel(payment: BillingPayment) {
   if (payment.purpose === "top_up") {
-    return "AI balance top-up";
+    return "Balance top-up";
   }
   const cycle = payment.purpose === "yearly_plan" ? "yearly" : "monthly";
   return `${payment.plan_name ?? "Plan"} plan, ${cycle}`;
@@ -39,10 +45,10 @@ export const PAYMENT_STATUS: Record<
   BillingPayment["status"],
   { label: string; tone: BadgeTone }
 > = {
-  created: { label: "Not paid", tone: "neutral" },
+  created: { label: "Not Paid", tone: "neutral" },
   paid: { label: "Paid", tone: "success" },
   failed: { label: "Failed", tone: "danger" },
-  needs_review: { label: "Under review", tone: "warning" },
+  needs_review: { label: "Under Review", tone: "warning" },
   refunded: { label: "Refunded", tone: "neutral" },
 };
 
@@ -57,21 +63,21 @@ export function actionLabel(
 ) {
   switch (action) {
     case "current":
-      return "Current plan";
+      return "Current Plan";
     case "subscribe":
-      return "Choose plan";
+      return "Choose Plan";
     case "upgrade":
       return "Upgrade";
     case "downgrade":
       return "Downgrade";
     case "switch":
-      if (!changesCycle) return "Switch plan";
-      return cycle === "yearly" ? "Switch to yearly" : "Switch to monthly";
+      if (!changesCycle) return "Switch Plan";
+      return cycle === "yearly" ? "Switch To Yearly" : "Switch To Monthly";
     case "renew":
       return "Renew";
     case "contact":
-      return "Contact us";
+      return "Contact Us";
     default:
-      return "Not available now";
+      return "Not Available Now";
   }
 }

@@ -4,7 +4,6 @@ import { IconCheck, IconMinus } from "@tabler/icons-react";
 
 import {
   actionLabel,
-  formatDate,
   formatMoney,
   type Cycle,
 } from "@/components/custom/billing/billing-format";
@@ -32,19 +31,8 @@ function bestYearlySaving(plans: BillingPlan[]) {
   return Math.round(best * 100);
 }
 
-/** Where "Contact us" goes for a custom-priced plan. */
-const SALES_EMAIL = "info@storesignal.ai";
-
-/** The small line under a plan's button: when it starts, or why it can't. */
-function choiceHint(choice: PlanChoice, cycle: Cycle) {
-  if (choice.action === "contact") return "Priced for your brands and stores";
-  if (choice.action === "current") {
-    return cycle === "monthly" ? "Renews automatically" : "Your plan";
-  }
-  if (choice.action === "unavailable") return choice.reason;
-  if (choice.starts_today) return "Starts today";
-  return choice.starts_on ? `Starts on ${formatDate(choice.starts_on)}` : "";
-}
+/** Where "Contact Us" goes for a custom-priced plan: StoreSignal's contact page. */
+const CONTACT_US_URL = "https://storesignal.ai/contact-us/";
 
 /**
  * Every plan as a card, for one billing cycle, with the Monthly / Yearly
@@ -80,7 +68,11 @@ export default function PlanGrid({
   );
 
   return (
-    <section id="plans" className="flex scroll-mt-4 flex-col gap-4">
+    <section
+      id="plans"
+      data-tour="billing-plans"
+      className="flex scroll-mt-4 flex-col gap-4"
+    >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <Typography variant="h5" as="h3">
@@ -174,17 +166,17 @@ export default function PlanGrid({
                     </span>
                   )}
                 </div>
-                <Typography variant="caption" as="p" className="min-h-4">
-                  {custom
-                    ? ""
-                    : yearly
-                      ? `${formatMoney(Math.round(price / 12), plan.currency)} a month${
+                {yearly && (
+                  <Typography variant="caption" as="p" className="min-h-4">
+                    {custom
+                      ? ""
+                      : `${formatMoney(Math.round(price / 12), plan.currency)} a month${
                           yearlySaving > 0
                             ? `, you save ${formatMoney(yearlySaving, plan.currency)}`
                             : ""
-                        }`
-                      : "Billed every month"}
-                </Typography>
+                        }`}
+                  </Typography>
+                )}
               </div>
 
               {/* What you get: the rows the backend sends, as on the price sheet */}
@@ -217,14 +209,16 @@ export default function PlanGrid({
                 ))}
               </ul>
 
-              {/* Action, and when it would start */}
-              <div className="mt-auto flex flex-col gap-1.5">
+              {/* Action */}
+              <div className="mt-auto flex flex-col">
                 {custom ? (
                   <Button variant="outline" asChild>
                     <a
-                      href={`mailto:${SALES_EMAIL}?subject=${encodeURIComponent(`${plan.name} plan`)}`}
+                      href={CONTACT_US_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
                     >
-                      Contact us
+                      Contact Us
                     </a>
                   </Button>
                 ) : (
@@ -236,13 +230,6 @@ export default function PlanGrid({
                     {actionLabel(choice.action, cycle, changesCycle)}
                   </Button>
                 )}
-                <Typography
-                  variant="caption"
-                  as="p"
-                  className="min-h-4 text-center"
-                >
-                  {choiceHint(choice, cycle)}
-                </Typography>
               </div>
             </div>
           );

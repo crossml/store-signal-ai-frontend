@@ -161,7 +161,7 @@ export default function CreditDailyChart({
       <CardHeader>
         <CardTitle className="flex items-center gap-1.5">
           Day By Day
-          <InfoIcon text="What was charged to your AI balance on each day of the selected period, today so far included. The dashed bars project the coming days from the selected period only, with today scaled to a full day. Today uses that pace, Last 7 days blends each weekday with the average, and Last 30 days weights recent weeks and carries a fading weekly trend forward, up to 10% a week. Hover a day to see which capabilities used it." />
+          <InfoIcon text="What was charged to your balance on each day of the selected period, today so far included. The dashed bars project the coming days from the selected period only, with today scaled to a full day. Today uses that pace, Last 7 days blends each weekday with the average, and Last 30 days weights recent weeks and carries a fading weekly trend forward, up to 10% a week. Hover a day to see which capabilities used it." />
         </CardTitle>
         <CardDescription>
           {projectedDays.length
