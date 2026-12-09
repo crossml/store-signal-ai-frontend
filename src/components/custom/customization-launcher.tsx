@@ -40,7 +40,7 @@ import { Separator } from "@/components/ui/separator";
 import { Typography } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import type {
-  LauncherDisplay,
+  DisplayStyle,
   LauncherPosition,
 } from "@/redux/api-slice/customization-slice";
 
@@ -55,7 +55,7 @@ export const DEFAULT_LAUNCHER_TEXTS = [
 ];
 
 export const DEFAULT_LAUNCHER_POSITION: LauncherPosition = "bottom_right";
-export const DEFAULT_LAUNCHER_DISPLAY: LauncherDisplay = "icon_text";
+export const DEFAULT_LAUNCHER_DISPLAY: DisplayStyle = "icon_text";
 
 /** How far across the page each position sits: 0 left edge, 1 right edge. */
 const POSITIONS: { value: LauncherPosition; label: string; x: number }[] = [
@@ -66,7 +66,7 @@ const POSITIONS: { value: LauncherPosition; label: string; x: number }[] = [
   { value: "bottom_right", label: "Bottom right", x: 1 },
 ];
 
-const DISPLAYS: { value: LauncherDisplay; label: string }[] = [
+const DISPLAYS: { value: DisplayStyle; label: string }[] = [
   { value: "icon_text", label: "Icon and text" },
   { value: "icon_only", label: "Icon only" },
   { value: "text_only", label: "Text only" },
@@ -76,16 +76,16 @@ type PreviewDevice = "desktop" | "mobile";
 
 type CustomizationLauncherProps = {
   position: LauncherPosition;
-  display: LauncherDisplay;
-  mobileDisplay: LauncherDisplay;
+  display: DisplayStyle;
+  mobileDisplay: DisplayStyle;
   /** Always `LAUNCHER_TEXT_LIMITS.count` entries; blank ones are not saved. */
   texts: string[];
   iconUrl: string | null;
   themeColor: string;
   fieldErrors?: Record<string, string>;
   onPositionChange: (value: LauncherPosition) => void;
-  onDisplayChange: (value: LauncherDisplay) => void;
-  onMobileDisplayChange: (value: LauncherDisplay) => void;
+  onDisplayChange: (value: DisplayStyle) => void;
+  onMobileDisplayChange: (value: DisplayStyle) => void;
   onTextChange: (index: number, value: string) => void;
   onIconUpload: (event: React.ChangeEvent<HTMLInputElement>) => void;
   onRemoveIcon: () => void;
@@ -292,7 +292,7 @@ export default function CustomizationLauncher({
   );
 }
 
-function FieldErrorText({ message }: { message?: string }) {
+export function FieldErrorText({ message }: { message?: string }) {
   if (!message) return null;
   return (
     <Typography variant="caption" className="text-destructive">
@@ -313,7 +313,7 @@ function PositionDiagram({ x }: { x: number }) {
   );
 }
 
-function DisplayChoice({
+export function DisplayChoice({
   id,
   label,
   description,
@@ -324,8 +324,8 @@ function DisplayChoice({
   id: string;
   label: string;
   description: string;
-  value: LauncherDisplay;
-  onChange: (value: LauncherDisplay) => void;
+  value: DisplayStyle;
+  onChange: (value: DisplayStyle) => void;
   error?: string;
 }) {
   return (
@@ -336,7 +336,7 @@ function DisplayChoice({
       </div>
       <RadioGroup
         value={value}
-        onValueChange={(next) => onChange(next as LauncherDisplay)}
+        onValueChange={(next) => onChange(next as DisplayStyle)}
         className="grid grid-cols-1 gap-3 sm:grid-cols-3"
       >
         {DISPLAYS.map((option) => (
@@ -379,7 +379,7 @@ function LauncherPreview({
   device: PreviewDevice;
   onDeviceChange: (device: PreviewDevice) => void;
   position: LauncherPosition;
-  display: LauncherDisplay;
+  display: DisplayStyle;
   text: string;
   iconUrl: string | null;
   themeColor: string;

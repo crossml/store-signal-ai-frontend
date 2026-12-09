@@ -31,8 +31,8 @@ export type LauncherPosition =
   | "bottom_center_right"
   | "bottom_right";
 
-/** What the chat button shows: its icon, its text or both. */
-export type LauncherDisplay = "icon_text" | "icon_only" | "text_only";
+/** What a part of the widget shows: its icon, its text or both. */
+export type DisplayStyle = "icon_text" | "icon_only" | "text_only";
 
 export type UpdateWidgetCustomizationPayload = {
   store?: number;
@@ -48,11 +48,13 @@ export type UpdateWidgetCustomizationPayload = {
   ai_disclaimer_description?: string | null;
   is_chat_suggestions_enabled?: boolean;
   launcher_position?: LauncherPosition;
-  launcher_display?: LauncherDisplay;
-  launcher_mobile_display?: LauncherDisplay;
+  launcher_display?: DisplayStyle;
+  launcher_mobile_display?: DisplayStyle;
   launcher_texts?: string[];
   /** null removes the store's icon; a new one goes up as a file. */
   launcher_icon?: string | null;
+  thinking_display?: DisplayStyle;
+  thinking_texts?: string[];
 };
 
 export type WidgetCustomizationDataResponse = {
@@ -70,10 +72,12 @@ export type WidgetCustomizationDataResponse = {
   ai_disclaimer_description?: string | null;
   is_chat_suggestions_enabled?: boolean;
   launcher_position: LauncherPosition;
-  launcher_display: LauncherDisplay;
-  launcher_mobile_display: LauncherDisplay;
+  launcher_display: DisplayStyle;
+  launcher_mobile_display: DisplayStyle;
   launcher_texts: string[];
   launcher_icon: string | null;
+  thinking_display: DisplayStyle;
+  thinking_texts: string[];
   created_at: string;
   updated_at: string;
 };
@@ -190,6 +194,7 @@ export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
         "launcher_position",
         "launcher_display",
         "launcher_mobile_display",
+        "thinking_display",
       ] as const;
 
       for (const key of scalarKeys) {
@@ -209,6 +214,12 @@ export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
         formData.append(
           "launcher_texts",
           JSON.stringify(payload.launcher_texts),
+        );
+      }
+      if (payload.thinking_texts !== undefined) {
+        formData.append(
+          "thinking_texts",
+          JSON.stringify(payload.thinking_texts),
         );
       }
       if (payload.ai_disclaimer_title !== undefined) {

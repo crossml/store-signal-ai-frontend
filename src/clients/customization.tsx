@@ -14,7 +14,7 @@ import {
   UpdateWidgetCustomization,
   UpdateWidgetCustomizationWithImage,
   type AiDisclaimer,
-  type LauncherDisplay,
+  type DisplayStyle,
   type LauncherPosition,
   type UpdateWidgetCustomizationPayload,
   type WidgetCustomizationDataResponse,
@@ -44,6 +44,10 @@ import CustomizationLauncher, {
   DEFAULT_LAUNCHER_POSITION,
   LAUNCHER_TEXT_LIMITS,
 } from "@/components/custom/customization-launcher";
+import CustomizationThinking, {
+  DEFAULT_THINKING_DISPLAY,
+  THINKING_TEXT_LIMITS,
+} from "@/components/custom/customization-thinking";
 import { PreviewModalButton } from "@/components/custom/preview-modal-button";
 import { UnsavedChangesDialog } from "@/components/custom/unsaved-changes-dialog";
 import CustomizationLivePreview from "@/components/custom/customization-live-preview";
@@ -65,12 +69,9 @@ const LAUNCHER_ICON_TYPES = [
   "image/webp",
 ];
 
-/** The saved texts in the card's fixed number of boxes. */
-const toLauncherTextBoxes = (texts: string[] = []) =>
-  Array.from(
-    { length: LAUNCHER_TEXT_LIMITS.count },
-    (_, index) => texts[index] ?? "",
-  );
+/** The saved texts in a card's fixed number of boxes. */
+const toTextBoxes = (count: number, texts: string[] = []) =>
+  Array.from({ length: count }, (_, index) => texts[index] ?? "");
 
 type CustomizationFormValues = {
   welcome_message: string;
@@ -215,17 +216,23 @@ export default function Customization() {
   const [launcherPosition, setLauncherPosition] = useState<LauncherPosition>(
     DEFAULT_LAUNCHER_POSITION,
   );
-  const [launcherDisplay, setLauncherDisplay] = useState<LauncherDisplay>(
+  const [launcherDisplay, setLauncherDisplay] = useState<DisplayStyle>(
     DEFAULT_LAUNCHER_DISPLAY,
   );
   const [launcherMobileDisplay, setLauncherMobileDisplay] =
-    useState<LauncherDisplay>(DEFAULT_LAUNCHER_DISPLAY);
+    useState<DisplayStyle>(DEFAULT_LAUNCHER_DISPLAY);
   const [launcherTexts, setLauncherTexts] = useState<string[]>(
-    toLauncherTextBoxes(),
+    toTextBoxes(LAUNCHER_TEXT_LIMITS.count),
   );
   const [launcherIconUrl, setLauncherIconUrl] = useState<string | null>(null);
   const [launcherIconFile, setLauncherIconFile] = useState<File | null>(null);
   const launcherIconObjectUrlRef = useRef<string | null>(null);
+  const [thinkingDisplay, setThinkingDisplay] = useState<DisplayStyle>(
+    DEFAULT_THINKING_DISPLAY,
+  );
+  const [thinkingTexts, setThinkingTexts] = useState<string[]>(
+    toTextBoxes(THINKING_TEXT_LIMITS.count),
+  );
 
   const [actionButtons, setActionButtons] = useState<ActionButton[]>([]);
   const [quickLinks, setQuickLinks] = useState<QuickLinkItem[]>([]);
@@ -248,6 +255,8 @@ export default function Customization() {
     launcherMobileDisplay,
     launcherTexts,
     launcherIconUrl,
+    thinkingDisplay,
+    thinkingTexts,
     actionButtons,
     quickLinks,
     aiDisclaimer,
@@ -307,6 +316,10 @@ export default function Customization() {
         launcher_display: launcherDisplay,
         launcher_mobile_display: launcherMobileDisplay,
         launcher_texts: launcherTexts
+          .map((text) => text.trim())
+          .filter(Boolean),
+        thinking_display: thinkingDisplay,
+        thinking_texts: thinkingTexts
           .map((text) => text.trim())
           .filter(Boolean),
       };
@@ -418,8 +431,10 @@ export default function Customization() {
       setLauncherPosition(DEFAULT_LAUNCHER_POSITION);
       setLauncherDisplay(DEFAULT_LAUNCHER_DISPLAY);
       setLauncherMobileDisplay(DEFAULT_LAUNCHER_DISPLAY);
-      setLauncherTexts(toLauncherTextBoxes());
+      setLauncherTexts(toTextBoxes(LAUNCHER_TEXT_LIMITS.count));
       setLauncherIconUrl(null);
+      setThinkingDisplay(DEFAULT_THINKING_DISPLAY);
+      setThinkingTexts(toTextBoxes(THINKING_TEXT_LIMITS.count));
       setActionButtons([]);
       setQuickLinks([]);
       setAiDisclaimer(null);
@@ -462,8 +477,14 @@ export default function Customization() {
     setLauncherMobileDisplay(
       data.launcher_mobile_display ?? DEFAULT_LAUNCHER_DISPLAY,
     );
-    setLauncherTexts(toLauncherTextBoxes(data.launcher_texts));
+    setLauncherTexts(
+      toTextBoxes(LAUNCHER_TEXT_LIMITS.count, data.launcher_texts),
+    );
     setLauncherIconUrl(data.launcher_icon?.trim() ? data.launcher_icon : null);
+    setThinkingDisplay(data.thinking_display ?? DEFAULT_THINKING_DISPLAY);
+    setThinkingTexts(
+      toTextBoxes(THINKING_TEXT_LIMITS.count, data.thinking_texts),
+    );
     setActionButtons(nextActionButtons);
     setQuickLinks(nextQuickLinks);
     setAiDisclaimer(
@@ -711,6 +732,13 @@ export default function Customization() {
     clearFieldError("launcher_texts");
   };
 
+  const handleThinkingTextChange = (index: number, value: string) => {
+    setThinkingTexts((prev) =>
+      prev.map((text, i) => (i === index ? value : text)),
+    );
+    clearFieldError("thinking_texts");
+  };
+
   const previewProps = {
     storeLabel,
     logoUrl,
@@ -806,6 +834,16 @@ export default function Customization() {
           onTextChange={handleLauncherTextChange}
           onIconUpload={handleLauncherIconUpload}
           onRemoveIcon={removeLauncherIcon}
+        />
+        <CustomizationThinking
+          fieldErrors={fieldErrors}
+          display={thinkingDisplay}
+          texts={thinkingTexts}
+          onDisplayChange={(value) => {
+            setThinkingDisplay(value);
+            clearFieldError("thinking_display");
+          }}
+          onTextChange={handleThinkingTextChange}
         />
         <CustomizationAiInfo
           value={aiDisclaimer}
