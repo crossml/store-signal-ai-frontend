@@ -136,12 +136,7 @@ export function CheckboxMultiSelect({
             label={searchPlaceholder}
           />
         )}
-        <div className="flex items-center justify-between px-1.5 text-xs">
-          <span className="text-muted-foreground">
-            {selected.length === 0
-              ? "None chosen"
-              : `${selected.length} Chosen`}
-          </span>
+        <div className="flex items-center justify-end px-1.5 text-xs">
           <button
             type="button"
             disabled={selected.length === 0}
