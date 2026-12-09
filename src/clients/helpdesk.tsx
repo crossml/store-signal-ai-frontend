@@ -463,6 +463,13 @@ const STATUS_TRANSITIONS: Record<SupportTicketStatus, SupportTicketStatus[]> = {
   closed: ["reopen"],
 };
 
+/**
+ * A ticket's ID as it may appear in `?ticket=`: an encrypted token (22
+ * URL-safe characters, src/lib/id-cipher.ts) or, without ID_CIPHER_KEY, the
+ * plain number. Anything else cannot name a ticket.
+ */
+const TICKET_ID_PATTERN = /^(?:[A-Za-z0-9_-]{22}|\d{1,19})$/;
+
 /** Marks an optimistic message: server ids are encrypted tokens, never this. */
 const TEMP_MESSAGE_PREFIX = "temp-";
 const createTempMessageId = () => `${TEMP_MESSAGE_PREFIX}${Date.now()}`;
@@ -1768,8 +1775,13 @@ export default function HelpDesk() {
   const router = useRouter();
   const pathname = usePathname();
   const activeFilter = searchParams?.get("filter") ?? "";
-  /** Deep link to one ticket, e.g. from the Live Support detail panel. */
-  const linkedTicketId = searchParams?.get("ticket") ?? "";
+  /**
+   * Deep link to one ticket, e.g. from the Live Support detail panel. A value
+   * that is not a ticket ID (a typo, a cut-off token) is ignored, so it opens
+   * the list instead of a detail request that can only fail.
+   */
+  const ticketParam = searchParams?.get("ticket") ?? "";
+  const linkedTicketId = TICKET_ID_PATTERN.test(ticketParam) ? ticketParam : "";
 
   const dispatch = useAppDispatch();
   const { data: session } = useSession();

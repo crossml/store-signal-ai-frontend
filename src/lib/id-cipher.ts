@@ -29,7 +29,8 @@ import { createCipheriv, createDecipheriv, createHash } from "node:crypto";
  *    categories, collections) are left as they are.
  *
  * Server-only: the key must never reach the browser. Without a key nothing
- * is encrypted and IDs stay plain, on both sides.
+ * is encrypted, but IDs still reach the browser as strings (their digits), so
+ * forms, comparisons and URLs handle one type either way.
  */
 
 /** Sealed in front of the ID; a block that decrypts to anything else is refused. */
@@ -152,9 +153,10 @@ const AMBIGUOUS_KEYS = new Set(["order", "usage"]);
 
 /**
  * ID keys a serializer names itself, with no relation of that name behind
- * them: a knowledge page's categories, a copilot citation's knowledge item.
+ * them: a knowledge page's categories, a copilot citation's knowledge item,
+ * the items of a bulk action.
  */
-const EXTRA_ID_KEYS = ["knowledge_category_ids", "knowledge_id"];
+const EXTRA_ID_KEYS = ["knowledge_category_ids", "knowledge_id", "ids"];
 
 /** JSON keys whose integer values are database IDs. */
 const ROW_KEYS = new Set(
@@ -168,6 +170,14 @@ const ROW_KEYS = new Set(
 
 /** JSON keys whose UUID values are chat threads. */
 const THREAD_KEYS = new Set(["thread", "thread_id", "thread_ids", "threads"]);
+
+/**
+ * Keys holding a message's saved content, shown as it was sent: a chat
+ * message's order, ticket and product cards. Never encoded: an order number
+ * there is read by people, not used to address a row. Mirrors
+ * `OPAQUE_CONTENT_KEYS` in the backend's core/constants.py.
+ */
+const OPAQUE_KEYS = new Set(["json_content"]);
 
 /** Which kind of ID a URL slot holds. */
 type IdKind = "id" | "thread";
@@ -190,11 +200,37 @@ const PATH_ID_ROUTES: { pattern: RegExp; kind: IdKind }[] = [
   { pattern: /^(\/threads\/)([^/]+)$/, kind: "thread" },
 ];
 
-/** Page URLs whose query string names a record by ID: path → parameters. */
-const QUERY_ID_PARAMS: Record<string, { param: string; kind: IdKind }[]> = {
-  "/helpdesk": [{ param: "ticket", kind: "id" }],
-  "/support": [{ param: "chat", kind: "thread" }],
-};
+/**
+ * Page URLs whose query string names records by ID: the page's path, the
+ * parameter, the kind of ID, and whether the value is a comma-separated list
+ * (each ID in it is converted on its own).
+ */
+const QUERY_ID_SLOTS: {
+  path: RegExp;
+  param: string;
+  kind: IdKind;
+  list?: boolean;
+}[] = [
+  // Help Desk: the open ticket.
+  { path: /^\/helpdesk$/, param: "ticket", kind: "id" },
+  // Live Support: the open chat.
+  { path: /^\/support$/, param: "chat", kind: "thread" },
+  // Facebook and Instagram DM inboxes: the open conversation's contact.
+  {
+    path: /^\/social-ai\/(?:facebook|instagram)-messages$/,
+    param: "chat",
+    kind: "id",
+  },
+  // Past Chats, opened from a chat's detail panel: the chat to list before.
+  { path: /^\/threads$/, param: "before_thread_id", kind: "thread" },
+  // A knowledge list's "Added By" filter: the creators' user IDs.
+  {
+    path: /^\/knowledge\/categories\/[^/]+$/,
+    param: "created_by",
+    kind: "id",
+    list: true,
+  },
+];
 
 let cachedKey: { secret: string; key: Buffer } | null = null;
 let warnedMissingKey = false;
@@ -406,16 +442,23 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
-/** Seal one JSON value; `key` is the key it sits under (a list passes its own on). */
-function encodeValue(value: unknown, key: string): unknown {
+/**
+ * Seal one JSON value.
+ *
+ * @param value The value.
+ * @param key The key it sits under (a list passes its own on).
+ * @param sealed Whether a key is configured. Without one an ID still goes out
+ * as a string (its digits), so the client meets one type either way.
+ */
+function encodeValue(value: unknown, key: string, sealed: boolean): unknown {
   if (Array.isArray(value)) {
-    return value.map((item) => encodeValue(item, key));
+    return value.map((item) => encodeValue(item, key, sealed));
   }
   if (isPlainObject(value)) {
     return Object.fromEntries(
       Object.entries(value).map(([itemKey, item]) => [
         itemKey,
-        encodeValue(item, itemKey),
+        OPAQUE_KEYS.has(itemKey) ? item : encodeValue(item, itemKey, sealed),
       ]),
     );
   }
@@ -429,7 +472,7 @@ function encodeValue(value: unknown, key: string): unknown {
     Number.isSafeInteger(value) &&
     value >= 1
   ) {
-    return encryptId(value) ?? value;
+    return sealed ? (encryptId(value) ?? value) : String(value);
   }
   return value;
 }
@@ -438,16 +481,16 @@ function encodeValue(value: unknown, key: string): unknown {
  * Seal the database IDs in an API route's JSON body, at any depth.
  *
  * Only integers under an ID key (see `ROW_KEYS`) and thread UUIDs are sealed,
- * so counts, prices and external IDs keep their values. Dates and other
- * class instances are left for `JSON.stringify`.
+ * so counts, prices and external IDs keep their values. A message's saved
+ * content (`OPAQUE_KEYS`) is left as it is. Dates and other class instances
+ * are left for `JSON.stringify`.
  *
  * @param body The body about to be sent with `res.json`.
- * @returns The body with each ID replaced by its token (the same body when no
- * key is configured).
+ * @returns The body with each ID replaced by its token, or without a key by
+ * its digits as a string.
  */
 export function encodeIds<T>(body: T): T {
-  if (!cipherKey()) return body;
-  return encodeValue(body, "") as T;
+  return encodeValue(body, "", cipherKey() !== null) as T;
 }
 
 /** What one ID slot of a page URL needs. */
@@ -518,19 +561,30 @@ export function resolveEncryptedIds(
     break;
   }
 
-  for (const { param, kind } of QUERY_ID_PARAMS[pathname] ?? []) {
+  for (const { path, param, kind, list } of QUERY_ID_SLOTS) {
+    if (!path.test(pathname)) continue;
     const values = searchParams.getAll(param);
     if (values.length === 0) continue;
-    const slots = values.map((value) => readSlot(value, kind));
-    if (slots.some((slot) => slot?.kind === "invalid")) {
-      return { action: "not-found" };
+    const tokenValues: string[] = [];
+    for (const value of values) {
+      const parts = list ? value.split(",") : [value];
+      const slots = parts.map((part) => readSlot(part, kind));
+      if (slots.some((slot) => slot?.kind === "invalid")) {
+        return { action: "not-found" };
+      }
+      hasPlain ||= slots.some((slot) => slot?.kind === "plain");
+      tokenValues.push(
+        parts
+          .map((part, index) => {
+            const slot = slots[index];
+            return slot?.kind === "plain" ? slot.token : part;
+          })
+          .join(","),
+      );
     }
-    tokenSearch.delete(param);
-    values.forEach((value, index) => {
-      const slot = slots[index];
-      tokenSearch.append(param, slot?.kind === "plain" ? slot.token : value);
-      hasPlain ||= slot?.kind === "plain";
-    });
+    // `set` keeps the parameter where it was in the address bar.
+    tokenSearch.set(param, tokenValues[0]);
+    tokenValues.slice(1).forEach((value) => tokenSearch.append(param, value));
   }
 
   if (!hasPlain) return null;

@@ -2210,13 +2210,14 @@ export default function Support() {
 
     if (event.action_type === "thread_updated") {
       // A chat another agent now holds leaves a support agent's list (the
-      // server stops sending its messages too). Compared by email: the
-      // event's user id is encrypted, the session's is not.
-      const holderEmail = event.data.chat_handler_user?.email;
+      // server stops sending its messages too). Compared by email, ignoring
+      // case as the ownership checks below do: the event's user id is
+      // encrypted, the session's is not.
+      const holderEmail = event.data.chat_handler_user?.email?.toLowerCase();
       if (
         session?.user?.queue_only &&
         holderEmail &&
-        holderEmail !== session.user.email
+        holderEmail !== session.user.email?.toLowerCase()
       ) {
         removeClosedThread(event.data.thread_id);
         return;

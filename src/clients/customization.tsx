@@ -104,7 +104,8 @@ const customizationValidationSchema = z
     ),
     quick_actions: z.array(
       z.object({
-        id: z.number().optional(),
+        // The saved action's ID as the API sends it: an encrypted token.
+        id: z.string().optional(),
         name: z
           .string()
           .trim()
