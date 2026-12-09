@@ -48,13 +48,6 @@ import type {
 // The backend enforces the same limits (store/constants.py).
 export const LAUNCHER_TEXT_LIMITS = { count: 3, max: 20 };
 
-/** What the widget's button says when the store saves no texts of its own. */
-export const DEFAULT_LAUNCHER_TEXTS = [
-  "Shop with AI",
-  "Need help?",
-  "Still deciding?",
-];
-
 export const DEFAULT_LAUNCHER_POSITION: LauncherPosition = "bottom_right";
 export const DEFAULT_LAUNCHER_DISPLAY: DisplayStyle = "icon_text";
 
@@ -128,7 +121,7 @@ export default function CustomizationLauncher({
           onDeviceChange={setDevice}
           position={position}
           display={device === "mobile" ? mobileDisplay : display}
-          text={texts.find((text) => text.trim()) ?? DEFAULT_LAUNCHER_TEXTS[0]}
+          text={texts.find((text) => text.trim()) ?? ""}
           iconUrl={iconUrl}
           themeColor={themeColor}
         />
@@ -197,7 +190,6 @@ export default function CustomizationLauncher({
           texts={texts}
           maxCount={LAUNCHER_TEXT_LIMITS.count}
           maxLength={LAUNCHER_TEXT_LIMITS.max}
-          placeholders={DEFAULT_LAUNCHER_TEXTS}
           error={fieldErrors?.launcher_texts}
           onChange={onTextsChange}
         />
@@ -288,7 +280,6 @@ export function TextListField({
   texts,
   maxCount,
   maxLength,
-  placeholders,
   error,
   onChange,
 }: {
@@ -298,7 +289,6 @@ export function TextListField({
   texts: string[];
   maxCount: number;
   maxLength: number;
-  placeholders: string[];
   error?: string;
   onChange: (texts: string[]) => void;
 }) {
@@ -328,7 +318,6 @@ export function TextListField({
                       ),
                     )
                   }
-                  placeholder={placeholders[index]}
                   maxLength={maxLength}
                   aria-label={`${label} ${index + 1}`}
                 />

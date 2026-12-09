@@ -21,15 +21,6 @@ import type { DisplayStyle } from "@/redux/api-slice/customization-slice";
 // The backend enforces the same limits (store/constants.py).
 export const THINKING_TEXT_LIMITS = { count: 5, max: 40 };
 
-/** What the widget shows while the AI answers, when the store saves none. */
-export const DEFAULT_THINKING_TEXTS = [
-  "AI is thinking, just a moment...",
-  "Digging through the details...",
-  "Putting the pieces together...",
-  "Almost there...",
-  "Working on your answer...",
-];
-
 export const DEFAULT_THINKING_DISPLAY: DisplayStyle = "icon_text";
 
 type CustomizationThinkingProps = {
@@ -48,8 +39,7 @@ export default function CustomizationThinking({
   onDisplayChange,
   onTextsChange,
 }: CustomizationThinkingProps) {
-  const previewText =
-    texts.find((text) => text.trim()) ?? DEFAULT_THINKING_TEXTS[0];
+  const previewText = texts.find((text) => text.trim()) ?? "";
 
   return (
     <Card>
@@ -96,7 +86,6 @@ export default function CustomizationThinking({
           texts={texts}
           maxCount={THINKING_TEXT_LIMITS.count}
           maxLength={THINKING_TEXT_LIMITS.max}
-          placeholders={DEFAULT_THINKING_TEXTS}
           error={fieldErrors?.thinking_texts}
           onChange={onTextsChange}
         />
