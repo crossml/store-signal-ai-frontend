@@ -35,6 +35,10 @@ export type StaffMember = {
   role: StaffRole;
   is_active: boolean;
   is_staff: boolean;
+  /** True when they can open every store, now and future ones. */
+  all_stores: boolean;
+  /** Store codes they can open; empty when `all_stores` is on. */
+  stores: string[];
 };
 
 /** Editable company profile fields (name/schema_name/is_active are read-only). */
@@ -182,11 +186,15 @@ export const FetchStaff = createAsyncThunk(
 /** Who a live chat or helpdesk ticket can be assigned to (the backend filters). */
 export const FetchAssignableStaff = createAsyncThunk(
   "tenancy/FetchAssignableStaff",
-  async (_: void, thunkAPI) => {
+  async (storeCode: string, thunkAPI) => {
     try {
-      const res = await axiosInstance.get(ENDPOINTS.fetchAssignableStaff(), {
-        useBackend: true,
-      });
+      // Only people who can open this store can be given its chats.
+      const res = await axiosInstance.get(
+        ENDPOINTS.fetchAssignableStaff(storeCode),
+        {
+          useBackend: true,
+        },
+      );
       return res.data.data as StaffMember[];
     } catch (error) {
       toast.error("Couldn't load teammates.", {
@@ -205,6 +213,8 @@ export const CreateStaff = createAsyncThunk(
       last_name: string;
       email: string;
       role: StaffRole;
+      all_stores: boolean;
+      stores: string[];
     },
     thunkAPI,
   ) => {
@@ -236,15 +246,21 @@ export const CreateStaff = createAsyncThunk(
 export const UpdateStaff = createAsyncThunk(
   "tenancy/UpdateStaff",
   async (
-    payload: { id: number; is_active?: boolean; role?: StaffRole },
+    payload: {
+      id: number;
+      is_active?: boolean;
+      role?: StaffRole;
+      all_stores?: boolean;
+      stores?: string[];
+    },
     thunkAPI,
   ) => {
     const { id, ...changes } = payload;
     try {
       const res = await axiosInstance.patch(ENDPOINTS.updateStaff(id), changes);
       toast.success(
-        changes.role
-          ? "Role updated."
+        changes.role || changes.all_stores !== undefined
+          ? "Access updated."
           : changes.is_active
             ? "Staff user activated."
             : "Staff user deactivated.",

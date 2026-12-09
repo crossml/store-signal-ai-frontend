@@ -112,15 +112,15 @@ export default function Dashboard() {
       state.GetBillingReducer.FetchBillingOverviewState
         .FetchBillingOverviewData,
   );
-  useEffect(() => {
-    if (!isOwner) return;
-    // Credits belong to the company, not a store.
-    dispatch(fetchCreditStatus({ storeCode: "" }));
-    dispatch(fetchBillingOverview());
-  }, [dispatch, isOwner]);
   const storeCode = useAppSelector(
     (state) => state.GetStoresReducer.selectedStore,
   );
+  useEffect(() => {
+    if (!isOwner || !storeCode) return;
+    // Plan and credits belong to the picked store.
+    dispatch(fetchCreditStatus({ storeCode }));
+    dispatch(fetchBillingOverview());
+  }, [dispatch, isOwner, storeCode]);
 
   const { FetchFeedbackInsightsData } = useAppSelector(
     (state) => state.GetDashboardReducer.FetchFeedbackInsightsState,

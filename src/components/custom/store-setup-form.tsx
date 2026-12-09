@@ -156,8 +156,8 @@ export function StoreSetupForm({
               disabled={adding}
             />
             <FieldDescription>
-              Your store&apos;s main website address. Our team then connects
-              its products and orders with you.
+              Your store&apos;s main website address. Our team then connects its
+              products and orders with you.
             </FieldDescription>
           </Field>
           <Button

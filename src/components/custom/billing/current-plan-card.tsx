@@ -271,8 +271,10 @@ export function CurrentPlanCard({
         )}
         {!onPaidPlan && (
           <Typography variant="muted">
-            You&apos;re on the free plan. Pick a plan below to get AI credits
-            every month.
+            {credits.plan
+              ? "You're on the free trial."
+              : "This store has no plan."}{" "}
+            Pick a plan below to get AI credits every month.
           </Typography>
         )}
 

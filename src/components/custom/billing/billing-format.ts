@@ -3,7 +3,6 @@ import { format, parseISO } from "date-fns";
 import type { BadgeTone } from "@/lib/badge-tones";
 import type {
   BillingPayment,
-  BillingPlan,
   PlanAction,
 } from "@/redux/api-slice/billing-slice";
 
@@ -49,79 +48,6 @@ export const PAYMENT_STATUS: Record<
   needs_review: { label: "Under review", tone: "warning" },
   refunded: { label: "Refunded", tone: "neutral" },
 };
-
-/** A plan limit as words: the count, or "Unlimited" when null. */
-function limitLabel(limit: number | null, singular: string, plural: string) {
-  if (limit === null) return `Unlimited ${plural}`;
-  return `${limit} ${limit === 1 ? singular : plural}`;
-}
-
-const KNOWLEDGE_BASE_LABEL: Record<BillingPlan["knowledge_base"], string> = {
-  basic: "Basic knowledge base",
-  full: "Full knowledge base + testing",
-};
-
-const CHANNELS_LABEL: Record<BillingPlan["channels"], string> = {
-  website: "Website AI chat",
-  website_whatsapp_email: "Website, WhatsApp & email",
-  all: "All channels",
-};
-
-const HELPDESK_LABEL: Record<BillingPlan["helpdesk"], string> = {
-  basic: "Basic inbox",
-  full: "Full helpdesk",
-  full_quality: "Helpdesk + quality checks",
-  full_custom: "Helpdesk + custom",
-};
-
-const REPORTING_LABEL: Record<BillingPlan["reporting"], string> = {
-  basic: "Basic reporting",
-  advanced: "Advanced reporting",
-  custom: "Custom reporting + export",
-};
-
-/** One line on a plan card: a feature and whether the plan includes it. */
-export type PlanFeature = { label: string; included: boolean };
-
-/**
- * The feature checklist for a plan card (SA-517 modules), in a fixed order so
- * cards line up for comparison. Tiered and counted features are always
- * included, shown with their value; on/off modules read from the plan.
- */
-export function planFeatures(plan: BillingPlan): PlanFeature[] {
-  return [
-    {
-      label: `${plan.monthly_credits.toLocaleString()} AI credits / month`,
-      included: true,
-    },
-    { label: limitLabel(plan.store_limit, "store", "stores"), included: true },
-    {
-      label: limitLabel(
-        plan.helpdesk_user_limit,
-        "helpdesk user",
-        "helpdesk users",
-      ),
-      included: true,
-    },
-    { label: KNOWLEDGE_BASE_LABEL[plan.knowledge_base], included: true },
-    { label: CHANNELS_LABEL[plan.channels], included: true },
-    { label: HELPDESK_LABEL[plan.helpdesk], included: true },
-    { label: REPORTING_LABEL[plan.reporting], included: true },
-    { label: "AI sales agent", included: plan.ai_sales_agent },
-    { label: "AI support agent", included: plan.ai_support_agent },
-    { label: "Live chat", included: plan.live_chat },
-    { label: "AI copilot", included: plan.ai_copilot },
-    { label: "Workflow customisation", included: plan.workflow_customisation },
-    {
-      label: "Industry workflows (apparel, beauty)",
-      included: plan.industry_workflows,
-    },
-    { label: "Help center", included: plan.help_center },
-    { label: "Role-based access", included: plan.role_based_access },
-    { label: "SSO & API", included: plan.sso_and_api },
-    { label: "Audit log", included: plan.audit_log },
-  ];
-}
 
 /**
  * The plan card's button text for each backend action. `changesCycle` is

@@ -6,7 +6,6 @@ import {
   actionLabel,
   formatDate,
   formatMoney,
-  planFeatures,
   type Cycle,
 } from "@/components/custom/billing/billing-format";
 import { Badge } from "@/components/ui/badge";
@@ -172,9 +171,9 @@ export default function PlanGrid({
                     </span>
                   )}
                 </div>
-                <Typography variant="caption" as="p">
+                <Typography variant="caption" as="p" className="min-h-4">
                   {custom
-                    ? "For large brands and groups"
+                    ? ""
                     : yearly
                       ? `${formatMoney(Math.round(price / 12), plan.currency)} a month${
                           yearlySaving > 0
@@ -185,24 +184,32 @@ export default function PlanGrid({
                 </Typography>
               </div>
 
-              {/* What you get — the SA-517 module checklist */}
+              {/* What you get: the rows the backend sends, as on the price sheet */}
               <ul className="flex flex-col gap-2 text-sm">
-                {planFeatures(plan).map((feature) => (
+                {plan.features.map((row) => (
                   <li
-                    key={feature.label}
+                    key={row.key}
                     className={cn(
-                      "flex items-start gap-2",
-                      !feature.included && "text-muted-foreground/70",
+                      "flex items-start justify-between gap-3",
+                      !row.included && "text-muted-foreground",
                     )}
                   >
-                    {feature.included ? (
-                      <IconCheck className="mt-0.5 size-4 shrink-0 text-primary" />
+                    <span className="min-w-0">{row.name}</span>
+                    {row.value ? (
+                      <span className="max-w-[55%] text-right font-medium">
+                        {row.value}
+                      </span>
+                    ) : row.included ? (
+                      <IconCheck
+                        aria-label="Included"
+                        className="mt-0.5 size-4 shrink-0 text-primary"
+                      />
                     ) : (
-                      <IconMinus className="mt-0.5 size-4 shrink-0 text-muted-foreground/50" />
+                      <IconMinus
+                        aria-label="Not included"
+                        className="mt-0.5 size-4 shrink-0 text-muted-foreground/50"
+                      />
                     )}
-                    <span className={cn(!feature.included && "line-through")}>
-                      {feature.label}
-                    </span>
                   </li>
                 ))}
               </ul>

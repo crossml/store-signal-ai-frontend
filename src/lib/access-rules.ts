@@ -16,8 +16,8 @@ import type {
 /**
  * Store access for a request. `storeCodes` is the set of stores a user may
  * touch; it is `null` for a company admin (`is_staff`), who is unrestricted
- * within the active tenant. A staff role applies to every store, so for
- * staff it is simply the company's store list.
+ * within the active tenant. For staff it is the stores the owner gave them
+ * (Django sends only those in `accessible_stores`).
  *
  * Note: platform superusers (`is_superuser`) cannot sign in to the dashboard —
  * they are rejected at login (see api/auth/[...nextauth]) — so only company

@@ -85,7 +85,8 @@ export const ENDPOINTS = {
   updateCompanyProfile: () => "/tenancy/company/",
   fetchStaff: () => "/tenancy/staff/",
   // Active support agents and store managers: who chats and tickets go to.
-  fetchAssignableStaff: () => "/tenancy/staff/?assignable=true",
+  fetchAssignableStaff: (storeCode: string) =>
+    `/tenancy/staff/?assignable=true&store_code=${encodeURIComponent(storeCode)}`,
   createStaff: () => "/tenancy/staff/",
   updateStaff: (id: number) => `/tenancy/staff/${id}/`,
   resetStaffPassword: (id: number) => `/tenancy/staff/${id}/reset-password/`,
