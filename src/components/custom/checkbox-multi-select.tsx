@@ -24,6 +24,14 @@ export type CheckboxOption = {
   badge?: React.ReactNode;
 };
 
+/** A "pick everything" row on top of the list, e.g. "All Stores". */
+export type AllOption = {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+};
+
 /** Chosen labels shown on the button; the rest become "+N". */
 const SHOWN_LABELS = 2;
 
@@ -46,6 +54,8 @@ export function CheckboxMultiSelect({
   size,
   ariaLabel,
   className,
+  allOption,
+  showCount = true,
 }: {
   options: readonly CheckboxOption[];
   value: string[];
@@ -63,14 +73,23 @@ export function CheckboxMultiSelect({
   ariaLabel?: string;
   /** Merged onto the trigger, e.g. to size it or mark it active. */
   className?: string;
+  /** While it is checked, every option shows as chosen. */
+  allOption?: AllOption;
+  /** Off to hide the "N Chosen" text above the list. */
+  showCount?: boolean;
 }) {
+  // With the "all" row checked, every option counts as chosen.
+  const chosen = useMemo(
+    () => (allOption?.checked ? options.map((option) => option.value) : value),
+    [allOption?.checked, options, value],
+  );
   // In the order they were chosen.
   const selected = useMemo(
     () =>
-      value
+      chosen
         .map((chosen) => options.find((option) => option.value === chosen))
         .filter((option): option is CheckboxOption => Boolean(option)),
-    [options, value],
+    [options, chosen],
   );
 
   const [query, setQuery] = useState("");
@@ -84,8 +103,8 @@ export function CheckboxMultiSelect({
   const toggle = (option: CheckboxOption, checked: boolean) =>
     onChange(
       checked
-        ? [...value, option.value]
-        : value.filter((chosen) => chosen !== option.value),
+        ? [...chosen, option.value]
+        : chosen.filter((code) => code !== option.value),
     );
 
   return (
@@ -109,14 +128,16 @@ export function CheckboxMultiSelect({
               selected.length === 0 && "text-muted-foreground",
             )}
           >
-            {selected.length > 0
-              ? selected
-                  .slice(0, SHOWN_LABELS)
-                  .map((option) => option.label)
-                  .join(", ")
-              : placeholder}
+            {allOption?.checked
+              ? allOption.label
+              : selected.length > 0
+                ? selected
+                    .slice(0, SHOWN_LABELS)
+                    .map((option) => option.label)
+                    .join(", ")
+                : placeholder}
           </span>
-          {selected.length > SHOWN_LABELS && (
+          {!allOption?.checked && selected.length > SHOWN_LABELS && (
             <span className="shrink-0 rounded-full bg-primary/10 px-1.5 text-xs font-medium text-primary">
               +{selected.length - SHOWN_LABELS}
             </span>
@@ -138,9 +159,10 @@ export function CheckboxMultiSelect({
         )}
         <div className="flex items-center justify-between px-1.5 text-xs">
           <span className="text-muted-foreground">
-            {selected.length === 0
-              ? "None chosen"
-              : `${selected.length} Chosen`}
+            {showCount &&
+              (selected.length === 0
+                ? "None chosen"
+                : `${selected.length} Chosen`)}
           </span>
           <button
             type="button"
@@ -152,6 +174,28 @@ export function CheckboxMultiSelect({
           </button>
         </div>
         <ul className="flex max-h-60 flex-col overflow-y-auto">
+          {allOption && !needle && (
+            <li className="border-b pb-1">
+              <label className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 text-sm hover:bg-muted">
+                <Checkbox
+                  checked={allOption.checked}
+                  onCheckedChange={(checked) =>
+                    allOption.onCheckedChange(checked === true)
+                  }
+                />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-medium">
+                    {allOption.label}
+                  </span>
+                  {allOption.hint && (
+                    <span className="truncate text-xs text-muted-foreground">
+                      {allOption.hint}
+                    </span>
+                  )}
+                </span>
+              </label>
+            </li>
+          )}
           {shown.length === 0 && (
             <li className="px-1.5 py-2 text-sm text-muted-foreground">
               {isLoading
@@ -165,7 +209,7 @@ export function CheckboxMultiSelect({
             <li key={option.value}>
               <label className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 text-sm hover:bg-muted">
                 <Checkbox
-                  checked={value.includes(option.value)}
+                  checked={chosen.includes(option.value)}
                   onCheckedChange={(checked) =>
                     toggle(option, checked === true)
                   }

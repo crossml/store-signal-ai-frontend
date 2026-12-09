@@ -353,13 +353,6 @@ export default function Billing({
           credits={credits}
           overview={overview}
           busy={busy !== null}
-          teamUsed={overview?.usage?.team_members}
-          teamLimit={overview?.usage?.team_limit ?? null}
-          onChangePlan={() =>
-            document
-              .getElementById("plans")
-              ?.scrollIntoView({ behavior: "smooth", block: "start" })
-          }
           onTurnOff={() => setConfirm(true)}
           onKeepPlan={keepCurrentPlan}
         />
@@ -399,6 +392,7 @@ export default function Billing({
         open={packsOpen}
         onOpenChange={setPacksOpen}
         currency={topUpCurrency}
+        limits={overview?.top_up}
         isBuying={busy === "top_up"}
         canBuy={onPaidPlan}
         onShopify={onShopify}
@@ -412,7 +406,7 @@ export default function Billing({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Cancel your plan?</AlertDialogTitle>
+            <AlertDialogTitle>Cancel Your Plan?</AlertDialogTitle>
             <AlertDialogDescription>
               {`Your ${autoRenew?.plan.name ?? credits?.plan?.name ?? "current"} plan will be cancelled. You keep it until ${
                 overview?.paid_until
@@ -427,7 +421,7 @@ export default function Billing({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy === "cancel"}>
-              Keep it
+              Keep It
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
@@ -438,7 +432,7 @@ export default function Billing({
               }}
             >
               {busy === "cancel" && <Spinner className="size-4" />}
-              Cancel plan
+              Cancel Plan
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -217,9 +217,9 @@ export function PlanSummaryCard({
   const days = attention.days_left;
 
   const title = noPlan
-    ? "No active plan"
+    ? "No Active Plan"
     : onTrial
-      ? "Free trial"
+      ? "Free Trial"
       : credits.plan?.name;
   const cycle =
     noPlan || onTrial
@@ -241,17 +241,17 @@ export function PlanSummaryCard({
     lead = "Your AI is paused.";
     facts = ["Choose a plan to start answering customers again."];
   } else if (attention.reason === "credits") {
-    lead = `Only ${attention.credits_left_percent}% of AI balance left`;
+    lead = `Only ${attention.credits_left_percent}% of balance left`;
     facts = [
       creditsText,
       endDate && `${renews ? "Renews" : "Ends"} ${endDate}`,
     ];
   } else if (days !== null && (onTrial || attention.reason === "expiry")) {
     lead = `${onTrial ? "Trial" : "Plan"} ends ${inDays(days)}${endDate ? `, ${endDate}` : ""}`;
-    facts = [`${creditsText} AI balance left`];
+    facts = [`${creditsText} balance left`];
   } else {
     facts = [
-      `${creditsText} AI balance left`,
+      `${creditsText} balance left`,
       endDate && `${renews ? "Renews" : "Ends"} ${endDate}`,
     ];
   }
@@ -265,12 +265,12 @@ export function PlanSummaryCard({
   // The one action, named for what fixes it.
   const action =
     noPlan || onTrial
-      ? "Choose a plan"
+      ? "Choose A Plan"
       : attention.reason === "credits"
-        ? "Add balance"
+        ? "Add Balance"
         : attention.reason === "expiry"
-          ? "Renew plan"
-          : "Manage plan";
+          ? "Renew Plan"
+          : "Manage Plan";
   // Level 1 is always the red outline (its red text needs a light button);
   // a calm trial or no plan gets the solid brand button.
   const variant =

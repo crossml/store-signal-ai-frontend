@@ -9,7 +9,6 @@ import {
   IconCircleCheckFilled,
   IconCrown,
   IconRefresh,
-  IconUsers,
 } from "@tabler/icons-react";
 
 import {
@@ -64,7 +63,7 @@ function Fact({
   note?: string;
 }) {
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-0.5">
       <div className="flex items-center gap-1.5 text-muted-foreground">
         <Icon className="size-4 shrink-0" />
         <Typography variant="caption" as="dt">
@@ -90,32 +89,23 @@ export function CurrentPlanCard({
   credits,
   overview,
   busy,
-  teamUsed,
-  teamLimit,
-  onChangePlan,
   onTurnOff,
   onKeepPlan,
 }: {
   credits: CreditStatus | null;
   overview: BillingOverview | null;
   busy: boolean;
-  /** Current team members (staff count), for the Team Members fact. */
-  teamUsed?: number;
-  /** The plan's helpdesk-user limit; null/undefined means unlimited. */
-  teamLimit?: number | null;
-  onChangePlan: () => void;
   onTurnOff: () => void;
   /** Keep the current plan instead of the scheduled change. */
   onKeepPlan: () => void;
 }) {
   if (!credits || !overview) {
-    return <Skeleton className="h-64 rounded-xl desktop:col-span-2" />;
+    return <Skeleton className="h-44 rounded-xl desktop:col-span-2" />;
   }
 
   const autoRenew = overview.auto_renew;
   const yearly = overview.yearly_plan;
   const scheduled = overview.scheduled_change;
-  const onPaidPlan = Boolean(credits.plan && !credits.is_free);
   // A renewal Razorpay is retrying or gave up on (it restarts once the card
   // works), or a Shopify plan on hold because the Shopify bill is unpaid.
   const failing =
@@ -133,13 +123,13 @@ export function CurrentPlanCard({
           ? "Yearly"
           : "Monthly";
   const status: { label: string; tone: BadgeTone } | null = failing
-    ? { label: "Payment failing", tone: "danger" }
+    ? { label: "Payment Failing", tone: "danger" }
     : autoRenew && !autoRenew.cancel_at_cycle_end
-      ? { label: "Auto-renew on", tone: "success" }
+      ? { label: "Auto-Renew On", tone: "success" }
       : autoRenew
-        ? { label: "Auto-renew off", tone: "neutral" }
+        ? { label: "Auto-Renew Off", tone: "neutral" }
         : yearly
-          ? { label: "Paid for the year", tone: "info" }
+          ? { label: "Paid For The Year", tone: "info" }
           : null;
 
   const price = autoRenew
@@ -152,7 +142,7 @@ export function CurrentPlanCard({
         ? "Free"
         : null;
 
-  // The four facts shown in the row below, each with an icon.
+  // The three facts shown in the row below, each with an icon.
   const startDate = credits.start_date ? formatDate(credits.start_date) : "—";
   const nextRenewal =
     autoRenew && !autoRenew.cancel_at_cycle_end && autoRenew.next_charge_on
@@ -165,27 +155,27 @@ export function CurrentPlanCard({
     : overview.paid_until
       ? formatDate(overview.paid_until)
       : "—";
-  const teamValue =
-    teamLimit === null || teamLimit === undefined
-      ? `${teamUsed ?? 0} / ∞`
-      : `${teamUsed ?? 0} / ${teamLimit}`;
+  // A plan that renews, or a change that can still be undone, can be cancelled.
+  const canCancel = Boolean(
+    (autoRenew && !autoRenew.cancel_at_cycle_end) || scheduled?.can_cancel,
+  );
 
   return (
     <Card className="desktop:col-span-2">
-      <CardContent className="flex flex-col gap-4 py-5">
+      <CardContent className="flex flex-col gap-3 py-4">
         {/* Plan name, badges and price */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <IconCrown className="size-5" />
             </div>
             <div className="flex flex-col gap-1">
               <Typography variant="caption" as="p">
-                Current plan
+                Current Plan
               </Typography>
               <div className="flex flex-wrap items-center gap-2">
                 <Typography variant="h4" as="h3">
-                  {credits.plan?.name ?? "No plan"}
+                  {credits.plan?.name ?? "No Plan"}
                 </Typography>
                 <Badge className={BADGE_TONE_STYLES.neutral}>{cycleText}</Badge>
                 {status && (
@@ -206,23 +196,23 @@ export function CurrentPlanCard({
               )}
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          {canCancel && (
             <Button
-              disabled={!overview.payments_enabled}
-              onClick={onChangePlan}
-              data-tour="billing-change-plan"
+              variant="ghost"
+              className="text-muted-foreground hover:text-destructive"
+              disabled={busy}
+              onClick={onTurnOff}
             >
-              {onPaidPlan ? "Change plan" : "Choose a plan"}
+              Cancel Plan
             </Button>
-          </div>
+          )}
         </div>
 
         {/* Key facts */}
-        <dl className="grid grid-cols-2 gap-3 rounded-lg bg-muted/50 p-3 sm:grid-cols-4">
-          <Fact icon={IconCalendar} label="Start date" value={startDate} />
-          <Fact icon={IconRefresh} label="Next renewal" value={nextRenewal} />
-          <Fact icon={IconCalendarEvent} label="End date" value={endDate} />
-          <Fact icon={IconUsers} label="Team members" value={teamValue} />
+        <dl className="grid grid-cols-3 gap-3 rounded-lg bg-muted/50 px-3 py-2.5">
+          <Fact icon={IconCalendar} label="Start Date" value={startDate} />
+          <Fact icon={IconRefresh} label="Next Renewal" value={nextRenewal} />
+          <Fact icon={IconCalendarEvent} label="End Date" value={endDate} />
         </dl>
 
         {/* What needs attention, or what comes next */}
@@ -267,29 +257,6 @@ export function CurrentPlanCard({
             )}
           </Notice>
         )}
-        {!onPaidPlan && (
-          <Typography variant="muted">
-            {credits.plan
-              ? "You're on the free trial."
-              : "This store has no plan."}{" "}
-            Pick a plan below to get AI balance every month.
-          </Typography>
-        )}
-
-        {((autoRenew && !autoRenew.cancel_at_cycle_end) ||
-          scheduled?.can_cancel) && (
-          <div className="flex justify-end">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground hover:text-destructive"
-              disabled={busy}
-              onClick={onTurnOff}
-            >
-              Cancel plan
-            </Button>
-          </div>
-        )}
       </CardContent>
     </Card>
   );
@@ -305,7 +272,7 @@ export function CreditsCard({
   canBuy: boolean;
   onBuyCredits: () => void;
 }) {
-  if (!credits) return <Skeleton className="h-64 rounded-xl" />;
+  if (!credits) return <Skeleton className="h-44 rounded-xl" />;
   const monthly = credits.monthly_credits ?? 0;
   // Share of this month's allocation still available (capped for carry-over).
   // Rounded down, so a month with any credits used never shows as full.
@@ -317,7 +284,7 @@ export function CreditsCard({
         : 0;
   return (
     <Card>
-      <CardContent className="flex flex-1 flex-col gap-3 py-5">
+      <CardContent className="flex flex-1 flex-col gap-3 py-4">
         <div>
           <div className="flex items-baseline gap-2">
             <Typography variant="h2" as="p" className="tabular-nums">
@@ -345,7 +312,7 @@ export function CreditsCard({
               />
               {credits.balance > 0
                 ? "No active plan — the AI has stopped replying. Choose a plan to restart it."
-                : "No AI balance left — the AI has stopped replying."}
+                : "No balance left — the AI has stopped replying."}
             </p>
           )}
         </div>
@@ -363,11 +330,11 @@ export function CreditsCard({
             onClick={onBuyCredits}
             data-tour="billing-buy-credits"
           >
-            Add balance
+            Add Balance
           </Button>
           <Button variant="link" size="sm" asChild>
             <Link href="/settings/ai-usage">
-              See usage <IconArrowRight className="size-4" />
+              See Usage <IconArrowRight className="size-4" />
             </Link>
           </Button>
         </div>

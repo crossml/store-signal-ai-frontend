@@ -58,10 +58,10 @@ export type PlanTarget = {
 };
 
 const TITLES: Partial<Record<PlanChoice["action"], string>> = {
-  subscribe: "Start the {plan} plan",
-  upgrade: "Upgrade to {plan}",
-  downgrade: "Downgrade to {plan}",
-  switch: "Switch to {plan}",
+  subscribe: "Start The {plan} Plan",
+  upgrade: "Upgrade To {plan}",
+  downgrade: "Downgrade To {plan}",
+  switch: "Switch To {plan}",
   renew: "Renew {plan}",
 };
 
@@ -101,7 +101,7 @@ export default function ChangePlanDialog({
       : "–";
   const title = target.keep
     ? `Keep ${plan.name} (${cycle})`
-    : (TITLES[choice.action] ?? "Change to {plan}").replace(
+    : (TITLES[choice.action] ?? "Change To {plan}").replace(
         "{plan}",
         `${plan.name}${choice.action === "switch" || choice.action === "renew" ? ` (${cycle})` : ""}`,
       );
@@ -120,7 +120,7 @@ export default function ChangePlanDialog({
   } else if (choice.current_ends_on && currentPlanName) {
     notes.push({
       text: choice.starts_today
-        ? `Your ${currentPlanName} plan stops today. Your unused AI balance stays.`
+        ? `Your ${currentPlanName} plan stops today. Your unused balance stays.`
         : `You keep ${currentPlanName} until ${formatDate(choice.current_ends_on)}. Then ${plan.name} starts.`,
     });
   }
@@ -135,14 +135,14 @@ export default function ChangePlanDialog({
   if (onShopify && !choice.starts_today) {
     // A downgrade (or keeping the plan): approved now, billed when it starts.
     notes.push({
-      text: `Nothing is charged today. Shopify bills ${formatMoney(choice.amount, currency)} on your Shopify invoice from ${startsWhen}, and your AI balance is topped up then.`,
+      text: `Nothing is charged today. Shopify bills ${formatMoney(choice.amount, currency)} on your Shopify invoice from ${startsWhen}, and your balance is topped up then.`,
     });
   } else if (onShopify) {
     // Shopify bills it on the merchant's Shopify invoice. Replacing an
     // approved Shopify plan, it charges only the difference for the rest of
     // that plan's period (the backend says when).
     notes.push({
-      text: `Billed on your Shopify invoice${choice.shopify_prorates ? ". Shopify charges only the difference for the rest of your current plan's period" : ""}. Your AI balance is topped up as soon as you approve it on Shopify.`,
+      text: `Billed on your Shopify invoice${choice.shopify_prorates ? ". Shopify charges only the difference for the rest of your current plan's period" : ""}. Your balance is topped up as soon as you approve it on Shopify.`,
     });
   }
   // What stops being available (nothing is deleted).
@@ -150,8 +150,8 @@ export default function ChangePlanDialog({
   notes.push({
     text: yearly
       ? onShopify
-        ? "Renews every year. Your AI balance is topped up every month."
-        : "Paid once. Your AI balance is topped up every month for 12 months, and we email you before the year ends."
+        ? "Renews every year. Your balance is topped up every month."
+        : "Paid once. Your balance is topped up every month for 12 months, and we email you before the year ends."
       : "Renews every month. You can turn off auto-renew at any time.",
   });
 
@@ -187,7 +187,7 @@ export default function ChangePlanDialog({
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
             <dt className="text-muted-foreground">Starts</dt>
             <dd className="text-right">{startsWhen}</dd>
-            <dt className="text-muted-foreground">AI balance</dt>
+            <dt className="text-muted-foreground">Balance</dt>
             <dd className="text-right tabular-nums">
               {formatMoney(plan.monthly_credits, currency)} added every month
             </dd>
@@ -201,7 +201,7 @@ export default function ChangePlanDialog({
             <>
               <Separator />
               <div className="flex items-baseline justify-between">
-                <span className="font-medium">Pay today</span>
+                <span className="font-medium">Pay Today</span>
                 <span className="text-xl font-semibold tabular-nums">
                   {formatMoney(payToday, currency)}
                 </span>
@@ -252,7 +252,7 @@ export default function ChangePlanDialog({
                       {barrier.message}{" "}
                       {href && (
                         <Link href={href} className="font-medium underline">
-                          Fix this
+                          Fix This
                         </Link>
                       )}
                     </span>
@@ -271,10 +271,10 @@ export default function ChangePlanDialog({
           >
             {busy && <Spinner className="size-4" />}
             {onShopify
-              ? "Continue to Shopify"
+              ? "Continue To Shopify"
               : payToday > 0
                 ? `Pay ${formatMoney(payToday, currency)}`
-                : "Approve auto-pay"}
+                : "Approve Auto-Pay"}
           </Button>
           <Button variant="ghost" disabled={busy} onClick={onClose}>
             Cancel

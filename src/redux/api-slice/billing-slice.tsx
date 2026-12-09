@@ -174,6 +174,8 @@ export type BillingOverview = {
     days_left: number | null;
     credits_left_percent: number | null;
   };
+  /** Smallest and largest top-up amount the backend accepts. */
+  top_up: { min: number; max: number };
 };
 
 export type CheckoutPurpose = "monthly_plan" | "yearly_plan" | "top_up";
