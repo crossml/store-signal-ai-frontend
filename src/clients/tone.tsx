@@ -215,7 +215,9 @@ export default function BrandVoiceToneStyleEditor() {
                 type="submit"
                 size="lg"
                 className="w-full sm:w-auto"
-                disabled={CreateToneStyleIsLoading}
+                disabled={
+                  CreateToneStyleIsLoading || !formik.dirty || !formik.isValid
+                }
               >
                 {CreateToneStyleIsLoading ? (
                   <Spinner data-icon="inline-start" />
