@@ -7,7 +7,7 @@ import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 import CreditGroups from "@/components/custom/ai-usage/credit-bars";
 import ChartEmptyState from "@/components/custom/ai-usage/chart-empty-state";
 import CreditDailyChart from "@/components/custom/ai-usage/credit-daily-chart";
-import { formatCredits } from "@/components/custom/billing/billing-format";
+import { formatMoney } from "@/components/custom/billing/billing-format";
 import { FEATURE_GROUPS } from "@/components/custom/ai-usage/feature-groups";
 import {
   DEFAULT_DASHBOARD_FILTERS,
@@ -93,6 +93,9 @@ export default function AIUsage({
   // Share of the period's credits, e.g. "50.0%".
   const share = (part: number) =>
     used ? `${((part / used) * 100).toFixed(1)}%` : "–";
+  // Usage is charged in the plan currency; "–" until the balance has loaded.
+  const money = (value: number) =>
+    credits ? formatMoney(value, credits.currency) : "–";
   const daysLeft = credits?.end_date
     ? differenceInCalendarDays(parseISO(credits.end_date), new Date())
     : null;
@@ -127,14 +130,14 @@ export default function AIUsage({
 
   const metrics = [
     {
-      label: "Credits Left",
-      value: credits ? formatCredits(credits.balance) : "–",
+      label: "Balance Left",
+      value: credits ? formatMoney(credits.balance, credits.currency) : "–",
       // Empty until loaded, so it never flashes the out-of-credits warning.
       note: !credits
         ? ""
         : credits.has_quota
           ? "AI is replying normally"
-          : "Out of credits: the AI has stopped replying",
+          : "No AI balance left: the AI has stopped replying",
       danger: credits && !credits.has_quota,
     },
     {
@@ -151,13 +154,13 @@ export default function AIUsage({
     {
       label: "Plan Allowance",
       value: credits?.monthly_credits
-        ? `${credits.monthly_credits.toLocaleString()} / month`
+        ? `${money(credits.monthly_credits)} / month`
         : "–",
-      note: "Credits added each plan month",
+      note: "Added to your AI balance each plan month",
     },
     {
-      label: "Credits Used",
-      value: used.toLocaleString(),
+      label: "Balance Used",
+      value: money(used),
       note: dashboardRangeLabel(filters),
     },
   ];
@@ -208,20 +211,22 @@ export default function AIUsage({
       </div>
 
       {/* A custom range waits for both ends, like the data above. */}
-      {from && to && <CreditDailyChart data={daily} from={from} to={to} />}
+      {from && to && (
+        <CreditDailyChart data={daily} from={from} to={to} money={money} />
+      )}
 
       <Card>
         <CardHeader>
-          <CardTitle>Where The Credits Went</CardTitle>
+          <CardTitle>Where The Balance Went</CardTitle>
           <CardDescription>
-            Credits by capability in this period, largest first. Open a group to
-            see its features. Each billed AI call is charged one credit; chat
-            analysis is free.
+            Cost by capability in this period, largest first. Open a group to
+            see its features. Billed AI calls are charged from your AI balance;
+            chat analysis is free.
           </CardDescription>
         </CardHeader>
         <CardContent>
           {featureGroups.length ? (
-            <CreditGroups groups={featureGroups} />
+            <CreditGroups groups={featureGroups} money={money} />
           ) : (
             <ChartEmptyState />
           )}

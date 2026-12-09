@@ -46,7 +46,7 @@ import {
   verifyBillingPayment,
   type BillingPayment,
 } from "@/redux/api-slice/billing-slice";
-import { useAppDispatch } from "@/redux/hooks";
+import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 
 const PAGE_SIZE = 15;
 
@@ -89,7 +89,12 @@ export default function PaymentHistoryClient({
   // Set before the first await so a fast double click can't start two payments.
   const paying = useRef(false);
 
+  // Payments of the picked store; reloaded when it changes.
+  const storeCode = useAppSelector(
+    (state) => state.GetStoresReducer.selectedStore,
+  );
   const load = useCallback(async () => {
+    if (!storeCode) return;
     setLoading(true);
     try {
       const res = await dispatch(
@@ -108,7 +113,14 @@ export default function PaymentHistoryClient({
     } finally {
       setLoading(false);
     }
-  }, [dispatch, pagination.pageIndex, pagination.pageSize, status, search]);
+  }, [
+    dispatch,
+    storeCode,
+    pagination.pageIndex,
+    pagination.pageSize,
+    status,
+    search,
+  ]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loading state is set inside the async fetch
@@ -371,7 +383,7 @@ export default function PaymentHistoryClient({
         isLoading={loading}
         noun="payment"
         emptyTitle="No payments yet"
-        emptyDescription="Payments show here once you buy a plan or credits."
+        emptyDescription="Payments show here once you buy a plan or add balance."
       />
 
       {/* Where to get help if a failed payment's money left the account. */}

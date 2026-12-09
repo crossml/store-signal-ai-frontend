@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 // Mirrors the backend (billing/constants.py): the owner enters any amount of at
 // least MIN_TOPUP_AMOUNT and gets CREDITS_PER_UNIT credits per currency unit.
 const MIN_TOPUP_AMOUNT = 10;
-const CREDITS_PER_UNIT = 2.5;
+const CREDITS_PER_UNIT = 1;
 
 /** Buy AI credits: the owner types an amount and sees the credits it buys. */
 export default function BuyCreditsDialog({
@@ -66,10 +66,10 @@ export default function BuyCreditsDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Buy AI credits</DialogTitle>
+          <DialogTitle>Add AI balance</DialogTitle>
           <DialogDescription>
-            Enter an amount — credits are added to your balance as soon as the
-            payment goes through, and they carry forward.
+            Enter an amount. It is added to your AI balance as soon as the
+            payment goes through, and unused balance carries forward.
           </DialogDescription>
         </DialogHeader>
 
@@ -81,7 +81,7 @@ export default function BuyCreditsDialog({
             )}
           >
             <IconAlertTriangle className="mt-0.5 size-4 shrink-0" />
-            Credits can be bought on a paid plan. Choose a plan first.
+            You can add balance on a paid plan. Choose a plan first.
           </div>
         )}
 
@@ -114,22 +114,15 @@ export default function BuyCreditsDialog({
               The minimum top-up is {formatMoney(MIN_TOPUP_AMOUNT, currency)}.
             </Typography>
           ) : (
-            <Typography variant="caption" as="span">
-              {valid ? (
-                <>
-                  You&apos;ll get{" "}
-                  <span className="font-medium tabular-nums text-foreground">
-                    {credits.toLocaleString()} credits
-                  </span>{" "}
-                  ({formatMoney((1 / CREDITS_PER_UNIT).toFixed(2), currency)}{" "}
-                  per credit).
-                </>
-              ) : (
-                <>
-                  {CREDITS_PER_UNIT} credits per {formatMoney(1, currency)}.
-                </>
-              )}
-            </Typography>
+            valid && (
+              <Typography variant="caption" as="span">
+                Adds{" "}
+                <span className="font-medium tabular-nums text-foreground">
+                  {formatMoney(credits, currency)}
+                </span>{" "}
+                to your AI balance.
+              </Typography>
+            )
           )}
         </div>
 

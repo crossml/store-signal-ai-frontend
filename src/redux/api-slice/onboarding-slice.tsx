@@ -109,6 +109,46 @@ export const GetShopifyInstallLink = createAsyncThunk<string, void>(
   },
 );
 
+/** A custom store as the backend created it. */
+export type CustomStore = {
+  url: string;
+  name: string;
+  code: string;
+  platform: "custom";
+};
+
+/**
+ * Add a custom (non-Shopify) store by its website address. Our team sets up
+ * its connection afterwards; the backend validates the address and the plan's
+ * store limit.
+ */
+export const CreateCustomStore = createAsyncThunk<CustomStore, string>(
+  "CreateCustomStore",
+  async (url, thunkAPI) => {
+    try {
+      const response = await axiosInstance.post(
+        ENDPOINTS.createCustomStore(),
+        { url },
+        { useBackend: true },
+      );
+      toast.success(response.data?.message || "Store added");
+      return response.data.data as CustomStore;
+    } catch (error) {
+      const response = isAxiosError(error) ? error.response : undefined;
+      // A 401 signs the user out (axios interceptor); no error toast then.
+      if (response?.status !== 401) {
+        toast.error("Couldn't add the store", {
+          description: bestErrorMessage(
+            errorEnvelope(error),
+            "Please try again in a minute.",
+          ),
+        });
+      }
+      return thunkAPI.rejectWithValue(response?.status);
+    }
+  },
+);
+
 export const StartShopifyOauth = createAsyncThunk<
   { authorize_url: string | null },
   { launch: Record<string, string>; redirectToSetting?: boolean },

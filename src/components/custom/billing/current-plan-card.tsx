@@ -4,7 +4,6 @@ import Link from "next/link";
 import {
   IconAlertTriangle,
   IconArrowRight,
-  IconBolt,
   IconCalendar,
   IconCalendarEvent,
   IconCircleCheckFilled,
@@ -14,7 +13,6 @@ import {
 } from "@tabler/icons-react";
 
 import {
-  formatCredits,
   formatDate,
   formatMoney,
 } from "@/components/custom/billing/billing-format";
@@ -231,7 +229,7 @@ export function CurrentPlanCard({
         {!overview.payments_enabled && (
           <Notice tone="warning" icon={IconAlertTriangle}>
             {onShopify
-              ? "Our Shopify app isn't installed on your store. Install it again to change your plan or buy credits."
+              ? "Our Shopify app isn't installed on your store. Install it again to change your plan or add balance."
               : "Online payments are not set up yet. Contact support to change your plan."}
           </Notice>
         )}
@@ -271,8 +269,10 @@ export function CurrentPlanCard({
         )}
         {!onPaidPlan && (
           <Typography variant="muted">
-            You&apos;re on the free plan. Pick a plan below to get AI credits
-            every month.
+            {credits.plan
+              ? "You're on the free trial."
+              : "This store has no plan."}{" "}
+            Pick a plan below to get AI balance every month.
           </Typography>
         )}
 
@@ -317,26 +317,15 @@ export function CreditsCard({
         : 0;
   return (
     <Card>
-      <CardContent className="flex h-full flex-col gap-3 py-5">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <IconBolt className="size-4.5" />
-            </div>
-            <Typography variant="small" as="h3">
-              AI credits
-            </Typography>
-          </div>
-        </div>
-
+      <CardContent className="flex flex-1 flex-col gap-3 py-5">
         <div>
           <div className="flex items-baseline gap-2">
             <Typography variant="h2" as="p" className="tabular-nums">
-              {formatCredits(credits.balance)}
+              {formatMoney(credits.balance, credits.currency)}
             </Typography>
             {monthly > 0 && (
               <span className="text-sm text-muted-foreground">
-                / {monthly.toLocaleString()} credits
+                / {formatMoney(monthly, credits.currency)}
               </span>
             )}
           </div>
@@ -356,14 +345,14 @@ export function CreditsCard({
               />
               {credits.balance > 0
                 ? "No active plan — the AI has stopped replying. Choose a plan to restart it."
-                : "Out of credits — the AI has stopped replying."}
+                : "No AI balance left — the AI has stopped replying."}
             </p>
           )}
         </div>
 
         {monthly > 0 ? (
           <Typography variant="caption" as="p">
-            Paid credits carry forward.
+            Unused balance carries forward.
           </Typography>
         ) : null}
 
@@ -374,7 +363,7 @@ export function CreditsCard({
             onClick={onBuyCredits}
             data-tour="billing-buy-credits"
           >
-            Buy credits
+            Add balance
           </Button>
           <Button variant="link" size="sm" asChild>
             <Link href="/settings/ai-usage">

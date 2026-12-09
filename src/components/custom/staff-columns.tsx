@@ -5,6 +5,7 @@ import {
   IconArrowDown,
   IconArrowUp,
   IconDotsVertical,
+  IconBuildingStore,
   IconKey,
   IconUserCheck,
   IconUserCog,
@@ -24,12 +25,16 @@ import { BADGE_TONE_STYLES } from "@/lib/badge-tones";
 import { ROLE_LABELS } from "@/lib/staff-roles";
 import type { StaffRole } from "@/lib/tenant-types";
 import { cn } from "@/lib/utils";
+import { useAppSelector } from "@/redux/hooks";
 import type { StaffMember } from "@/redux/api-slice/tenancy-slice";
 
 export type StaffRowActions = {
   /** Whether this user may change the member (role, password, status). */
   canManage: (staff: StaffMember) => boolean;
   onChangeRole: (staff: StaffMember) => void;
+  onChangeStores: (staff: StaffMember) => void;
+  /** Someone limited to some stores can't change an all-stores member. */
+  canChangeStores: (staff: StaffMember) => boolean;
   onResetPassword: (staff: StaffMember) => void;
   onToggleActive: (staff: StaffMember) => void;
 };
@@ -59,6 +64,33 @@ export function StaffStatusBadge({ active }: { active: boolean }) {
       <span className="size-1.5 rounded-full bg-current" />
       {active ? "Active" : "Inactive"}
     </Badge>
+  );
+}
+
+/** First store names shown; the rest become "+N". */
+const SHOWN_STORES = 2;
+
+/** "All Stores", or the member's store names (a code when not in our list). */
+export function StaffStoresBadge({ staff }: { staff: StaffMember }) {
+  const storeList = useAppSelector(
+    (state) => state.GetStoresReducer.GetStoresState.GetStoresListData,
+  );
+  if (staff.all_stores) {
+    return (
+      <Badge variant="outline" className="rounded-full font-normal">
+        All Stores
+      </Badge>
+    );
+  }
+  const names = staff.stores.map(
+    (code) => storeList.find((store) => store.code === code)?.name ?? code,
+  );
+  const rest = names.length - SHOWN_STORES;
+  return (
+    <span className="text-sm text-muted-foreground" title={names.join(", ")}>
+      {names.slice(0, SHOWN_STORES).join(", ") || "—"}
+      {rest > 0 && ` +${rest}`}
+    </span>
   );
 }
 
@@ -101,6 +133,12 @@ export function StaffRowMenu({
           <IconUserCog />
           Change Role
         </DropdownMenuItem>
+        {actions.canChangeStores(staff) && (
+          <DropdownMenuItem onSelect={() => actions.onChangeStores(staff)}>
+            <IconBuildingStore />
+            Store Access
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={() => actions.onResetPassword(staff)}>
           <IconKey />
           Reset Password
@@ -152,6 +190,11 @@ export function getStaffColumns(
       accessorKey: "role",
       header: "Role",
       cell: ({ row }) => <StaffRoleBadge role={row.original.role} />,
+    },
+    {
+      id: "stores",
+      header: "Stores",
+      cell: ({ row }) => <StaffStoresBadge staff={row.original} />,
     },
     {
       accessorKey: "is_active",
