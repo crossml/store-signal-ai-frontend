@@ -239,9 +239,7 @@ export default function BrandVoiceToneStyleEditor() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => formik.submitForm()}
-            >
+            <AlertDialogAction onClick={() => formik.submitForm()}>
               Confirm
             </AlertDialogAction>
           </AlertDialogFooter>
