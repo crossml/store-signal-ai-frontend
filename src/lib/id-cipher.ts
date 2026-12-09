@@ -1,52 +1,48 @@
-import { createCipheriv, createDecipheriv, createHash } from "node:crypto";
-
 /**
- * Encrypted database IDs.
+ * Database IDs as tokens.
  *
  * The dashboard never shows or handles a raw database ID: `/helpdesk?ticket=154`
- * reads `/helpdesk?ticket=x7Qp2LmN0vRc4TfA9sKdEw`, and an API response's
+ * reads `/helpdesk?ticket=U1NBSS1JRDEAAAAAAAAAmg`, and an API response's
  * `{ "id": 125, "customer_id": 50 }` arrives as two tokens. The browser keeps
  * tokens end to end (in state, links and the requests it sends); only the
  * servers turn them back into IDs:
  *
  *  - Django (core/middleware.py in the backend) reads tokens in every request
- *    and seals the IDs in its responses, for requests sent with
+ *    and encodes the IDs in its responses, for requests sent with
  *    `X-Encrypted-Ids: 1` (src/redux/axios-config.tsx sends it).
  *  - This app's own API routes do the same through `withTenantRoute`
  *    (src/lib/with-tenant-route.ts), with `decodeQueryIds` and `encodeIds`.
  *  - The proxy (src/proxy.ts) sends a plain ID in the address bar (an old
  *    bookmark, a link in an email) to its token, and renders not-found for a
- *    token that does not decrypt (edited, or minted with another key).
+ *    token-shaped value that does not decode (edited by hand).
  *
- * Two kinds of token, each tamper-evident and stable (the same ID always gives
- * the same token; editing any character breaks a marker, and a forgery passes
- * 1 time in 2^64):
+ * A token is the ID next to a fixed marker, in unpadded base64url (URL-safe
+ * characters), byte for byte what Django mints:
  *
- *  - An integer ID is sealed in one AES-256 block next to a fixed marker:
- *    22 URL-safe characters.
- *  - A chat thread's UUID is sealed in two chained AES-256 blocks between two
- *    copies of a marker: 43 URL-safe characters. Other UUIDs (products,
- *    categories, collections) are left as they are.
+ *  - An integer ID: the marker, then the ID's 8 bytes: 22 characters.
+ *  - A chat thread's UUID: its 16 bytes between two copies of the marker:
+ *    43 characters. Other UUIDs (products, categories, collections) are left
+ *    as they are.
  *
- * Server-only: the key must never reach the browser. Without a key nothing
- * is encrypted, but IDs still reach the browser as strings (their digits), so
- * forms, comparisons and URLs handle one type either way.
+ * The same ID always gives the same token, and the marker tells a token apart
+ * from any other text. Base64 is an encoding, not encryption: anyone can read
+ * the ID back, so the APIs still check access to every record.
  */
 
-/** Sealed in front of the ID; a block that decrypts to anything else is refused. */
+/** Written in front of the ID; bytes that start with anything else are not a token. */
 const MARKER = Buffer.from("SSAI-ID1", "ascii");
 
-/** Sealed on both sides of a thread's UUID, so each block carries a check. */
+/** Written on both sides of a thread's UUID. */
 const THREAD_MARKER = Buffer.from("SSAI-TH1", "ascii");
 
 /** Database IDs are Django BigAutoFields: positive, signed 64-bit. */
 const MIN_ID = BigInt(1);
 const MAX_ID = BigInt("9223372036854775807");
 
-/** The exact shape of a token: one 16-byte block as unpadded base64url. */
+/** The exact shape of a token: 16 bytes (marker and ID) as unpadded base64url. */
 const TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
 
-/** The exact shape of a thread token: two 16-byte blocks as unpadded base64url. */
+/** The exact shape of a thread token: 32 bytes (markers and UUID) as unpadded base64url. */
 const THREAD_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 
 /** A plain ID as it appears in a URL (19 digits hold any 64-bit ID). */
@@ -232,103 +228,12 @@ const QUERY_ID_SLOTS: {
   },
 ];
 
-let cachedKey: { secret: string; key: Buffer } | null = null;
-let warnedMissingKey = false;
-
-/** The AES-256 key: `ID_CIPHER_KEY` hashed to 32 bytes, as Django does. */
-function cipherKey(): Buffer | null {
-  const secret = process.env.ID_CIPHER_KEY ?? "";
-  if (!secret) {
-    if (!warnedMissingKey) {
-      warnedMissingKey = true;
-      console.warn("ID_CIPHER_KEY is not set: IDs are not encrypted.");
-    }
-    return null;
-  }
-  if (cachedKey?.secret !== secret) {
-    cachedKey = {
-      secret,
-      key: createHash("sha256").update(secret, "utf8").digest(),
-    };
-  }
-  return cachedKey.key;
-}
-
 /**
- * AES-256 without padding: a single block for an ID (ECB), or two blocks
- * chained from a zero IV for a thread (CBC), so the token is stable and an
- * edit to the first block also scrambles the second.
- */
-function aes(
-  key: Buffer,
-  data: Buffer,
-  mode: "encrypt" | "decrypt",
-  chained = false,
-) {
-  const algorithm = chained ? "aes-256-cbc" : "aes-256-ecb";
-  const iv = chained ? Buffer.alloc(16) : null;
-  const cipher =
-    mode === "encrypt"
-      ? createCipheriv(algorithm, key, iv)
-      : createDecipheriv(algorithm, key, iv);
-  cipher.setAutoPadding(false);
-  return Buffer.concat([cipher.update(data), cipher.final()]);
-}
-
-function seal(key: Buffer, id: bigint): string {
-  const block = Buffer.alloc(16);
-  MARKER.copy(block, 0);
-  block.writeBigUInt64BE(id, 8);
-  return aes(key, block, "encrypt").toString("base64url");
-}
-
-function unseal(key: Buffer, token: string): bigint | null {
-  if (!TOKEN_RE.test(token)) return null;
-  const block = aes(key, Buffer.from(token, "base64url"), "decrypt");
-  if (!block.subarray(0, 8).equals(MARKER)) return null;
-  const id = block.readBigUInt64BE(8);
-  if (id < MIN_ID || id > MAX_ID) return null;
-  // The last character carries 2 unused bits, so a few spellings decode to
-  // the same block. Only the one we mint is accepted.
-  return seal(key, id) === token ? id : null;
-}
-
-function sealThread(key: Buffer, uuid: string): string {
-  const raw = Buffer.from(uuid.replace(/-/g, ""), "hex");
-  const plain = Buffer.concat([THREAD_MARKER, raw, THREAD_MARKER]);
-  return aes(key, plain, "encrypt", true).toString("base64url");
-}
-
-function unsealThread(key: Buffer, token: string): string | null {
-  if (!THREAD_TOKEN_RE.test(token)) return null;
-  const plain = aes(key, Buffer.from(token, "base64url"), "decrypt", true);
-  if (
-    !plain.subarray(0, 8).equals(THREAD_MARKER) ||
-    !plain.subarray(24).equals(THREAD_MARKER)
-  ) {
-    return null;
-  }
-  const hex = plain.subarray(8, 24).toString("hex");
-  const uuid = [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    hex.slice(12, 16),
-    hex.slice(16, 20),
-    hex.slice(20),
-  ].join("-");
-  // As for IDs, the last character carries 2 unused bits.
-  return sealThread(key, uuid) === token ? uuid : null;
-}
-
-/**
- * Seal a database ID into its token.
+ * Encode a database ID as its token.
  *
- * @returns The token, or `null` when no key is configured or `id` is not a
- * positive 64-bit integer.
+ * @returns The token, or `null` when `id` is not a positive 64-bit integer.
  */
-export function encryptId(id: number | bigint | string): string | null {
-  const key = cipherKey();
-  if (!key) return null;
+function encodeId(id: number | bigint | string): string | null {
   let value: bigint;
   try {
     value = BigInt(id);
@@ -336,43 +241,67 @@ export function encryptId(id: number | bigint | string): string | null {
     return null;
   }
   if (value < MIN_ID || value > MAX_ID) return null;
-  return seal(key, value);
+  const raw = Buffer.alloc(16);
+  MARKER.copy(raw, 0);
+  raw.writeBigUInt64BE(value, 8);
+  return raw.toString("base64url");
 }
 
 /**
  * Read a database ID back out of its token.
  *
- * @returns The ID as a decimal string (IDs can pass 2^53), or `null` when no
- * key is configured or `token` was not sealed with it.
+ * @returns The ID as a decimal string (IDs can pass 2^53), or `null` when
+ * `token` is not an ID token.
  */
-export function decryptId(token: string): string | null {
-  const key = cipherKey();
-  if (!key) return null;
-  return unseal(key, token)?.toString() ?? null;
+function decodeId(token: string): string | null {
+  if (!TOKEN_RE.test(token)) return null;
+  const raw = Buffer.from(token, "base64url");
+  if (!raw.subarray(0, 8).equals(MARKER)) return null;
+  const id = raw.readBigUInt64BE(8);
+  if (id < MIN_ID || id > MAX_ID) return null;
+  // The last character carries unused bits, so a few spellings decode to the
+  // same bytes. Only the one we mint is accepted.
+  return encodeId(id) === token ? id.toString() : null;
 }
 
 /**
- * Seal a chat thread's UUID into its token.
+ * Encode a chat thread's UUID as its token.
  *
- * @returns The token, or `null` when no key is configured or `uuid` is not a
- * UUID.
+ * @returns The token, or `null` when `uuid` is not a UUID.
  */
-export function encryptThreadId(uuid: string): string | null {
-  const key = cipherKey();
-  if (!key || !UUID_RE.test(uuid)) return null;
-  return sealThread(key, uuid.toLowerCase());
+function encodeThreadId(uuid: string): string | null {
+  if (!UUID_RE.test(uuid)) return null;
+  const raw = Buffer.from(uuid.replace(/-/g, ""), "hex");
+  return Buffer.concat([THREAD_MARKER, raw, THREAD_MARKER]).toString(
+    "base64url",
+  );
 }
 
 /**
  * Read a chat thread's UUID back out of its token.
  *
- * @returns The UUID (lowercase, hyphenated), or `null` when no key is
- * configured or `token` was not sealed with it.
+ * @returns The UUID (lowercase, hyphenated), or `null` when `token` is not a
+ * thread token.
  */
-export function decryptThreadId(token: string): string | null {
-  const key = cipherKey();
-  if (!key) return null;
-  return unsealThread(key, token);
+function decodeThreadId(token: string): string | null {
+  if (!THREAD_TOKEN_RE.test(token)) return null;
+  const raw = Buffer.from(token, "base64url");
+  if (
+    !raw.subarray(0, 8).equals(THREAD_MARKER) ||
+    !raw.subarray(24).equals(THREAD_MARKER)
+  ) {
+    return null;
+  }
+  const hex = raw.subarray(8, 24).toString("hex");
+  const uuid = [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20),
+  ].join("-");
+  // As for IDs, the last character carries unused bits.
+  return encodeThreadId(uuid) === token ? uuid : null;
 }
 
 /**
@@ -380,15 +309,11 @@ export function decryptThreadId(token: string): string | null {
  * The proxy has already sent a plain ID to its token, so a page only meets a
  * token, or something that is not one.
  *
- * @returns The segment for the page to use: a token that decrypts, or a
- * plain ID when no key is configured (IDs then stay plain). `null` for
+ * @returns The segment for the page to use when it is an ID token, `null` for
  * anything else, for the page to render not-found.
  */
 export function readRouteId(value: string): string | null {
-  if (!cipherKey()) {
-    return PLAIN_ID_RE.test(value) && BigInt(value) >= MIN_ID ? value : null;
-  }
-  return decryptId(value) ? value : null;
+  return decodeId(value) ? value : null;
 }
 
 /**
@@ -397,8 +322,8 @@ export function readRouteId(value: string): string | null {
  * @returns The ID as a decimal string, the thread's UUID, or `null` when
  * `value` is neither.
  */
-export function decryptToken(value: string): string | null {
-  return decryptId(value) ?? decryptThreadId(value);
+function decodeToken(value: string): string | null {
+  return decodeId(value) ?? decodeThreadId(value);
 }
 
 /**
@@ -406,11 +331,11 @@ export function decryptToken(value: string): string | null {
  * of IDs travel comma-joined).
  *
  * @returns The value with each token replaced by its ID, or `null` when no
- * part of it decrypted.
+ * part of it is a token.
  */
-function decryptText(value: string): string | null {
+function decodeText(value: string): string | null {
   const parts = value.split(",");
-  const decoded = parts.map(decryptToken);
+  const decoded = parts.map(decodeToken);
   if (decoded.every((item) => item === null)) return null;
   return parts.map((part, index) => decoded[index] ?? part).join(",");
 }
@@ -425,12 +350,11 @@ function decryptText(value: string): string | null {
 export function decodeQueryIds(
   query: Partial<Record<string, string | string[]>>,
 ): void {
-  if (!cipherKey()) return;
   for (const [name, value] of Object.entries(query)) {
     if (Array.isArray(value)) {
-      query[name] = value.map((item) => decryptText(item) ?? item);
+      query[name] = value.map((item) => decodeText(item) ?? item);
     } else if (typeof value === "string") {
-      query[name] = decryptText(value) ?? value;
+      query[name] = decodeText(value) ?? value;
     }
   }
 }
@@ -443,28 +367,26 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Seal one JSON value.
+ * Encode one JSON value.
  *
  * @param value The value.
  * @param key The key it sits under (a list passes its own on).
- * @param sealed Whether a key is configured. Without one an ID still goes out
- * as a string (its digits), so the client meets one type either way.
  */
-function encodeValue(value: unknown, key: string, sealed: boolean): unknown {
+function encodeValue(value: unknown, key: string): unknown {
   if (Array.isArray(value)) {
-    return value.map((item) => encodeValue(item, key, sealed));
+    return value.map((item) => encodeValue(item, key));
   }
   if (isPlainObject(value)) {
     return Object.fromEntries(
       Object.entries(value).map(([itemKey, item]) => [
         itemKey,
-        OPAQUE_KEYS.has(itemKey) ? item : encodeValue(item, itemKey, sealed),
+        OPAQUE_KEYS.has(itemKey) ? item : encodeValue(item, itemKey),
       ]),
     );
   }
   if (typeof value === "string" && (THREAD_KEYS.has(key) || key === "id")) {
     // These routes select no UUID but a thread's, so a UUID `id` is a thread.
-    return encryptThreadId(value) ?? value;
+    return encodeThreadId(value) ?? value;
   }
   if (
     typeof value === "number" &&
@@ -472,51 +394,50 @@ function encodeValue(value: unknown, key: string, sealed: boolean): unknown {
     Number.isSafeInteger(value) &&
     value >= 1
   ) {
-    return sealed ? (encryptId(value) ?? value) : String(value);
+    return encodeId(value) ?? value;
   }
   return value;
 }
 
 /**
- * Seal the database IDs in an API route's JSON body, at any depth.
+ * Encode the database IDs in an API route's JSON body, at any depth.
  *
- * Only integers under an ID key (see `ROW_KEYS`) and thread UUIDs are sealed,
+ * Only integers under an ID key (see `ROW_KEYS`) and thread UUIDs are encoded,
  * so counts, prices and external IDs keep their values. A message's saved
  * content (`OPAQUE_KEYS`) is left as it is. Dates and other class instances
  * are left for `JSON.stringify`.
  *
  * @param body The body about to be sent with `res.json`.
- * @returns The body with each ID replaced by its token, or without a key by
- * its digits as a string.
+ * @returns The body with each ID replaced by its token.
  */
 export function encodeIds<T>(body: T): T {
-  return encodeValue(body, "", cipherKey() !== null) as T;
+  return encodeValue(body, "") as T;
 }
 
 /** What one ID slot of a page URL needs. */
 type SlotResult =
   | { kind: "plain"; token: string } // plain ID: redirect to this token
   | { kind: "token" } // valid token: render as it is
-  | { kind: "invalid" } // token-shaped but does not decrypt
+  | { kind: "invalid" } // token-shaped but does not decode
   | null; // anything else ("create", "new", …): leave alone
 
 function readSlot(value: string, kind: IdKind): SlotResult {
   if (kind === "thread") {
     if (UUID_RE.test(value)) {
-      const token = encryptThreadId(value);
+      const token = encodeThreadId(value);
       return token ? { kind: "plain", token } : null;
     }
     if (THREAD_TOKEN_RE.test(value)) {
-      return decryptThreadId(value) ? { kind: "token" } : { kind: "invalid" };
+      return decodeThreadId(value) ? { kind: "token" } : { kind: "invalid" };
     }
     return null;
   }
   if (PLAIN_ID_RE.test(value)) {
-    const token = encryptId(value);
+    const token = encodeId(value);
     return token ? { kind: "plain", token } : null;
   }
   if (TOKEN_RE.test(value)) {
-    return decryptId(value) ? { kind: "token" } : { kind: "invalid" };
+    return decodeId(value) ? { kind: "token" } : { kind: "invalid" };
   }
   return null;
 }
@@ -525,7 +446,7 @@ function readSlot(value: string, kind: IdKind): SlotResult {
 export type EncryptedIdRoute =
   /** Plain IDs in the address bar: send the browser to their tokens. */
   | { action: "redirect"; pathname: string; search: string }
-  /** A token that does not decrypt: render not-found. */
+  /** A token that does not decode: render not-found. */
   | { action: "not-found" };
 
 /**
@@ -535,14 +456,12 @@ export type EncryptedIdRoute =
  * @param pathname The request's pathname.
  * @param searchParams The request's query parameters (not modified).
  * @returns The proxy's next step, or `null` when the URL needs nothing (no ID
- * slot, only valid tokens, or no key configured) and passes through.
+ * slot, or only valid tokens) and passes through.
  */
 export function resolveEncryptedIds(
   pathname: string,
   searchParams: URLSearchParams,
 ): EncryptedIdRoute | null {
-  if (!cipherKey()) return null;
-
   let tokenPath = pathname; // plain IDs swapped for tokens
   const tokenSearch = new URLSearchParams(searchParams);
   let hasPlain = false;

@@ -464,16 +464,15 @@ const STATUS_TRANSITIONS: Record<SupportTicketStatus, SupportTicketStatus[]> = {
 };
 
 /**
- * A ticket's ID as it may appear in `?ticket=`: an encrypted token (22
- * URL-safe characters, src/lib/id-cipher.ts) or, without ID_CIPHER_KEY, the
- * plain number. Anything else cannot name a ticket.
+ * A ticket's ID as it may appear in `?ticket=`: its token (22 URL-safe
+ * characters, src/lib/id-cipher.ts). Anything else cannot name a ticket.
  */
-const TICKET_ID_PATTERN = /^(?:[A-Za-z0-9_-]{22}|\d{1,19})$/;
+const TICKET_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 
-/** Marks an optimistic message: server ids are encrypted tokens, never this. */
+/** Marks an optimistic message: server ids are tokens, never this. */
 const TEMP_MESSAGE_PREFIX = "temp-";
 const createTempMessageId = () => `${TEMP_MESSAGE_PREFIX}${Date.now()}`;
-/** A message still being sent. `String()`: without ID_CIPHER_KEY an id is a number. */
+/** A message still being sent. */
 const isTempMessage = (message: SupportTicketMessage) =>
   String(message.id).startsWith(TEMP_MESSAGE_PREFIX);
 
@@ -3061,9 +3060,8 @@ export default function HelpDesk() {
         (member) => member.id === staffId,
       );
       // An agent taking a ticket has no staff list; they are the assignee.
-      // The session keeps its plain user id (staff ids arrive encrypted), so
-      // this only matches without ID_CIPHER_KEY; otherwise the ticket's next
-      // load names them.
+      // The session keeps its plain user id (staff ids arrive as tokens), so
+      // this does not match; the ticket's next load names them.
       const me = session?.user;
       const tookIt = staffId !== null && staffId === String(me?.user_id);
 
