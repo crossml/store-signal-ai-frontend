@@ -156,8 +156,8 @@ export function OnboardingDrawer() {
                 <CardHeader>
                   <CardTitle>Connect The Store</CardTitle>
                   <CardDescription>
-                    Install the StoreSignal app on your Shopify store.
-                    You&apos;ll come back here to finish.
+                    Install the StoreSignal app on your Shopify store, or add
+                    any other store by its website address.
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
