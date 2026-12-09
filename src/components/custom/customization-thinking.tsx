@@ -4,7 +4,7 @@ import { IconLoader } from "@tabler/icons-react";
 
 import {
   DisplayChoice,
-  FieldErrorText,
+  TextListField,
 } from "@/components/custom/customization-launcher";
 import { InfoIcon } from "@/components/custom/info-icon";
 import {
@@ -14,8 +14,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Typography } from "@/components/ui/typography";
 import type { DisplayStyle } from "@/redux/api-slice/customization-slice";
@@ -36,11 +34,11 @@ export const DEFAULT_THINKING_DISPLAY: DisplayStyle = "icon_text";
 
 type CustomizationThinkingProps = {
   display: DisplayStyle;
-  /** Always `THINKING_TEXT_LIMITS.count` entries; blank ones are not saved. */
+  /** Up to `THINKING_TEXT_LIMITS.count` entries; blank ones are not saved. */
   texts: string[];
   fieldErrors?: Record<string, string>;
   onDisplayChange: (value: DisplayStyle) => void;
-  onTextChange: (index: number, value: string) => void;
+  onTextsChange: (texts: string[]) => void;
 };
 
 export default function CustomizationThinking({
@@ -48,7 +46,7 @@ export default function CustomizationThinking({
   texts,
   fieldErrors,
   onDisplayChange,
-  onTextChange,
+  onTextsChange,
 }: CustomizationThinkingProps) {
   const previewText =
     texts.find((text) => text.trim()) ?? DEFAULT_THINKING_TEXTS[0];
@@ -91,33 +89,17 @@ export default function CustomizationThinking({
 
         <Separator />
 
-        <Field className="gap-2">
-          <div className="flex flex-col gap-1">
-            <FieldLabel htmlFor="thinking-text-0">Thinking Text</FieldLabel>
-            <FieldDescription>
-              Up to {THINKING_TEXT_LIMITS.count} short texts; the chat shows
-              them in turn. Leave all empty to use the defaults.
-            </FieldDescription>
-          </div>
-          <div className="flex flex-col gap-3">
-            {texts.map((text, index) => (
-              <div key={index} className="flex flex-col gap-1">
-                <Input
-                  id={`thinking-text-${index}`}
-                  value={text}
-                  onChange={(event) => onTextChange(index, event.target.value)}
-                  placeholder={DEFAULT_THINKING_TEXTS[index]}
-                  maxLength={THINKING_TEXT_LIMITS.max}
-                  aria-label={`Thinking text ${index + 1}`}
-                />
-                <Typography variant="caption">
-                  {text.trim().length}/{THINKING_TEXT_LIMITS.max} characters
-                </Typography>
-              </div>
-            ))}
-          </div>
-          <FieldErrorText message={fieldErrors?.thinking_texts} />
-        </Field>
+        <TextListField
+          id="thinking-text"
+          label="Thinking Text"
+          description={`Up to ${THINKING_TEXT_LIMITS.count} short texts; the chat shows them in turn. Leave none to use the defaults.`}
+          texts={texts}
+          maxCount={THINKING_TEXT_LIMITS.count}
+          maxLength={THINKING_TEXT_LIMITS.max}
+          placeholders={DEFAULT_THINKING_TEXTS}
+          error={fieldErrors?.thinking_texts}
+          onChange={onTextsChange}
+        />
       </CardContent>
     </Card>
   );

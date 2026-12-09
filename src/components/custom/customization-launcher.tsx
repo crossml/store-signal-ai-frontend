@@ -38,6 +38,7 @@ import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Typography } from "@/components/ui/typography";
+import { LAUNCHER_ICON_TYPES } from "@/lib/config";
 import { cn } from "@/lib/utils";
 import type {
   DisplayStyle,
@@ -78,7 +79,7 @@ type CustomizationLauncherProps = {
   position: LauncherPosition;
   display: DisplayStyle;
   mobileDisplay: DisplayStyle;
-  /** Always `LAUNCHER_TEXT_LIMITS.count` entries; blank ones are not saved. */
+  /** Up to `LAUNCHER_TEXT_LIMITS.count` entries; blank ones are not saved. */
   texts: string[];
   iconUrl: string | null;
   themeColor: string;
@@ -86,7 +87,7 @@ type CustomizationLauncherProps = {
   onPositionChange: (value: LauncherPosition) => void;
   onDisplayChange: (value: DisplayStyle) => void;
   onMobileDisplayChange: (value: DisplayStyle) => void;
-  onTextChange: (index: number, value: string) => void;
+  onTextsChange: (texts: string[]) => void;
   onIconUpload: (event: React.ChangeEvent<HTMLInputElement>) => void;
   onRemoveIcon: () => void;
 };
@@ -102,7 +103,7 @@ export default function CustomizationLauncher({
   onPositionChange,
   onDisplayChange,
   onMobileDisplayChange,
-  onTextChange,
+  onTextsChange,
   onIconUpload,
   onRemoveIcon,
 }: CustomizationLauncherProps) {
@@ -189,33 +190,17 @@ export default function CustomizationLauncher({
 
         <Separator />
 
-        <Field className="gap-2">
-          <div className="flex flex-col gap-1">
-            <FieldLabel htmlFor="launcher-text-0">Button Text</FieldLabel>
-            <FieldDescription>
-              Up to {LAUNCHER_TEXT_LIMITS.count} short texts; the button shows
-              them in turn. Leave all empty to use the defaults.
-            </FieldDescription>
-          </div>
-          <div className="flex flex-col gap-3">
-            {texts.map((text, index) => (
-              <div key={index} className="flex flex-col gap-1">
-                <Input
-                  id={`launcher-text-${index}`}
-                  value={text}
-                  onChange={(event) => onTextChange(index, event.target.value)}
-                  placeholder={DEFAULT_LAUNCHER_TEXTS[index]}
-                  maxLength={LAUNCHER_TEXT_LIMITS.max}
-                  aria-label={`Button text ${index + 1}`}
-                />
-                <Typography variant="caption">
-                  {text.trim().length}/{LAUNCHER_TEXT_LIMITS.max} characters
-                </Typography>
-              </div>
-            ))}
-          </div>
-          <FieldErrorText message={fieldErrors?.launcher_texts} />
-        </Field>
+        <TextListField
+          id="launcher-text"
+          label="Button Text"
+          description={`Up to ${LAUNCHER_TEXT_LIMITS.count} short texts; the button shows them in turn. Leave none to use the defaults.`}
+          texts={texts}
+          maxCount={LAUNCHER_TEXT_LIMITS.count}
+          maxLength={LAUNCHER_TEXT_LIMITS.max}
+          placeholders={DEFAULT_LAUNCHER_TEXTS}
+          error={fieldErrors?.launcher_texts}
+          onChange={onTextsChange}
+        />
 
         <Separator />
 
@@ -231,7 +216,7 @@ export default function CustomizationLauncher({
             ref={iconInputRef}
             id="launcher-icon-upload"
             type="file"
-            accept="image/png,image/jpeg,image/svg+xml,image/webp"
+            accept={LAUNCHER_ICON_TYPES.join(",")}
             className="hidden"
             onChange={onIconUpload}
           />
@@ -289,6 +274,101 @@ export default function CustomizationLauncher({
         </Field>
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * A short list of texts the widget shows in turn: one input per text, a
+ * delete button on each and an add button up to `maxCount`.
+ */
+export function TextListField({
+  id,
+  label,
+  description,
+  texts,
+  maxCount,
+  maxLength,
+  placeholders,
+  error,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  description: string;
+  texts: string[];
+  maxCount: number;
+  maxLength: number;
+  placeholders: string[];
+  error?: string;
+  onChange: (texts: string[]) => void;
+}) {
+  return (
+    <Field className="gap-2">
+      <div className="flex flex-col gap-1">
+        <FieldLabel htmlFor={`${id}-0`}>{label}</FieldLabel>
+        <FieldDescription>{description}</FieldDescription>
+      </div>
+      <div className="flex flex-col gap-3">
+        {texts.map((text, index) => {
+          // The box stops at the limit, where the counter turns red. A
+          // longer text saved earlier still shows red and blocks Save.
+          const length = text.trim().length;
+          const tooLong = length > maxLength;
+          return (
+            <div key={index} className="flex flex-col gap-1">
+              <div className="flex items-center gap-2">
+                <Input
+                  id={`${id}-${index}`}
+                  aria-invalid={tooLong}
+                  value={text}
+                  onChange={(event) =>
+                    onChange(
+                      texts.map((item, i) =>
+                        i === index ? event.target.value : item,
+                      ),
+                    )
+                  }
+                  placeholder={placeholders[index]}
+                  maxLength={maxLength}
+                  aria-label={`${label} ${index + 1}`}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Delete ${label.toLowerCase()} ${index + 1}`}
+                  onClick={() => onChange(texts.filter((_, i) => i !== index))}
+                >
+                  <IconTrash />
+                </Button>
+              </div>
+              <Typography
+                variant="caption"
+                className={length >= maxLength ? "text-destructive" : undefined}
+              >
+                {length}/{maxLength} characters
+              </Typography>
+            </div>
+          );
+        })}
+      </div>
+      {/* Hidden once the limit is reached. Wrapper div: Field stretches
+          direct children to full width. */}
+      {texts.length < maxCount && (
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onChange([...texts, ""])}
+          >
+            <IconPlus data-icon="inline-start" />
+            Add Text
+          </Button>
+        </div>
+      )}
+      <FieldErrorText message={error} />
+    </Field>
   );
 }
 

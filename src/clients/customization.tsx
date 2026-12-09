@@ -22,6 +22,7 @@ import {
   type WidgetQuickLink,
 } from "@/redux/api-slice/customization-slice";
 import { darken, getReadableText, mix, normalizeHex } from "@/lib/color";
+import { LAUNCHER_ICON_TYPES } from "@/lib/config";
 import { isValidUrl, normalizeUrl } from "@/lib/url";
 import { richTextLength, trimRichText } from "@/lib/rich-text";
 import {
@@ -62,16 +63,9 @@ const DEFAULT_SECONDARY = "#f3f4f6";
 const DEFAULT_TERTIARY = "#dfe6e9";
 const DEFAULT_WELCOME = "What are you shopping for today?";
 const DEFAULT_GREETING = "Hi there! How can I help you today?";
-const LAUNCHER_ICON_TYPES = [
-  "image/png",
-  "image/jpeg",
-  "image/svg+xml",
-  "image/webp",
-];
 
-/** The saved texts in a card's fixed number of boxes. */
-const toTextBoxes = (count: number, texts: string[] = []) =>
-  Array.from({ length: count }, (_, index) => texts[index] ?? "");
+/** The saved texts, or one empty box to start from when there are none. */
+const toTextRows = (texts: string[] = []) => (texts.length ? [...texts] : [""]);
 
 type CustomizationFormValues = {
   welcome_message: string;
@@ -179,6 +173,13 @@ const customizationErrorsFromZod = (values: CustomizationFormValues) => {
   return { errors, rowErrors };
 };
 
+/** The error for a list of texts when one is longer than allowed; the
+ *  backend's message (core/validators.py validate_text_list). */
+const textListError = (texts: string[], label: string, max: number) =>
+  texts.some((text) => text.trim().length > max)
+    ? `Each ${label} text must be at most ${max} characters.`
+    : undefined;
+
 export default function Customization() {
   const dispatch = useAppDispatch();
   const storeCode = useAppSelector(
@@ -221,18 +222,14 @@ export default function Customization() {
   );
   const [launcherMobileDisplay, setLauncherMobileDisplay] =
     useState<DisplayStyle>(DEFAULT_LAUNCHER_DISPLAY);
-  const [launcherTexts, setLauncherTexts] = useState<string[]>(
-    toTextBoxes(LAUNCHER_TEXT_LIMITS.count),
-  );
+  const [launcherTexts, setLauncherTexts] = useState<string[]>(toTextRows());
   const [launcherIconUrl, setLauncherIconUrl] = useState<string | null>(null);
   const [launcherIconFile, setLauncherIconFile] = useState<File | null>(null);
   const launcherIconObjectUrlRef = useRef<string | null>(null);
   const [thinkingDisplay, setThinkingDisplay] = useState<DisplayStyle>(
     DEFAULT_THINKING_DISPLAY,
   );
-  const [thinkingTexts, setThinkingTexts] = useState<string[]>(
-    toTextBoxes(THINKING_TEXT_LIMITS.count),
-  );
+  const [thinkingTexts, setThinkingTexts] = useState<string[]>(toTextRows());
 
   const [actionButtons, setActionButtons] = useState<ActionButton[]>([]);
   const [quickLinks, setQuickLinks] = useState<QuickLinkItem[]>([]);
@@ -278,6 +275,19 @@ export default function Customization() {
     validate: (values) => {
       const { errors, rowErrors } = customizationErrorsFromZod(values);
       setQuickLinkRowErrors(rowErrors);
+      // The texts live outside formik; an over-long one stops the save.
+      const launcherTextsError = textListError(
+        launcherTexts,
+        "button",
+        LAUNCHER_TEXT_LIMITS.max,
+      );
+      if (launcherTextsError) errors.launcher_texts = launcherTextsError;
+      const thinkingTextsError = textListError(
+        thinkingTexts,
+        "thinking",
+        THINKING_TEXT_LIMITS.max,
+      );
+      if (thinkingTextsError) errors.thinking_texts = thinkingTextsError;
       return errors;
     },
     onSubmit: async (values) => {
@@ -431,10 +441,10 @@ export default function Customization() {
       setLauncherPosition(DEFAULT_LAUNCHER_POSITION);
       setLauncherDisplay(DEFAULT_LAUNCHER_DISPLAY);
       setLauncherMobileDisplay(DEFAULT_LAUNCHER_DISPLAY);
-      setLauncherTexts(toTextBoxes(LAUNCHER_TEXT_LIMITS.count));
+      setLauncherTexts(toTextRows());
       setLauncherIconUrl(null);
       setThinkingDisplay(DEFAULT_THINKING_DISPLAY);
-      setThinkingTexts(toTextBoxes(THINKING_TEXT_LIMITS.count));
+      setThinkingTexts(toTextRows());
       setActionButtons([]);
       setQuickLinks([]);
       setAiDisclaimer(null);
@@ -477,14 +487,10 @@ export default function Customization() {
     setLauncherMobileDisplay(
       data.launcher_mobile_display ?? DEFAULT_LAUNCHER_DISPLAY,
     );
-    setLauncherTexts(
-      toTextBoxes(LAUNCHER_TEXT_LIMITS.count, data.launcher_texts),
-    );
+    setLauncherTexts(toTextRows(data.launcher_texts));
     setLauncherIconUrl(data.launcher_icon?.trim() ? data.launcher_icon : null);
     setThinkingDisplay(data.thinking_display ?? DEFAULT_THINKING_DISPLAY);
-    setThinkingTexts(
-      toTextBoxes(THINKING_TEXT_LIMITS.count, data.thinking_texts),
-    );
+    setThinkingTexts(toTextRows(data.thinking_texts));
     setActionButtons(nextActionButtons);
     setQuickLinks(nextQuickLinks);
     setAiDisclaimer(
@@ -725,17 +731,13 @@ export default function Customization() {
     clearFieldError("launcher_icon");
   };
 
-  const handleLauncherTextChange = (index: number, value: string) => {
-    setLauncherTexts((prev) =>
-      prev.map((text, i) => (i === index ? value : text)),
-    );
+  const handleLauncherTextsChange = (texts: string[]) => {
+    setLauncherTexts(texts);
     clearFieldError("launcher_texts");
   };
 
-  const handleThinkingTextChange = (index: number, value: string) => {
-    setThinkingTexts((prev) =>
-      prev.map((text, i) => (i === index ? value : text)),
-    );
+  const handleThinkingTextsChange = (texts: string[]) => {
+    setThinkingTexts(texts);
     clearFieldError("thinking_texts");
   };
 
@@ -831,7 +833,7 @@ export default function Customization() {
             setLauncherMobileDisplay(value);
             clearFieldError("launcher_mobile_display");
           }}
-          onTextChange={handleLauncherTextChange}
+          onTextsChange={handleLauncherTextsChange}
           onIconUpload={handleLauncherIconUpload}
           onRemoveIcon={removeLauncherIcon}
         />
@@ -843,7 +845,7 @@ export default function Customization() {
             setThinkingDisplay(value);
             clearFieldError("thinking_display");
           }}
-          onTextChange={handleThinkingTextChange}
+          onTextsChange={handleThinkingTextsChange}
         />
         <CustomizationAiInfo
           value={aiDisclaimer}
