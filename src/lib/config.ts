@@ -88,7 +88,8 @@ export const ENDPOINTS = {
   updateCompanyProfile: () => "/tenancy/company/",
   fetchStaff: () => "/tenancy/staff/",
   // Active support agents and store managers: who chats and tickets go to.
-  fetchAssignableStaff: () => "/tenancy/staff/?assignable=true",
+  fetchAssignableStaff: (storeCode: string) =>
+    `/tenancy/staff/?assignable=true&store_code=${encodeURIComponent(storeCode)}`,
   createStaff: () => "/tenancy/staff/",
   updateStaff: (id: string) => `/tenancy/staff/${id}/`,
   resetStaffPassword: (id: string) => `/tenancy/staff/${id}/reset-password/`,
@@ -116,6 +117,8 @@ export const ENDPOINTS = {
   // Shopify's install page for the public app, built by the backend from
   // the app's client id (so each environment uses its own app).
   shopifyInstallLink: () => "/store/shopify/install/link/",
+  // A custom (non-Shopify) store added by its website address.
+  createCustomStore: () => "/store/custom/",
   shopifyOauthStart: () => "/store/shopify/oauth/start/",
   shopifyOauthCallback: () => SHOPIFY_OAUTH_CALLBACK_PATH,
   // Install from Shopify with no StoreSignal session: public, absolute URLs.
@@ -921,6 +924,8 @@ export const SHOPIFY_CONNECT_STEPS = [
   "Done",
 ] as const;
 
+// The platforms a store can be connected from. `icon` is a /public image;
+// `comingSoon` shows in the picker but can't be chosen.
 export const STORE_PLATFORMS = [
   {
     value: "shopify",
@@ -928,15 +933,23 @@ export const STORE_PLATFORMS = [
     icon: "/shopify.svg",
     description:
       "Install the StoreSignal app on your Shopify store. You'll come back here when it's done.",
+    comingSoon: false,
   },
-  // Magento is commented out until its connect flow ships.
-  // {
-  //   value: "magento",
-  //   label: "Magento",
-  //   icon: "/magento-2.svg",
-  //   description:
-  //     "Connect with your store URL. We'll send you to Magento to authorize access.",
-  // },
+  {
+    value: "custom",
+    label: "Custom Store",
+    icon: "/custom-store.svg",
+    description:
+      "Any other website. Add it by its address; our team finishes the setup with you.",
+    comingSoon: false,
+  },
+  {
+    value: "magento",
+    label: "Magento",
+    icon: "/magento-2.svg",
+    description: "Connect your Magento store.",
+    comingSoon: true,
+  },
 ] as const;
 
 export type StorePlatform = (typeof STORE_PLATFORMS)[number]["value"];

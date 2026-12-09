@@ -8,9 +8,9 @@ import { refreshIdentity } from "@/lib/session-verify";
 import type {
   AccessibleStore,
   PermissionMap,
-  PlanFeatureMap,
   PlanUpgradeMap,
   StaffRole,
+  StorePlan,
 } from "@/lib/tenant-types";
 
 declare module "next-auth" {
@@ -25,12 +25,12 @@ declare module "next-auth" {
     is_staff?: boolean;
     role?: StaffRole | null;
     permissions?: PermissionMap;
-    plan_features?: PlanFeatureMap;
-    plan_name?: string | null;
+    store_plans?: Record<string, StorePlan>;
     plan_upgrades?: PlanUpgradeMap;
     user_id?: number | null;
     managed_roles?: StaffRole[];
     queue_only?: boolean;
+    all_stores?: boolean;
     accessible_stores?: AccessibleStore[];
     // Onboarding flow: if the user has not yet completed the initial setup, we
     // redirect them to the onboarding flow instead of the dashboard.
@@ -48,12 +48,12 @@ declare module "next-auth" {
       is_staff?: boolean;
       role?: StaffRole | null;
       permissions?: PermissionMap;
-      plan_features?: PlanFeatureMap;
-      plan_name?: string | null;
+      store_plans?: Record<string, StorePlan>;
       plan_upgrades?: PlanUpgradeMap;
       user_id?: number | null;
       managed_roles?: StaffRole[];
       queue_only?: boolean;
+      all_stores?: boolean;
       accessible_stores?: AccessibleStore[];
       // Onboarding flow: if the user has not yet completed the initial setup, we
       // redirect them to the onboarding flow instead of the dashboard.
@@ -78,12 +78,12 @@ declare module "next-auth/jwt" {
     is_staff?: boolean;
     role?: StaffRole | null;
     permissions?: PermissionMap;
-    plan_features?: PlanFeatureMap;
-    plan_name?: string | null;
+    store_plans?: Record<string, StorePlan>;
     plan_upgrades?: PlanUpgradeMap;
     user_id?: number | null;
     managed_roles?: StaffRole[];
     queue_only?: boolean;
+    all_stores?: boolean;
     accessible_stores?: AccessibleStore[];
     onboarding_pending?: boolean;
     onboarding_step?: string | null;
@@ -241,12 +241,12 @@ export const authOptions: AuthOptions = {
           is_staff: token.is_staff,
           role: token.role,
           permissions: token.permissions,
-          plan_features: token.plan_features,
-          plan_name: token.plan_name,
+          store_plans: token.store_plans,
           plan_upgrades: token.plan_upgrades,
           user_id: token.user_id,
           managed_roles: token.managed_roles,
           queue_only: token.queue_only,
+          all_stores: token.all_stores,
           accessible_stores: token.accessible_stores,
           onboarding_pending: token.onboarding_pending,
           onboarding_step: token.onboarding_step,
@@ -273,12 +273,12 @@ export const authOptions: AuthOptions = {
         token.is_staff = user.is_staff ?? false;
         token.role = user.role ?? null;
         token.permissions = user.permissions ?? {};
-        token.plan_features = user.plan_features ?? {};
-        token.plan_name = user.plan_name ?? null;
+        token.store_plans = user.store_plans ?? {};
         token.plan_upgrades = user.plan_upgrades ?? {};
         token.user_id = user.user_id ?? null;
         token.managed_roles = user.managed_roles ?? [];
         token.queue_only = user.queue_only ?? false;
+        token.all_stores = user.all_stores ?? false;
         token.accessible_stores = user.accessible_stores ?? [];
 
         token.onboarding_pending = user.onboarding_pending ?? false;
@@ -310,12 +310,12 @@ export const authOptions: AuthOptions = {
         token.is_staff = identity.is_staff;
         token.role = identity.role;
         token.permissions = identity.permissions;
-        token.plan_features = identity.plan_features;
-        token.plan_name = identity.plan_name;
+        token.store_plans = identity.store_plans;
         token.plan_upgrades = identity.plan_upgrades;
         token.user_id = identity.user_id;
         token.managed_roles = identity.managed_roles;
         token.queue_only = identity.queue_only;
+        token.all_stores = identity.all_stores;
         token.accessible_stores = identity.accessible_stores;
         if (identity.onboarding_pending !== undefined) {
           token.onboarding_pending = identity.onboarding_pending;

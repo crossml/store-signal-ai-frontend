@@ -211,11 +211,17 @@ export default function SettingsStore() {
           <DialogHeader>
             <DialogTitle>Connect A Store</DialogTitle>
             <DialogDescription>
-              Install the StoreSignal app on your Shopify store. You&apos;ll
-              land back here when it&apos;s done.
+              Install the StoreSignal app on your Shopify store, or add any
+              other store by its website address.
             </DialogDescription>
           </DialogHeader>
-          <StoreSetupForm redirectToSetting />
+          <StoreSetupForm
+            redirectToSetting
+            onCustomStoreAdded={() => {
+              setConnectOpen(false);
+              dispatch(FetchStoresList(request));
+            }}
+          />
         </DialogContent>
       </Dialog>
 

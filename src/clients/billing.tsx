@@ -123,13 +123,16 @@ export default function Billing({
   // Set before the first await: a fast double click can't start two payments.
   const paying = useRef(false);
 
+  // Plan and credits belong to the picked store; reloaded when it changes.
+  const storeCode = useAppSelector(
+    (state) => state.GetStoresReducer.selectedStore,
+  );
   const refresh = useCallback(() => {
+    if (!storeCode) return;
     dispatch(fetchBillingOverview());
     dispatch(fetchBillingPlans());
-    // Credits belong to the company, so this doesn't wait for a store to be
-    // picked (on phones the store picker only loads with the menu).
-    dispatch(fetchCreditStatus({ storeCode: "" }));
-  }, [dispatch]);
+    dispatch(fetchCreditStatus({ storeCode }));
+  }, [dispatch, storeCode]);
 
   useEffect(() => {
     refresh();

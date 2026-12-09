@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useSession } from "next-auth/react";
 import { IconPlus, IconSearch, IconX } from "@tabler/icons-react";
 import {
   AlertDialog,
@@ -20,6 +21,10 @@ import {
   type StaffMember,
 } from "@/redux/api-slice/tenancy-slice";
 import StaffForm from "@/components/custom/staff-form";
+import {
+  StoreAccessField,
+  type StoreAccess,
+} from "@/components/custom/store-access-field";
 import { ASSIGNABLE_ROLES, ROLE_LABELS } from "@/lib/staff-roles";
 import { useManagedRoles } from "@/hooks/use-managed-roles";
 import { usePlanFeature } from "@/hooks/use-plan-feature";
@@ -30,6 +35,7 @@ import {
   StaffRoleBadge,
   StaffRowMenu,
   StaffStatusBadge,
+  StaffStoresBadge,
   getStaffColumns,
   type StaffRowActions,
 } from "@/components/custom/staff-columns";
@@ -57,6 +63,9 @@ export default function StaffManagement({
   const { staff, staffLoading } = useAppSelector(
     (state) => state.GetTenancyReducer,
   );
+  const storeList = useAppSelector(
+    (state) => state.GetStoresReducer.GetStoresState.GetStoresListData,
+  );
 
   const [formOpen, setFormOpen] = useState(false);
   const [resetTarget, setResetTarget] = useState<StaffMember | null>(null);
@@ -64,6 +73,12 @@ export default function StaffManagement({
   const [roleTarget, setRoleTarget] = useState<StaffMember | null>(null);
   // The role picked in the change-role dialog, before it is saved.
   const [roleDraft, setRoleDraft] = useState<StaffRole | "">("");
+  const [storesTarget, setStoresTarget] = useState<StaffMember | null>(null);
+  // The store access picked in the store-access dialog, before it is saved.
+  const [storesDraft, setStoresDraft] = useState<StoreAccess>({
+    all_stores: false,
+    stores: [],
+  });
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -108,7 +123,10 @@ export default function StaffManagement({
   // A manager may change only agents and content managers (Django decides).
   const managedRoles = useManagedRoles();
   // A plan without staff roles offers only the Manager role.
-  const staffRoles = usePlanFeature("staff_roles");
+  const staffRoles = usePlanFeature("staff_roles", true);
+  // Someone limited to some stores can't touch an all-stores member's access.
+  const { data: session } = useSession();
+  const callerHasAllStores = Boolean(session?.user?.all_stores);
   const rowActions = useMemo<StaffRowActions>(
     () => ({
       canManage: (member) => managedRoles.includes(member.role),
@@ -116,10 +134,18 @@ export default function StaffManagement({
         setRoleTarget(member);
         setRoleDraft(member.role);
       },
+      onChangeStores: (member) => {
+        setStoresTarget(member);
+        setStoresDraft({
+          all_stores: member.all_stores,
+          stores: member.stores,
+        });
+      },
+      canChangeStores: (member) => callerHasAllStores || !member.all_stores,
       onResetPassword: setResetTarget,
       onToggleActive: setToggleTarget,
     }),
-    [managedRoles],
+    [managedRoles, callerHasAllStores],
   );
   const columns = useMemo(() => getStaffColumns(rowActions), [rowActions]);
 
@@ -211,6 +237,7 @@ export default function StaffManagement({
                 <div className="flex flex-wrap gap-1.5 pl-11">
                   <StaffRoleBadge role={member.role} />
                   <StaffStatusBadge active={member.is_active} />
+                  <StaffStoresBadge staff={member} />
                 </div>
               </div>
               <StaffRowMenu staff={member} actions={rowActions} />
@@ -234,8 +261,8 @@ export default function StaffManagement({
           <AlertDialogHeader>
             <AlertDialogTitle>Change Role</AlertDialogTitle>
             <AlertDialogDescription>
-              Choose what {roleTarget?.email} can do. The role applies to every
-              store and takes effect within a minute.
+              Choose what {roleTarget?.email} can do. The role applies in every
+              store they can open and takes effect within a minute.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="flex flex-col gap-2">
@@ -273,6 +300,46 @@ export default function StaffManagement({
               }}
             >
               Save Role
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Change store access */}
+      <AlertDialog
+        open={Boolean(storesTarget)}
+        onOpenChange={(o) => !o && setStoresTarget(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Store Access</AlertDialogTitle>
+            <AlertDialogDescription>
+              Choose which stores {storesTarget?.email} can open. Takes effect
+              on their next page load.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <StoreAccessField value={storesDraft} onChange={setStoresDraft} />
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={!storesDraft.all_stores && !storesDraft.stores.length}
+              onClick={() => {
+                // Send only stores in our own list; the server keeps the
+                // person's other stores, which a limited manager can't give.
+                if (storesTarget)
+                  dispatch(
+                    UpdateStaff({
+                      id: storesTarget.id,
+                      all_stores: storesDraft.all_stores,
+                      stores: storesDraft.stores.filter((code) =>
+                        storeList.some((store) => store.code === code),
+                      ),
+                    }),
+                  );
+                setStoresTarget(null);
+              }}
+            >
+              Save Access
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

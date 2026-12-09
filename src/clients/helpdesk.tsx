@@ -2428,7 +2428,7 @@ export default function HelpDesk() {
     if (!storeCode || !canAssign) return;
 
     dispatch(FetchStaff());
-    dispatch(FetchAssignableStaff());
+    dispatch(FetchAssignableStaff(storeCode));
   }, [dispatch, storeCode, canAssign]);
 
   useEffect(() => {
