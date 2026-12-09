@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useFormik } from "formik";
 import z from "zod";
 
@@ -11,6 +11,16 @@ import { Button } from "@/components/ui/button";
 import { LoadingState } from "@/components/custom/loading-state";
 import { UnsavedChangesDialog } from "@/components/custom/unsaved-changes-dialog";
 import { Spinner } from "@/components/ui/spinner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   fetchTonePresets,
   fetchToneStyle,
@@ -43,6 +53,7 @@ const validationSchema = z.object({
 
 export default function BrandVoiceToneStyleEditor() {
   const dispatch = useAppDispatch();
+  const [confirmOpen, setConfirmOpen] = useState(false);
   // Fetch store code from Redux state
   const storeCode = useAppSelector(
     (state) => state.GetStoresReducer.selectedStore,
@@ -178,7 +189,13 @@ export default function BrandVoiceToneStyleEditor() {
       {FetchToneStyleIsLoading || FetchTonePresetsIsLoading ? (
         <LoadingState label="Loading Tone & Style…" />
       ) : (
-        <form onSubmit={formik.handleSubmit} className="grid grid-cols-1 gap-6">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setConfirmOpen(true);
+          }}
+          className="grid grid-cols-1 gap-6"
+        >
           <div className="flex flex-col gap-6">
             <BrandVoiceTonePresetSelector
               presets={FetchTonePresetsData}
@@ -211,6 +228,25 @@ export default function BrandVoiceToneStyleEditor() {
           </div>
         </form>
       )}
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Save changes?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to save these Tone &amp; Style changes?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => formik.submitForm()}
+            >
+              Confirm
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <UnsavedChangesDialog
         isDirty={formik.dirty}
