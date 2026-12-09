@@ -136,21 +136,6 @@ export function CheckboxMultiSelect({
             label={searchPlaceholder}
           />
         )}
-        <div className="flex items-center justify-between px-1.5 text-xs">
-          <span className="text-muted-foreground">
-            {selected.length === 0
-              ? "None chosen"
-              : `${selected.length} Chosen`}
-          </span>
-          <button
-            type="button"
-            disabled={selected.length === 0}
-            onClick={() => onChange([])}
-            className="font-medium text-primary hover:underline disabled:pointer-events-none disabled:opacity-50"
-          >
-            Clear
-          </button>
-        </div>
         <ul className="flex max-h-60 flex-col overflow-y-auto">
           {shown.length === 0 && (
             <li className="px-1.5 py-2 text-sm text-muted-foreground">
