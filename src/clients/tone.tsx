@@ -232,7 +232,7 @@ export default function BrandVoiceToneStyleEditor() {
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Save changes?</AlertDialogTitle>
+            <AlertDialogTitle>Save Changes?</AlertDialogTitle>
             <AlertDialogDescription>
               Are you sure you want to save these Tone &amp; Style changes?
             </AlertDialogDescription>
