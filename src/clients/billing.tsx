@@ -408,13 +408,13 @@ export default function Billing({
           <AlertDialogHeader>
             <AlertDialogTitle>Cancel Your Plan?</AlertDialogTitle>
             <AlertDialogDescription>
-              {`Your ${autoRenew?.plan.name ?? credits?.plan?.name ?? "current"} plan will be cancelled. You keep it until ${
+              {`You can keep using your ${autoRenew?.plan.name ?? credits?.plan?.name ?? "current"} plan until ${
                 overview?.paid_until
                   ? formatDate(overview.paid_until)
                   : "the end of this period"
-              }, then it won't renew. There is no refund for the current period.${
+              }. After that, it stops and you won't be charged again. We don't refund the days already paid for.${
                 scheduled?.can_cancel
-                  ? ` The scheduled change to ${scheduled.plan.name} is cancelled too.`
+                  ? ` Your planned switch to ${scheduled.plan.name} is cancelled too.`
                   : ""
               }`}
             </AlertDialogDescription>

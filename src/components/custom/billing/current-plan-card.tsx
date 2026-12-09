@@ -15,6 +15,7 @@ import {
   formatDate,
   formatMoney,
 } from "@/components/custom/billing/billing-format";
+import { InfoIcon } from "@/components/custom/info-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -50,7 +51,7 @@ function Notice({
   );
 }
 
-/** One icon + label / value cell in the plan facts row. */
+/** One icon + label / value: a row on phones, a column cell from `sm` up. */
 function Fact({
   icon: Icon,
   label,
@@ -63,14 +64,14 @@ function Fact({
   note?: string;
 }) {
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-start sm:justify-start sm:gap-0.5">
       <div className="flex items-center gap-1.5 text-muted-foreground">
         <Icon className="size-4 shrink-0" />
-        <Typography variant="caption" as="dt">
+        <Typography variant="caption" as="dt" className="whitespace-nowrap">
           {label}
         </Typography>
       </div>
-      <dd className="font-medium tabular-nums">{value}</dd>
+      <dd className="font-medium whitespace-nowrap tabular-nums">{value}</dd>
       {note && (
         <Typography variant="caption" as="dd">
           {note}
@@ -112,16 +113,7 @@ export function CurrentPlanCard({
     autoRenew?.status === "pending" || autoRenew?.status === "halted";
   const onShopify = overview.provider === "shopify";
 
-  // Badges: billing cycle, then where the renewal stands.
-  const cycleText = yearly
-    ? "Yearly"
-    : autoRenew
-      ? "Monthly"
-      : credits.is_free
-        ? "Free"
-        : credits.billing_cycle === "yearly"
-          ? "Yearly"
-          : "Monthly";
+  // Badge: where the renewal stands.
   const status: { label: string; tone: BadgeTone } | null = failing
     ? { label: "Payment Failing", tone: "danger" }
     : autoRenew && !autoRenew.cancel_at_cycle_end
@@ -164,20 +156,26 @@ export function CurrentPlanCard({
     <Card className="desktop:col-span-2">
       <CardContent className="flex flex-col gap-3 py-4">
         {/* Plan name, badges and price */}
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            {/* The icon only fits beside the name on wider screens. */}
+            <div className="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary sm:flex">
               <IconCrown className="size-5" />
             </div>
             <div className="flex flex-col gap-1">
-              <Typography variant="caption" as="p">
-                Current Plan
-              </Typography>
               <div className="flex flex-wrap items-center gap-2">
                 <Typography variant="h4" as="h3">
                   {credits.plan?.name ?? "No Plan"}
                 </Typography>
-                <Badge className={BADGE_TONE_STYLES.neutral}>{cycleText}</Badge>
+                {price && (
+                  <Typography
+                    variant="muted"
+                    as="span"
+                    className="tabular-nums"
+                  >
+                    {price}
+                  </Typography>
+                )}
                 {status && (
                   <Badge
                     className={cn("gap-1", BADGE_TONE_STYLES[status.tone])}
@@ -189,17 +187,13 @@ export function CurrentPlanCard({
                   </Badge>
                 )}
               </div>
-              {price && (
-                <Typography variant="muted" className="tabular-nums">
-                  {price}
-                </Typography>
-              )}
             </div>
           </div>
           {canCancel && (
             <Button
               variant="ghost"
-              className="text-muted-foreground hover:text-destructive"
+              size="sm"
+              className="-mr-2 shrink-0 text-muted-foreground hover:text-destructive"
               disabled={busy}
               onClick={onTurnOff}
             >
@@ -209,7 +203,7 @@ export function CurrentPlanCard({
         </div>
 
         {/* Key facts */}
-        <dl className="grid grid-cols-3 gap-3 rounded-lg bg-muted/50 px-3 py-2.5">
+        <dl className="grid grid-cols-1 gap-2 rounded-lg bg-muted/50 px-3 py-2.5 sm:grid-cols-3 sm:gap-3">
           <Fact icon={IconCalendar} label="Start Date" value={startDate} />
           <Fact icon={IconRefresh} label="Next Renewal" value={nextRenewal} />
           <Fact icon={IconCalendarEvent} label="End Date" value={endDate} />
@@ -291,9 +285,15 @@ export function CreditsCard({
               {formatMoney(credits.balance, credits.currency)}
             </Typography>
             {monthly > 0 && (
-              <span className="text-sm text-muted-foreground">
-                / {formatMoney(monthly, credits.currency)}
-              </span>
+              <>
+                <span className="text-sm text-muted-foreground">
+                  / {formatMoney(monthly, credits.currency)}
+                </span>
+                <InfoIcon
+                  text="Unused balance carries forward."
+                  className="ml-auto self-center"
+                />
+              </>
             )}
           </div>
           {monthly > 0 && (
@@ -316,12 +316,6 @@ export function CreditsCard({
             </p>
           )}
         </div>
-
-        {monthly > 0 ? (
-          <Typography variant="caption" as="p">
-            Unused balance carries forward.
-          </Typography>
-        ) : null}
 
         <div className="mt-auto flex flex-wrap items-center gap-2">
           <Button
