@@ -38,9 +38,6 @@ const SALES_EMAIL = "info@storesignal.ai";
 /** The small line under a plan's button: when it starts, or why it can't. */
 function choiceHint(choice: PlanChoice, cycle: Cycle) {
   if (choice.action === "contact") return "Priced for your brands and stores";
-  if (choice.barriers.length) {
-    return `Fix ${choice.barriers.length} thing${choice.barriers.length > 1 ? "s" : ""} first`;
-  }
   if (choice.action === "current") {
     return cycle === "monthly" ? "Renews automatically" : "Your plan";
   }
