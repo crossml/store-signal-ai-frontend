@@ -7,7 +7,7 @@ import { IconArrowLeft, IconCrown, IconSparkles } from "@tabler/icons-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { usePlanFeature } from "@/hooks/use-plan-feature";
+import { usePlanFeature, useStorePlan } from "@/hooks/use-plan-feature";
 import type { PlanFeature } from "@/lib/tenant-types";
 
 /** How each plan feature is named on the "upgrade required" page. */
@@ -22,7 +22,7 @@ export const PLAN_FEATURE_LABELS: Record<PlanFeature, string> = {
 };
 
 /**
- * Shows its page only when the company's plan includes `feature`; otherwise
+ * Shows its page only when the selected store's plan includes `feature`; otherwise
  * the "upgrade required" page. Django refuses the page's calls anyway; this
  * avoids a screen whose every call fails.
  */
@@ -39,7 +39,7 @@ export function PlanGate({
 }
 
 /**
- * The page for a feature the company's plan doesn't include (same design as
+ * The page for a feature the selected store's plan doesn't include (same design as
  * Access denied and Page not found): names the feature and the smallest plan
  * that has it, links to the plans, and shows the plan in force. Nothing is
  * deleted; the data waits for an upgrade.
@@ -47,7 +47,7 @@ export function PlanGate({
 export function UpgradeRequired({ feature }: { feature: PlanFeature }) {
   const router = useRouter();
   const { data: session } = useSession();
-  const planName = session?.user?.plan_name ?? null;
+  const planName = useStorePlan()?.plan_name ?? null;
   const upgradeTo = session?.user?.plan_upgrades?.[feature] ?? null;
   const label = PLAN_FEATURE_LABELS[feature];
 

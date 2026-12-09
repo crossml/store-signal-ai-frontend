@@ -1801,8 +1801,11 @@ export async function get_dashboard_summary(params: {
   const accessible = scope === null || scope.length > 0;
   if (!accessible) return EMPTY_DASHBOARD;
 
-  // Tenant-prefixed cache key — never crosses companies.
-  const key = `${currentCompany()}:${params.store_code ?? ""}:${params.channel ?? ""}:${params.from ?? ""}:${params.to ?? ""}`;
+  // Tenant-prefixed cache key — never crosses companies. Keyed on the stores
+  // this caller may see, not the asked code, so "all stores" for someone
+  // limited to some stores never reuses an owner's every-store numbers.
+  const storeKey = scope === null ? "*" : [...scope].sort().join(",");
+  const key = `${currentCompany()}:${storeKey}:${params.channel ?? ""}:${params.from ?? ""}:${params.to ?? ""}`;
   const cached = params.fresh ? null : getCached<DashboardSummary>(key);
   if (cached) return cached;
 
