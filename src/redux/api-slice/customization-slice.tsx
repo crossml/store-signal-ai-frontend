@@ -23,6 +23,17 @@ export type AiDisclaimer = {
   description?: string | null;
 };
 
+/** Where the chat button sits along the bottom of the storefront. */
+export type LauncherPosition =
+  | "bottom_left"
+  | "bottom_center_left"
+  | "bottom_center"
+  | "bottom_center_right"
+  | "bottom_right";
+
+/** What the chat button shows: its icon, its text or both. */
+export type LauncherDisplay = "icon_text" | "icon_only" | "text_only";
+
 export type UpdateWidgetCustomizationPayload = {
   store?: number;
   primary_color?: string;
@@ -36,6 +47,12 @@ export type UpdateWidgetCustomizationPayload = {
   ai_disclaimer_title?: string | null;
   ai_disclaimer_description?: string | null;
   is_chat_suggestions_enabled?: boolean;
+  launcher_position?: LauncherPosition;
+  launcher_display?: LauncherDisplay;
+  launcher_mobile_display?: LauncherDisplay;
+  launcher_texts?: string[];
+  /** null removes the store's icon; a new one goes up as a file. */
+  launcher_icon?: string | null;
 };
 
 export type WidgetCustomizationDataResponse = {
@@ -52,6 +69,11 @@ export type WidgetCustomizationDataResponse = {
   ai_disclaimer_title?: string | null;
   ai_disclaimer_description?: string | null;
   is_chat_suggestions_enabled?: boolean;
+  launcher_position: LauncherPosition;
+  launcher_display: LauncherDisplay;
+  launcher_mobile_display: LauncherDisplay;
+  launcher_texts: string[];
+  launcher_icon: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -135,16 +157,28 @@ export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
       storeId,
       payload,
       logoFile,
+      launcherIconFile,
     }: {
       storeId: number;
       payload: UpdateWidgetCustomizationPayload;
-      logoFile: File;
+      logoFile?: File | null;
+      launcherIconFile?: File | null;
     },
     thunkAPI,
   ) => {
     try {
       const formData = new FormData();
-      formData.append("logo", logoFile);
+      // A new image goes up as a file; an empty value removes the saved one.
+      if (logoFile) {
+        formData.append("logo", logoFile);
+      } else if (payload.logo === null) {
+        formData.append("logo", "");
+      }
+      if (launcherIconFile) {
+        formData.append("launcher_icon", launcherIconFile);
+      } else if (payload.launcher_icon === null) {
+        formData.append("launcher_icon", "");
+      }
 
       const scalarKeys = [
         "store",
@@ -153,6 +187,9 @@ export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
         "tertiary_color",
         "welcome_message",
         "greeting_message",
+        "launcher_position",
+        "launcher_display",
+        "launcher_mobile_display",
       ] as const;
 
       for (const key of scalarKeys) {
@@ -167,6 +204,12 @@ export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
       }
       if (payload.quick_links !== undefined) {
         formData.append("quick_links", JSON.stringify(payload.quick_links));
+      }
+      if (payload.launcher_texts !== undefined) {
+        formData.append(
+          "launcher_texts",
+          JSON.stringify(payload.launcher_texts),
+        );
       }
       if (payload.ai_disclaimer_title !== undefined) {
         formData.append(
