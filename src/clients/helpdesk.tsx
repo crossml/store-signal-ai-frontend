@@ -1190,7 +1190,8 @@ function ConversationPanel({
           <div className="border-b px-3 py-2.5">
             <p className="text-sm font-semibold">Translate The Conversation</p>
             <p className="text-xs text-muted-foreground">
-              Shows the messages in another language. Uses 1 AI credit.
+              Shows the messages in another language. Charged from your AI
+              balance.
             </p>
           </div>
           <div className="max-h-64 overflow-y-auto p-1">
@@ -1237,7 +1238,7 @@ function ConversationPanel({
         className="h-9 min-w-0 px-3 @md/composer:px-3.5"
         onClick={() => onSend(noteMode ? "note" : effectiveSendMode)}
         disabled={composerDisabled || !canSend}
-        title={sendCostsCredit ? "Uses 1 AI credit" : undefined}
+        title={sendCostsCredit ? "Charged from your AI balance" : undefined}
       >
         {isSending ? (
           <Spinner className="size-4" />
@@ -1294,7 +1295,7 @@ function ConversationPanel({
                   <span className="block text-sm">{option.label}</span>
                   {option.credit ? (
                     <span className="block text-xs text-destructive">
-                      1 AI credit
+                      Uses AI balance
                     </span>
                   ) : null}
                 </span>
@@ -1686,7 +1687,7 @@ function ConversationPanel({
                           : "Translate"}
                       </span>
                       <span className="hidden text-xs font-normal text-destructive @md/composer:inline">
-                        1 AI credit
+                        Uses AI balance
                       </span>
                     </Button>,
                   )}

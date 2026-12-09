@@ -1,4 +1,3 @@
-import { formatCredits } from "@/components/custom/billing/billing-format";
 import {
   Accordion,
   AccordionContent,
@@ -37,7 +36,14 @@ function Bar({ credits, max }: { credits: number; max: number }) {
  * Credits per capability group, largest first. Each group opens to its
  * features, also largest first; the largest group starts open.
  */
-export default function CreditGroups({ groups }: { groups: CreditGroup[] }) {
+export default function CreditGroups({
+  groups,
+  money,
+}: {
+  groups: CreditGroup[];
+  /** Formats an amount in the store's currency. */
+  money: (value: number) => string;
+}) {
   const sorted = [...groups].sort((a, b) => b.credits - a.credits);
   const max = Math.max(...sorted.map((group) => group.credits), 1);
 
@@ -47,7 +53,7 @@ export default function CreditGroups({ groups }: { groups: CreditGroup[] }) {
         <span className="flex-1">Capability</span>
         <div className={NUMBERS}>
           <span>Calls</span>
-          <span>Credits</span>
+          <span>Cost</span>
           <span>Share</span>
         </div>
       </div>
@@ -67,9 +73,7 @@ export default function CreditGroups({ groups }: { groups: CreditGroup[] }) {
                 <span className="text-muted-foreground">
                   {group.calls.toLocaleString()}
                 </span>
-                <span className="font-semibold">
-                  {formatCredits(group.credits)}
-                </span>
+                <span className="font-semibold">{money(group.credits)}</span>
                 <span className="text-muted-foreground">{group.share}</span>
               </div>
             </AccordionTrigger>
@@ -94,7 +98,7 @@ export default function CreditGroups({ groups }: { groups: CreditGroup[] }) {
                         {row.calls.toLocaleString()}
                       </span>
                       <span className="font-semibold">
-                        {formatCredits(row.credits)}
+                        {money(row.credits)}
                       </span>
                       <span className="text-muted-foreground">{row.share}</span>
                     </div>

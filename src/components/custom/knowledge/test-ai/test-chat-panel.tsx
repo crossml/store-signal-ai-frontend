@@ -30,7 +30,6 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { BADGE_TONE_STYLES } from "@/lib/badge-tones";
 import {
-  KNOWLEDGE_TEST_ANSWER_CREDITS,
   KNOWLEDGE_TEST_CHAT_NOTICE,
   KNOWLEDGE_TEST_PRODUCT_SOURCE_LABEL,
   KNOWLEDGE_TEST_SENDERS,
@@ -91,8 +90,7 @@ function CreditChip() {
   return (
     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
       <IconCoin className="size-3.5" />
-      {KNOWLEDGE_TEST_ANSWER_CREDITS} AI{" "}
-      {KNOWLEDGE_TEST_ANSWER_CREDITS === 1 ? "credit" : "credits"} used
+      Charged from your AI balance
     </span>
   );
 }

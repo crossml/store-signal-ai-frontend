@@ -13,7 +13,6 @@ import {
 } from "recharts";
 
 import ChartEmptyState from "@/components/custom/ai-usage/chart-empty-state";
-import { formatCredits } from "@/components/custom/billing/billing-format";
 import {
   FEATURE_GROUPS,
   FEATURE_INFO,
@@ -34,7 +33,7 @@ import {
 import type { DailyCreditPoint } from "@/redux/api-slice/ai-usage-slice";
 
 const chartConfig = {
-  credits_charged: { label: "Credits", color: "var(--chart-3)" },
+  credits_charged: { label: "Cost", color: "var(--chart-3)" },
 } satisfies ChartConfig;
 
 type ChartPoint = {
@@ -65,9 +64,11 @@ function DayBar(props: BarShapeProps) {
 function DayBreakdown({
   active,
   payload,
+  money,
 }: {
   active?: boolean;
   payload?: { payload: ChartPoint }[];
+  money: (value: number) => string;
 }) {
   const day = payload?.[0]?.payload;
   if (!active || !day) return null;
@@ -94,23 +95,21 @@ function DayBreakdown({
           {format(parseISO(day.date), "MMM d, yyyy")}
           {day.projected && " (Projected)"}
         </span>
-        <span className="tabular-nums">
-          {formatCredits(day.credits_charged)} Credits
-        </span>
+        <span className="tabular-nums">{money(day.credits_charged)}</span>
       </div>
       {groups.map((group) => (
         <div key={group.title} className="grid gap-0.5">
           <div className="flex justify-between gap-4 font-medium">
             <span>{group.title}</span>
             <span className="font-semibold text-primary tabular-nums">
-              {formatCredits(group.credits)}
+              {money(group.credits)}
             </span>
           </div>
           {group.rows.map((row) => (
             <div key={row.name} className="flex justify-between gap-4 pl-2">
               <span className="text-muted-foreground">{row.name}</span>
               <span className="text-muted-foreground tabular-nums">
-                {formatCredits(row.credits)}
+                {money(row.credits)}
               </span>
             </div>
           ))}
@@ -125,10 +124,13 @@ export default function CreditDailyChart({
   data,
   from,
   to,
+  money,
 }: {
   data: DailyCreditPoint[];
   from: string;
   to: string;
+  /** Formats an amount in the store's currency. */
+  money: (value: number) => string;
 }) {
   const actualDays = React.useMemo<ChartPoint[]>(() => {
     const byDate = new Map(data.map((item) => [item.date, item]));
@@ -159,18 +161,18 @@ export default function CreditDailyChart({
       <CardHeader>
         <CardTitle className="flex items-center gap-1.5">
           Day By Day
-          <InfoIcon text="Credits charged on each day of the selected period, today so far included. The dashed bars project the coming days from the selected period only, with today scaled to a full day. Today uses that pace, Last 7 days blends each weekday with the average, and Last 30 days weights recent weeks and carries a fading weekly trend forward, up to 10% a week. Hover a day to see which capabilities used them." />
+          <InfoIcon text="What was charged to your AI balance on each day of the selected period, today so far included. The dashed bars project the coming days from the selected period only, with today scaled to a full day. Today uses that pace, Last 7 days blends each weekday with the average, and Last 30 days weights recent weeks and carries a fading weekly trend forward, up to 10% a week. Hover a day to see which capabilities used it." />
         </CardTitle>
         <CardDescription>
           {projectedDays.length
-            ? `About ${projectedTotal.toLocaleString()} ${projectedTotal === 1 ? "credit" : "credits"} projected over the next ${
+            ? `About ${money(projectedTotal)} projected over the next ${
                 projectedDays.length === 1
                   ? "day, based on today's pace so far."
                   : `${projectedDays.length} days, based on the last ${projectedDays.length} days${projectedDays.length > 7 ? " and their recent trend" : ""}.`
               }`
             : days > 1
-              ? `About ${Math.round(total / days).toLocaleString()} credits a day on average.`
-              : `${total.toLocaleString()} credits on this day.`}
+              ? `About ${money(total / days)} a day on average.`
+              : `${money(total)} on this day.`}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -194,7 +196,7 @@ export default function CreditDailyChart({
                 minTickGap={16}
                 tickFormatter={(value) => format(parseISO(value), "MMM d")}
               />
-              <ChartTooltip content={<DayBreakdown />} />
+              <ChartTooltip content={<DayBreakdown money={money} />} />
               <Bar
                 dataKey="credits_charged"
                 fill="var(--color-credits_charged)"
@@ -210,7 +212,7 @@ export default function CreditDailyChart({
                   fontSize={11}
                   // Quiet days stay unlabelled.
                   formatter={(value) =>
-                    Number(value) ? Number(value).toLocaleString() : ""
+                    Number(value) ? money(Number(value)) : ""
                   }
                 />
               </Bar>

@@ -471,7 +471,7 @@ function AnswerDetails({ message }: { message: CopilotMessage }) {
         </div>
       ) : null}
       <p className="text-muted-foreground">
-        {credit ? `${credit} AI credit used` : "No credit used"}
+        {credit ? "Charged from your AI balance" : "Not charged"}
       </p>
     </div>
   );

@@ -227,9 +227,8 @@ export const NAV_AREAS = {
       {
         href: "/settings/ai-usage",
         title: "AI Usage",
-        description: "Credits left, your plan cycle, and where credits went.",
-        pageDescription:
-          "AI credit usage for this store by day and capability.",
+        description: "AI balance left, your plan cycle, and where it went.",
+        pageDescription: "AI usage cost for this store by day and capability.",
         icon: IconChartBar,
         ownerOnly: true,
       },
@@ -240,7 +239,7 @@ export const NAV_AREAS = {
         // No payment provider named here: Shopify merchants must never see
         // another checkout (App Store rule 1.2.1); the dialogs name theirs.
         pageDescription:
-          "Your current plan, every plan you can move to, extra credits and past payments.",
+          "Your current plan, every plan you can move to, extra AI balance and past payments.",
         icon: IconCreditCard,
         ownerOnly: true,
       },

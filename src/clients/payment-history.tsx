@@ -383,7 +383,7 @@ export default function PaymentHistoryClient({
         isLoading={loading}
         noun="payment"
         emptyTitle="No payments yet"
-        emptyDescription="Payments show here once you buy a plan or credits."
+        emptyDescription="Payments show here once you buy a plan or add balance."
       />
 
       {/* Where to get help if a failed payment's money left the account. */}

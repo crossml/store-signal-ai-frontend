@@ -136,8 +136,8 @@ export function TestChatInput({
           </Typography>
         ) : (
           <Typography variant="muted" as="p" className="hidden sm:block">
-            Enter to send · Shift + Enter for a new line · 0.10 AI credits per
-            answer
+            Enter to send · Shift + Enter for a new line · Each answer is
+            charged from your AI balance
           </Typography>
         )}
         <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
