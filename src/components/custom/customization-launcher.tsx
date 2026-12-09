@@ -186,7 +186,7 @@ export default function CustomizationLauncher({
         <TextListField
           id="launcher-text"
           label="Button Text"
-          description={`Up to ${LAUNCHER_TEXT_LIMITS.count} short texts; the button shows them in turn. Leave none to use the defaults.`}
+          description={`Up to ${LAUNCHER_TEXT_LIMITS.count} short texts; at least one; the button shows them in turn.`}
           texts={texts}
           maxCount={LAUNCHER_TEXT_LIMITS.count}
           maxLength={LAUNCHER_TEXT_LIMITS.max}
@@ -321,15 +321,20 @@ export function TextListField({
                   maxLength={maxLength}
                   aria-label={`${label} ${index + 1}`}
                 />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Delete ${label.toLowerCase()} ${index + 1}`}
-                  onClick={() => onChange(texts.filter((_, i) => i !== index))}
-                >
-                  <IconTrash />
-                </Button>
+                {/* At least one text is required: the last can't go. */}
+                {texts.length > 1 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Delete ${label.toLowerCase()} ${index + 1}`}
+                    onClick={() =>
+                      onChange(texts.filter((_, i) => i !== index))
+                    }
+                  >
+                    <IconTrash />
+                  </Button>
+                )}
               </div>
               <Typography
                 variant="caption"

@@ -173,12 +173,16 @@ const customizationErrorsFromZod = (values: CustomizationFormValues) => {
   return { errors, rowErrors };
 };
 
-/** The error for a list of texts when one is longer than allowed; the
- *  backend's message (core/validators.py validate_text_list). */
-const textListError = (texts: string[], label: string, max: number) =>
-  texts.some((text) => text.trim().length > max)
+/** The error for a list of texts with none filled in, or one longer than
+ *  allowed; the backend's messages (core/validators.py validate_text_list). */
+const textListError = (texts: string[], label: string, max: number) => {
+  if (!texts.some((text) => text.trim())) {
+    return `Add at least one ${label} text.`;
+  }
+  return texts.some((text) => text.trim().length > max)
     ? `Each ${label} text must be at most ${max} characters.`
     : undefined;
+};
 
 export default function Customization() {
   const dispatch = useAppDispatch();

@@ -82,7 +82,7 @@ export default function CustomizationThinking({
         <TextListField
           id="thinking-text"
           label="Thinking Text"
-          description={`Up to ${THINKING_TEXT_LIMITS.count} short texts; the chat shows them in turn. Leave none to use the defaults.`}
+          description={`Up to ${THINKING_TEXT_LIMITS.count} short texts; at least one; the chat shows them in turn.`}
           texts={texts}
           maxCount={THINKING_TEXT_LIMITS.count}
           maxLength={THINKING_TEXT_LIMITS.max}
