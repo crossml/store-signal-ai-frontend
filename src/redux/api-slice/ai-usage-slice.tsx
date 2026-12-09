@@ -137,11 +137,11 @@ export const fetchCreditStatus = createAsyncThunk(
       const response = isAxiosError(error) ? error.response : undefined;
       const data = response?.data;
 
-      toast.error("Couldn't fetch AI balance.", {
+      toast.error("Couldn't fetch balance.", {
         description: data?.message || "Please try again later.",
       });
 
-      return thunkAPI.rejectWithValue(data || "Couldn't fetch AI balance.");
+      return thunkAPI.rejectWithValue(data || "Couldn't fetch balance.");
     }
   },
 );

@@ -353,13 +353,6 @@ export default function Billing({
           credits={credits}
           overview={overview}
           busy={busy !== null}
-          teamUsed={overview?.usage?.team_members}
-          teamLimit={overview?.usage?.team_limit ?? null}
-          onChangePlan={() =>
-            document
-              .getElementById("plans")
-              ?.scrollIntoView({ behavior: "smooth", block: "start" })
-          }
           onTurnOff={() => setConfirm(true)}
           onKeepPlan={keepCurrentPlan}
         />
@@ -399,6 +392,7 @@ export default function Billing({
         open={packsOpen}
         onOpenChange={setPacksOpen}
         currency={topUpCurrency}
+        limits={overview?.top_up}
         isBuying={busy === "top_up"}
         canBuy={onPaidPlan}
         onShopify={onShopify}
@@ -412,22 +406,22 @@ export default function Billing({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Cancel your plan?</AlertDialogTitle>
+            <AlertDialogTitle>Cancel Your Plan?</AlertDialogTitle>
             <AlertDialogDescription>
-              {`Your ${autoRenew?.plan.name ?? credits?.plan?.name ?? "current"} plan will be cancelled. You keep it until ${
+              {`You can keep using your ${autoRenew?.plan.name ?? credits?.plan?.name ?? "current"} plan until ${
                 overview?.paid_until
                   ? formatDate(overview.paid_until)
                   : "the end of this period"
-              }, then it won't renew. There is no refund for the current period.${
+              }. After that, it stops and you won't be charged again. We don't refund the days already paid for.${
                 scheduled?.can_cancel
-                  ? ` The scheduled change to ${scheduled.plan.name} is cancelled too.`
+                  ? ` Your planned switch to ${scheduled.plan.name} is cancelled too.`
                   : ""
               }`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy === "cancel"}>
-              Keep it
+              Keep It
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
@@ -438,7 +432,7 @@ export default function Billing({
               }}
             >
               {busy === "cancel" && <Spinner className="size-4" />}
-              Cancel plan
+              Cancel Plan
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

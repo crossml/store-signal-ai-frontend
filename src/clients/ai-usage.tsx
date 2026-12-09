@@ -137,26 +137,26 @@ export default function AIUsage({
         ? ""
         : credits.has_quota
           ? "AI is replying normally"
-          : "No AI balance left: the AI has stopped replying",
+          : "No balance left: the AI has stopped replying",
       danger: credits && !credits.has_quota,
     },
     {
       label: "Plan Cycle",
-      value: credits?.plan?.name ?? "No active plan",
+      value: credits?.plan?.name ?? "No Active Plan",
       note:
         credits?.start_date && credits.end_date
           ? `${formatDate(credits.start_date)} – ${formatDate(credits.end_date)}${
               daysLeft !== null ? `, renews in ${daysLeft} days` : ""
             }`
           : "No plan month is running",
-      link: { href: "/settings/billing", label: "Manage plan" },
+      link: { href: "/settings/billing", label: "Manage Plan" },
     },
     {
       label: "Plan Allowance",
       value: credits?.monthly_credits
         ? `${money(credits.monthly_credits)} / month`
         : "–",
-      note: "Added to your AI balance each plan month",
+      note: "Added to your balance each plan month",
     },
     {
       label: "Balance Used",
@@ -220,7 +220,7 @@ export default function AIUsage({
           <CardTitle>Where The Balance Went</CardTitle>
           <CardDescription>
             Cost by capability in this period, largest first. Open a group to
-            see its features. Billed AI calls are charged from your AI balance;
+            see its features. Billed AI calls are charged from your balance;
             chat analysis is free.
           </CardDescription>
         </CardHeader>

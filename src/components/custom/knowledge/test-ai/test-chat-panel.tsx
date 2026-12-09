@@ -90,7 +90,7 @@ function CreditChip() {
   return (
     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
       <IconCoin className="size-3.5" />
-      Charged from your AI balance
+      Charged from your balance
     </span>
   );
 }

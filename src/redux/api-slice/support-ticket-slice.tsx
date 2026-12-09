@@ -1302,7 +1302,7 @@ export const CopilotActionRun = createAsyncThunk<
       // The refusal means the ticket moved on (resolved, already running).
       thunkAPI.dispatch(FetchCopilotConversation({ storeCode, ticketId }));
     } else if (response?.status === 429) {
-      toast.error("No AI balance left", {
+      toast.error("No balance left", {
         description: "Ask an admin to add balance to use Copilot.",
       });
     } else {

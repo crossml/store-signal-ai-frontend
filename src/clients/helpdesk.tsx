@@ -1228,7 +1228,7 @@ function ConversationPanel({
         className="h-9 min-w-0 px-3 @md/composer:px-3.5"
         onClick={() => onSend(noteMode ? "note" : effectiveSendMode)}
         disabled={composerDisabled || !canSend}
-        title={sendCostsCredit ? "Charged from your AI balance" : undefined}
+        title={sendCostsCredit ? "Charged from your balance" : undefined}
       >
         {isSending ? (
           <Spinner className="size-4" />
@@ -1285,7 +1285,7 @@ function ConversationPanel({
                   <span className="block text-sm">{option.label}</span>
                   {option.credit ? (
                     <span className="block text-xs text-destructive">
-                      Uses AI balance
+                      Uses Balance
                     </span>
                   ) : null}
                 </span>
@@ -1679,7 +1679,7 @@ function ConversationPanel({
                           : "Translate"}
                       </span>
                       <span className="hidden text-xs font-normal text-destructive @md/composer:inline">
-                        Uses AI balance
+                        Uses Balance
                       </span>
                     </Button>,
                   )}
