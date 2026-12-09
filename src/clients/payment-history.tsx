@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ColumnDef, PaginationState } from "@tanstack/react-table";
 import {
   IconDownload,
+  IconExternalLink,
   IconInfoCircle,
   IconRefresh,
   IconSearch,
@@ -247,12 +248,22 @@ export default function PaymentHistoryClient({
         meta: { cellClassName: "text-right" },
         cell: ({ row }) => {
           const payment = row.original;
-          // Shopify bills these on the merchant's own Shopify invoice.
+          // Shopify bills these on the merchant's own Shopify invoice: open
+          // the shop's billing page, where the bill's PDF is downloaded.
           if (payment.provider === "shopify") {
-            return (
-              <span className="text-xs text-muted-foreground">
-                On your Shopify bill
-              </span>
+            return payment.billing_url ? (
+              <Button variant="ghost" size="sm" asChild>
+                <a
+                  href={payment.billing_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <IconExternalLink className="size-4" />
+                  View in Shopify billing
+                </a>
+              </Button>
+            ) : (
+              <span className="text-muted-foreground">–</span>
             );
           }
           if (payment.status === "paid") {

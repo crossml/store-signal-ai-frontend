@@ -271,8 +271,12 @@ export function PlanSummaryCard({
         : attention.reason === "expiry"
           ? "Renew plan"
           : "Manage plan";
+  // Level 1 is always the red outline (its red text needs a light button);
+  // a calm trial or no plan gets the solid brand button.
   const variant =
-    attention.level >= 2 || noPlan || onTrial ? "default" : "outline";
+    attention.level >= 2 || (attention.level === 0 && (noPlan || onTrial))
+      ? "default"
+      : "outline";
 
   return (
     <section

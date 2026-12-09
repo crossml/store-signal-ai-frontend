@@ -35,6 +35,7 @@ export type UpdateWidgetCustomizationPayload = {
   quick_links?: WidgetQuickLink[];
   ai_disclaimer_title?: string | null;
   ai_disclaimer_description?: string | null;
+  is_chat_suggestions_enabled?: boolean;
 };
 
 export type WidgetCustomizationDataResponse = {
@@ -50,6 +51,7 @@ export type WidgetCustomizationDataResponse = {
   quick_links: WidgetQuickLink[];
   ai_disclaimer_title?: string | null;
   ai_disclaimer_description?: string | null;
+  is_chat_suggestions_enabled?: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -176,6 +178,13 @@ export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
         formData.append(
           "ai_disclaimer_description",
           payload.ai_disclaimer_description ?? "",
+        );
+      }
+
+      if (payload.is_chat_suggestions_enabled !== undefined) {
+        formData.append(
+          "is_chat_suggestions_enabled",
+          String(payload.is_chat_suggestions_enabled),
         );
       }
 

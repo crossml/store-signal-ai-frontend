@@ -121,6 +121,8 @@ export type BillingPayment = {
   error_message: string;
   /** Set once paid, e.g. "SS/2026-27/00001". */
   invoice_number: string | null;
+  /** Shopify rows: the shop's Settings > Billing page, where Shopify's bill is. */
+  billing_url?: string;
   /** Whether a retry can be offered (a failed yearly plan or top-up). */
   can_retry: boolean;
   /** Short line when the gateway sent the money back (Razorpay rows). */
