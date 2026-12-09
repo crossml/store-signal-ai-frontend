@@ -37,8 +37,7 @@ const SHOWN_LABELS = 2;
 
 /**
  * A button that opens a list of checkboxes. The button shows the first two
- * chosen labels and "+N" for the rest; the list has "N Chosen" and Clear on
- * top. Used for knowledge categories, the live chat assignee filter and the
+ * chosen labels and "+N" for the rest; the list has Clear on top. Used for knowledge categories, the live chat assignee filter and the
  * order status filters.
  */
 export function CheckboxMultiSelect({
@@ -55,7 +54,6 @@ export function CheckboxMultiSelect({
   ariaLabel,
   className,
   allOption,
-  showCount = true,
 }: {
   options: readonly CheckboxOption[];
   value: string[];
@@ -75,8 +73,6 @@ export function CheckboxMultiSelect({
   className?: string;
   /** While it is checked, every option shows as chosen. */
   allOption?: AllOption;
-  /** Off to hide the "N Chosen" text above the list. */
-  showCount?: boolean;
 }) {
   // With the "all" row checked, every option counts as chosen.
   const chosen = useMemo(
@@ -157,13 +153,7 @@ export function CheckboxMultiSelect({
             label={searchPlaceholder}
           />
         )}
-        <div className="flex items-center justify-between px-1.5 text-xs">
-          <span className="text-muted-foreground">
-            {showCount &&
-              (selected.length === 0
-                ? "None chosen"
-                : `${selected.length} Chosen`)}
-          </span>
+        <div className="flex items-center justify-end px-1.5 text-xs">
           <button
             type="button"
             disabled={selected.length === 0}

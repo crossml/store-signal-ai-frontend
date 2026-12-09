@@ -54,7 +54,6 @@ export function StoreAccessField({
               }
             : undefined
         }
-        showCount={false}
         placeholder="Choose Stores"
         emptyMessage="No stores found."
         searchable={options.length > 6}
