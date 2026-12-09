@@ -120,12 +120,12 @@ export default function ChangePlanDialog({
   } else if (choice.current_ends_on && currentPlanName) {
     notes.push({
       text: choice.starts_today
-        ? `Your ${currentPlanName} plan stops today. Credits you haven't used stay in your balance.`
+        ? `Your ${currentPlanName} plan stops today. Your unused AI balance stays.`
         : `You keep ${currentPlanName} until ${formatDate(choice.current_ends_on)}. Then ${plan.name} starts.`,
     });
   }
   if (choice.free_credits_end) {
-    notes.push({ text: "Your free credits end when this plan starts." });
+    notes.push({ text: "Your free balance ends when this plan starts." });
   }
   if (!onShopify && !yearly && payToday === 0) {
     notes.push({
@@ -135,14 +135,14 @@ export default function ChangePlanDialog({
   if (onShopify && !choice.starts_today) {
     // A downgrade (or keeping the plan): approved now, billed when it starts.
     notes.push({
-      text: `Nothing is charged today. Shopify bills ${formatMoney(choice.amount, currency)} on your Shopify invoice from ${startsWhen}, and the credits come then.`,
+      text: `Nothing is charged today. Shopify bills ${formatMoney(choice.amount, currency)} on your Shopify invoice from ${startsWhen}, and your AI balance is topped up then.`,
     });
   } else if (onShopify) {
     // Shopify bills it on the merchant's Shopify invoice. Replacing an
     // approved Shopify plan, it charges only the difference for the rest of
     // that plan's period (the backend says when).
     notes.push({
-      text: `Billed on your Shopify invoice${choice.shopify_prorates ? ". Shopify charges only the difference for the rest of your current plan's period" : ""}. Credits are added as soon as you approve it on Shopify.`,
+      text: `Billed on your Shopify invoice${choice.shopify_prorates ? ". Shopify charges only the difference for the rest of your current plan's period" : ""}. Your AI balance is topped up as soon as you approve it on Shopify.`,
     });
   }
   // What stops being available (nothing is deleted).
@@ -150,8 +150,8 @@ export default function ChangePlanDialog({
   notes.push({
     text: yearly
       ? onShopify
-        ? "Renews every year. Credits are added every month."
-        : "Paid once. Credits are added every month for 12 months, and we email you before the year ends."
+        ? "Renews every year. Your AI balance is topped up every month."
+        : "Paid once. Your AI balance is topped up every month for 12 months, and we email you before the year ends."
       : "Renews every month. You can turn off auto-renew at any time.",
   });
 
@@ -187,9 +187,9 @@ export default function ChangePlanDialog({
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
             <dt className="text-muted-foreground">Starts</dt>
             <dd className="text-right">{startsWhen}</dd>
-            <dt className="text-muted-foreground">AI credits</dt>
+            <dt className="text-muted-foreground">AI balance</dt>
             <dd className="text-right tabular-nums">
-              {plan.monthly_credits.toLocaleString()} every month
+              {formatMoney(plan.monthly_credits, currency)} added every month
             </dd>
             <dt className="text-muted-foreground">Price</dt>
             <dd className="text-right tabular-nums">

@@ -55,11 +55,11 @@ export function buildPortalTourSteps(
   if (billing) {
     jobs.push({
       id: "billing",
-      title: "Plan and credits",
-      body: "Your plan gives you monthly AI credits; AI replies use them.",
+      title: "Plan and AI balance",
+      body: "Your plan adds to your AI balance every month; AI replies use it.",
       tips: [
-        "Choose or change your plan here; “Buy credits” tops up. Paid credits carry forward.",
-        "Out of credits, the AI stops replying.",
+        "Choose or change your plan here; “Add balance” tops up. Unused balance carries forward.",
+        "With no AI balance left, the AI stops replying.",
       ],
       targets: ["billing-change-plan", "billing-buy-credits"],
       optional: true,

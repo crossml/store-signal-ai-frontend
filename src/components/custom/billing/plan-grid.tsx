@@ -72,6 +72,12 @@ export default function PlanGrid({
 }) {
   const saving = bestYearlySaving(plans);
   const shown = plans.filter((plan) => plan.choices?.[cycle]);
+  // "Recommended" only helps a store picking its first plan; once it pays
+  // for one (either cycle), only its current card stands out.
+  const onPaidPlan = plans.some(
+    (plan) =>
+      plan.choices?.monthly?.is_current || plan.choices?.yearly?.is_current,
+  );
 
   return (
     <section id="plans" className="flex scroll-mt-4 flex-col gap-4">
@@ -122,7 +128,7 @@ export default function PlanGrid({
             choice.action === "upgrade" || choice.action === "subscribe";
           const locked =
             choice.action === "current" || choice.action === "unavailable";
-          const popular = plan.code === POPULAR_PLAN_CODE && !choice.is_current;
+          const popular = plan.code === POPULAR_PLAN_CODE && !onPaidPlan;
           const custom = choice.action === "contact";
           return (
             <div

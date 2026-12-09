@@ -282,8 +282,8 @@ export const fetchTopUpPacks = createAsyncThunk(
       });
       return response.data.data as TopUpPack[];
     } catch (error) {
-      const message = errorMessage(error, "Couldn't fetch credit packs.");
-      toast.error("Couldn't fetch credit packs.", { description: message });
+      const message = errorMessage(error, "Couldn't fetch top-up options.");
+      toast.error("Couldn't fetch top-up options.", { description: message });
       return thunkAPI.rejectWithValue(message);
     }
   },
