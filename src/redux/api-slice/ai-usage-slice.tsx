@@ -96,6 +96,8 @@ export type CreditStatus = {
   is_free: boolean | null;
   start_date: string | null;
   end_date: string | null;
+  /** ISO code of the plan currency ("INR", "USD"); one credit is one unit. */
+  currency: string;
 };
 
 /** Credits charged over the selected range. */
@@ -135,13 +137,11 @@ export const fetchCreditStatus = createAsyncThunk(
       const response = isAxiosError(error) ? error.response : undefined;
       const data = response?.data;
 
-      toast.error("Couldn't fetch AI credit status.", {
+      toast.error("Couldn't fetch AI balance.", {
         description: data?.message || "Please try again later.",
       });
 
-      return thunkAPI.rejectWithValue(
-        data || "Couldn't fetch AI credit status.",
-      );
+      return thunkAPI.rejectWithValue(data || "Couldn't fetch AI balance.");
     }
   },
 );
@@ -160,13 +160,11 @@ export const fetchAIUsageCreditSummary = createAsyncThunk(
       const response = isAxiosError(error) ? error.response : undefined;
       const data = response?.data;
 
-      toast.error("Couldn't fetch AI credits used.", {
+      toast.error("Couldn't fetch AI usage cost.", {
         description: data?.message || "Please try again later.",
       });
 
-      return thunkAPI.rejectWithValue(
-        data || "Couldn't fetch AI credits used.",
-      );
+      return thunkAPI.rejectWithValue(data || "Couldn't fetch AI usage cost.");
     }
   },
 );
@@ -185,12 +183,12 @@ export const fetchAIUsageCreditDaily = createAsyncThunk(
       const response = isAxiosError(error) ? error.response : undefined;
       const data = response?.data;
 
-      toast.error("Couldn't fetch daily AI credits.", {
+      toast.error("Couldn't fetch daily AI usage cost.", {
         description: data?.message || "Please try again later.",
       });
 
       return thunkAPI.rejectWithValue(
-        data || "Couldn't fetch daily AI credits.",
+        data || "Couldn't fetch daily AI usage cost.",
       );
     }
   },
@@ -210,12 +208,12 @@ export const fetchAIUsageByFeature = createAsyncThunk(
       const response = isAxiosError(error) ? error.response : undefined;
       const data = response?.data;
 
-      toast.error("Couldn't fetch AI credits by feature.", {
+      toast.error("Couldn't fetch AI usage cost by feature.", {
         description: data?.message || "Please try again later.",
       });
 
       return thunkAPI.rejectWithValue(
-        data || "Couldn't fetch AI credits by feature.",
+        data || "Couldn't fetch AI usage cost by feature.",
       );
     }
   },

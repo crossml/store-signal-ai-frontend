@@ -12,27 +12,24 @@ export type Cycle = "monthly" | "yearly";
 export const formatDate = (value: string) =>
   format(parseISO(value), "d MMM yyyy");
 
-/** "₹2,500" style amount in the payment's own currency. */
 /**
- * Credits for display; cents show since a chat resolution costs 0.40. The
- * API sends balances as decimal strings ("100000.00"), so it is read as a
- * number first.
+ * "₹2,500" or "$0.40" style amount in the given currency. Whole amounts drop
+ * the cents; others always show two, since a chat resolution costs 0.40.
+ * The API sends balances as decimal strings ("100000.00"), so it is read as
+ * a number first.
  */
-export const formatCredits = (value: number | string) =>
-  Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 });
-
 export const formatMoney = (amount: string | number, currency = "INR") =>
   new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency,
     maximumFractionDigits: 2,
-    minimumFractionDigits: 0,
+    minimumFractionDigits: Number.isInteger(Number(amount)) ? 0 : 2,
   }).format(Number(amount));
 
 /** What a payment was for, in words. */
 export function paymentLabel(payment: BillingPayment) {
   if (payment.purpose === "top_up") {
-    return `${(payment.credits ?? 0).toLocaleString()} AI credits`;
+    return "AI balance top-up";
   }
   const cycle = payment.purpose === "yearly_plan" ? "yearly" : "monthly";
   return `${payment.plan_name ?? "Plan"} plan, ${cycle}`;

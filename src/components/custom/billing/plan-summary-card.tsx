@@ -4,8 +4,8 @@ import Link from "next/link";
 import { IconArrowRight, IconSparkles } from "@tabler/icons-react";
 
 import {
-  formatCredits,
   formatDate,
+  formatMoney,
 } from "@/components/custom/billing/billing-format";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -233,25 +233,25 @@ export function PlanSummaryCard({
   const endDate = endsOn ? formatDate(endsOn) : null;
   const creditsText =
     monthly > 0
-      ? `${formatCredits(balance)} of ${formatCredits(monthly)}`
-      : formatCredits(balance);
+      ? `${formatMoney(balance, credits.currency)} of ${formatMoney(monthly, credits.currency)}`
+      : formatMoney(balance, credits.currency);
   let lead: string | null = null;
   let facts: (string | null)[];
   if (noPlan) {
     lead = "Your AI is paused.";
     facts = ["Choose a plan to start answering customers again."];
   } else if (attention.reason === "credits") {
-    lead = `Only ${attention.credits_left_percent}% of AI credits left`;
+    lead = `Only ${attention.credits_left_percent}% of AI balance left`;
     facts = [
       creditsText,
       endDate && `${renews ? "Renews" : "Ends"} ${endDate}`,
     ];
   } else if (days !== null && (onTrial || attention.reason === "expiry")) {
     lead = `${onTrial ? "Trial" : "Plan"} ends ${inDays(days)}${endDate ? `, ${endDate}` : ""}`;
-    facts = [`${creditsText} AI credits left`];
+    facts = [`${creditsText} AI balance left`];
   } else {
     facts = [
-      `${creditsText} AI credits left`,
+      `${creditsText} AI balance left`,
       endDate && `${renews ? "Renews" : "Ends"} ${endDate}`,
     ];
   }
@@ -267,7 +267,7 @@ export function PlanSummaryCard({
     noPlan || onTrial
       ? "Choose a plan"
       : attention.reason === "credits"
-        ? "Buy credits"
+        ? "Add balance"
         : attention.reason === "expiry"
           ? "Renew plan"
           : "Manage plan";
