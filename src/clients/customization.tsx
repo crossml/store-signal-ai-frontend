@@ -14,12 +14,15 @@ import {
   UpdateWidgetCustomization,
   UpdateWidgetCustomizationWithImage,
   type AiDisclaimer,
+  type DisplayStyle,
+  type LauncherPosition,
   type UpdateWidgetCustomizationPayload,
   type WidgetCustomizationDataResponse,
   type WidgetQuickAction,
   type WidgetQuickLink,
 } from "@/redux/api-slice/customization-slice";
 import { darken, getReadableText, mix, normalizeHex } from "@/lib/color";
+import { LAUNCHER_ICON_TYPES } from "@/lib/config";
 import { isValidUrl, normalizeUrl } from "@/lib/url";
 import { richTextLength, trimRichText } from "@/lib/rich-text";
 import {
@@ -37,6 +40,15 @@ import CustomizationBranding from "@/components/custom/customization-branding";
 import CustomizationAiInfo from "@/components/custom/customization-ai-info";
 import CustomizationChatSuggestions from "@/components/custom/customization-chat-suggestions";
 import CustomizationQuickLinks from "@/components/custom/customization-quick-links";
+import CustomizationLauncher, {
+  DEFAULT_LAUNCHER_DISPLAY,
+  DEFAULT_LAUNCHER_POSITION,
+  LAUNCHER_TEXT_LIMITS,
+} from "@/components/custom/customization-launcher";
+import CustomizationThinking, {
+  DEFAULT_THINKING_DISPLAY,
+  THINKING_TEXT_LIMITS,
+} from "@/components/custom/customization-thinking";
 import { PreviewModalButton } from "@/components/custom/preview-modal-button";
 import { UnsavedChangesDialog } from "@/components/custom/unsaved-changes-dialog";
 import CustomizationLivePreview from "@/components/custom/customization-live-preview";
@@ -51,6 +63,9 @@ const DEFAULT_SECONDARY = "#f3f4f6";
 const DEFAULT_TERTIARY = "#dfe6e9";
 const DEFAULT_WELCOME = "What are you shopping for today?";
 const DEFAULT_GREETING = "Hi there! How can I help you today?";
+
+/** The saved texts, or one empty box to start from when there are none. */
+const toTextRows = (texts: string[] = []) => (texts.length ? [...texts] : [""]);
 
 type CustomizationFormValues = {
   welcome_message: string;
@@ -159,6 +174,17 @@ const customizationErrorsFromZod = (values: CustomizationFormValues) => {
   return { errors, rowErrors };
 };
 
+/** The error for a list of texts with none filled in, or one longer than
+ *  allowed; the backend's messages (core/validators.py validate_text_list). */
+const textListError = (texts: string[], label: string, max: number) => {
+  if (!texts.some((text) => text.trim())) {
+    return `Add at least one ${label} text.`;
+  }
+  return texts.some((text) => text.trim().length > max)
+    ? `Each ${label} text must be at most ${max} characters.`
+    : undefined;
+};
+
 export default function Customization() {
   const dispatch = useAppDispatch();
   const storeCode = useAppSelector(
@@ -193,6 +219,23 @@ export default function Customization() {
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const logoObjectUrlRef = useRef<string | null>(null);
 
+  const [launcherPosition, setLauncherPosition] = useState<LauncherPosition>(
+    DEFAULT_LAUNCHER_POSITION,
+  );
+  const [launcherDisplay, setLauncherDisplay] = useState<DisplayStyle>(
+    DEFAULT_LAUNCHER_DISPLAY,
+  );
+  const [launcherMobileDisplay, setLauncherMobileDisplay] =
+    useState<DisplayStyle>(DEFAULT_LAUNCHER_DISPLAY);
+  const [launcherTexts, setLauncherTexts] = useState<string[]>(toTextRows());
+  const [launcherIconUrl, setLauncherIconUrl] = useState<string | null>(null);
+  const [launcherIconFile, setLauncherIconFile] = useState<File | null>(null);
+  const launcherIconObjectUrlRef = useRef<string | null>(null);
+  const [thinkingDisplay, setThinkingDisplay] = useState<DisplayStyle>(
+    DEFAULT_THINKING_DISPLAY,
+  );
+  const [thinkingTexts, setThinkingTexts] = useState<string[]>(toTextRows());
+
   const [actionButtons, setActionButtons] = useState<ActionButton[]>([]);
   const [quickLinks, setQuickLinks] = useState<QuickLinkItem[]>([]);
   const [aiDisclaimer, setAiDisclaimer] = useState<AiDisclaimer | null>(null);
@@ -209,6 +252,13 @@ export default function Customization() {
     welcomeMessage,
     greetingMessage,
     logoUrl,
+    launcherPosition,
+    launcherDisplay,
+    launcherMobileDisplay,
+    launcherTexts,
+    launcherIconUrl,
+    thinkingDisplay,
+    thinkingTexts,
     actionButtons,
     quickLinks,
     aiDisclaimer,
@@ -230,6 +280,19 @@ export default function Customization() {
     validate: (values) => {
       const { errors, rowErrors } = customizationErrorsFromZod(values);
       setQuickLinkRowErrors(rowErrors);
+      // The texts live outside formik; an over-long one stops the save.
+      const launcherTextsError = textListError(
+        launcherTexts,
+        "button",
+        LAUNCHER_TEXT_LIMITS.max,
+      );
+      if (launcherTextsError) errors.launcher_texts = launcherTextsError;
+      const thinkingTextsError = textListError(
+        thinkingTexts,
+        "thinking",
+        THINKING_TEXT_LIMITS.max,
+      );
+      if (thinkingTextsError) errors.thinking_texts = thinkingTextsError;
       return errors;
     },
     onSubmit: async (values) => {
@@ -264,21 +327,36 @@ export default function Customization() {
         quick_actions: quickActions,
         quick_links: quickLinksPayload,
         is_chat_suggestions_enabled: chatSuggestionsEnabled,
+        launcher_position: launcherPosition,
+        launcher_display: launcherDisplay,
+        launcher_mobile_display: launcherMobileDisplay,
+        launcher_texts: launcherTexts
+          .map((text) => text.trim())
+          .filter(Boolean),
+        thinking_display: thinkingDisplay,
+        thinking_texts: thinkingTexts
+          .map((text) => text.trim())
+          .filter(Boolean),
       };
+      // A removed image is cleared; a kept one is left out of the request.
+      if (!logoUrl) payload.logo = null;
+      if (!launcherIconUrl) payload.launcher_icon = null;
 
       setSavingAll(true);
       formik.setErrors({});
       setQuickLinkRowErrors([]);
       try {
         let result;
-        if (logoFile) {
+        if (logoFile || launcherIconFile) {
           result = await dispatch(
-            UpdateWidgetCustomizationWithImage({ storeId, payload, logoFile }),
+            UpdateWidgetCustomizationWithImage({
+              storeId,
+              payload,
+              logoFile,
+              launcherIconFile,
+            }),
           );
         } else {
-          if (!logoUrl) {
-            payload.logo = null;
-          }
           result = await dispatch(
             UpdateWidgetCustomization({ storeId, payload }),
           );
@@ -344,9 +422,18 @@ export default function Customization() {
     }
   };
 
+  const revokeLauncherIconObjectUrl = () => {
+    if (launcherIconObjectUrlRef.current) {
+      URL.revokeObjectURL(launcherIconObjectUrlRef.current);
+      launcherIconObjectUrlRef.current = null;
+    }
+  };
+
   const populate = (data: WidgetCustomizationDataResponse | null) => {
     revokeLogoObjectUrl();
     setLogoFile(null);
+    revokeLauncherIconObjectUrl();
+    setLauncherIconFile(null);
     setSavedSnapshot(null);
 
     if (!data) {
@@ -356,6 +443,13 @@ export default function Customization() {
       setWelcomeMessage(DEFAULT_WELCOME);
       setGreetingMessage(DEFAULT_GREETING);
       setLogoUrl(null);
+      setLauncherPosition(DEFAULT_LAUNCHER_POSITION);
+      setLauncherDisplay(DEFAULT_LAUNCHER_DISPLAY);
+      setLauncherMobileDisplay(DEFAULT_LAUNCHER_DISPLAY);
+      setLauncherTexts(toTextRows());
+      setLauncherIconUrl(null);
+      setThinkingDisplay(DEFAULT_THINKING_DISPLAY);
+      setThinkingTexts(toTextRows());
       setActionButtons([]);
       setQuickLinks([]);
       setAiDisclaimer(null);
@@ -393,6 +487,15 @@ export default function Customization() {
     setWelcomeMessage(nextWelcome);
     setGreetingMessage(nextGreeting);
     setLogoUrl(data.logo?.trim() ? data.logo : null);
+    setLauncherPosition(data.launcher_position ?? DEFAULT_LAUNCHER_POSITION);
+    setLauncherDisplay(data.launcher_display ?? DEFAULT_LAUNCHER_DISPLAY);
+    setLauncherMobileDisplay(
+      data.launcher_mobile_display ?? DEFAULT_LAUNCHER_DISPLAY,
+    );
+    setLauncherTexts(toTextRows(data.launcher_texts));
+    setLauncherIconUrl(data.launcher_icon?.trim() ? data.launcher_icon : null);
+    setThinkingDisplay(data.thinking_display ?? DEFAULT_THINKING_DISPLAY);
+    setThinkingTexts(toTextRows(data.thinking_texts));
     setActionButtons(nextActionButtons);
     setQuickLinks(nextQuickLinks);
     setAiDisclaimer(
@@ -433,8 +536,14 @@ export default function Customization() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch, storeId]);
 
-  // Revoke any outstanding object URL on unmount.
-  useEffect(() => () => revokeLogoObjectUrl(), []);
+  // Revoke any outstanding object URLs on unmount.
+  useEffect(
+    () => () => {
+      revokeLogoObjectUrl();
+      revokeLauncherIconObjectUrl();
+    },
+    [],
+  );
 
   const themeVars = useMemo(() => {
     const primary = normalizeHex(themeColor) ?? DEFAULT_PRIMARY;
@@ -592,6 +701,51 @@ export default function Customization() {
     setLogoUrl(null);
   };
 
+  const handleLauncherIconUpload = (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    if (!LAUNCHER_ICON_TYPES.includes(file.type)) {
+      toast.error("Invalid file", {
+        description: "Please upload a valid image (PNG, JPG, SVG, WEBP).",
+      });
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("Image too large", {
+        description: "Please upload an image smaller than 2MB.",
+      });
+      return;
+    }
+
+    revokeLauncherIconObjectUrl();
+    const objectUrl = URL.createObjectURL(file);
+    launcherIconObjectUrlRef.current = objectUrl;
+    setLauncherIconFile(file);
+    setLauncherIconUrl(objectUrl);
+    clearFieldError("launcher_icon");
+  };
+
+  const removeLauncherIcon = () => {
+    revokeLauncherIconObjectUrl();
+    setLauncherIconFile(null);
+    setLauncherIconUrl(null);
+    clearFieldError("launcher_icon");
+  };
+
+  const handleLauncherTextsChange = (texts: string[]) => {
+    setLauncherTexts(texts);
+    clearFieldError("launcher_texts");
+  };
+
+  const handleThinkingTextsChange = (texts: string[]) => {
+    setThinkingTexts(texts);
+    clearFieldError("thinking_texts");
+  };
+
   const previewProps = {
     storeLabel,
     logoUrl,
@@ -663,6 +817,40 @@ export default function Customization() {
           enabled={chatSuggestionsEnabled}
           onChange={setChatSuggestionsEnabled}
           primaryColor={themeColor}
+        />
+        <CustomizationLauncher
+          fieldErrors={fieldErrors}
+          position={launcherPosition}
+          display={launcherDisplay}
+          mobileDisplay={launcherMobileDisplay}
+          texts={launcherTexts}
+          iconUrl={launcherIconUrl}
+          themeColor={themeColor}
+          onPositionChange={(value) => {
+            setLauncherPosition(value);
+            clearFieldError("launcher_position");
+          }}
+          onDisplayChange={(value) => {
+            setLauncherDisplay(value);
+            clearFieldError("launcher_display");
+          }}
+          onMobileDisplayChange={(value) => {
+            setLauncherMobileDisplay(value);
+            clearFieldError("launcher_mobile_display");
+          }}
+          onTextsChange={handleLauncherTextsChange}
+          onIconUpload={handleLauncherIconUpload}
+          onRemoveIcon={removeLauncherIcon}
+        />
+        <CustomizationThinking
+          fieldErrors={fieldErrors}
+          display={thinkingDisplay}
+          texts={thinkingTexts}
+          onDisplayChange={(value) => {
+            setThinkingDisplay(value);
+            clearFieldError("thinking_display");
+          }}
+          onTextsChange={handleThinkingTextsChange}
         />
         <CustomizationAiInfo
           value={aiDisclaimer}

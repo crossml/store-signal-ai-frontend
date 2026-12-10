@@ -753,6 +753,8 @@ export type ThreadResolution = {
   query: string;
   /** The workflow that answered, e.g. "order_status". */
   resolution_type: string;
+  /** That workflow's display name; null when none matches. */
+  workflow_name: string | null;
   outcome:
     | "answer"
     | "action_done"

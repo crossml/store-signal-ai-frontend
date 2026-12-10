@@ -22,23 +22,27 @@ export const PLAN_FEATURE_LABELS: Record<PlanFeature, string> = {
   staff_roles: "Staff roles",
   email_channel: "The email channel",
   social_ai: "Social AI",
+  whatsapp: "WhatsApp messaging",
 };
 
 /**
  * Shows its page only when the selected store's plan includes `feature`; otherwise
  * the "upgrade required" page. Django refuses the page's calls anyway; this
- * avoids a screen whose every call fails.
+ * avoids a screen whose every call fails. `footer` goes under the upgrade
+ * page's plan pill.
  */
 export function PlanGate({
   feature,
+  footer,
   children,
 }: {
   feature: PlanFeature;
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const included = usePlanFeature(feature);
   if (included) return <>{children}</>;
-  return <UpgradeRequired feature={feature} />;
+  return <UpgradeRequired feature={feature} footer={footer} />;
 }
 
 /**
@@ -48,14 +52,17 @@ export function PlanGate({
  * deleted; the data waits for an upgrade.
  *
  * `compact` fits it inside a side panel or tab: smaller, and no Go Back
- * button since the page around it stays.
+ * button since the page around it stays. `footer` goes under the plan pill,
+ * e.g. what is still connected and can be disconnected.
  */
 export function UpgradeRequired({
   feature,
   compact = false,
+  footer,
 }: {
   feature: PlanFeature;
   compact?: boolean;
+  footer?: React.ReactNode;
 }) {
   const router = useRouter();
   const { data: session } = useSession();
@@ -171,6 +178,8 @@ export function UpgradeRequired({
             {planName ?? "No active plan"}
           </Badge>
         </div>
+
+        {footer}
       </div>
     </div>
   );

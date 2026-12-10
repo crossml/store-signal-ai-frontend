@@ -42,7 +42,8 @@ export type PlanFeature =
   | "sla_policies"
   | "staff_roles"
   | "email_channel"
-  | "social_ai";
+  | "social_ai"
+  | "whatsapp";
 
 /** What the company's plan includes, as Django sent it (Django enforces it). */
 export type PlanFeatureMap = Partial<Record<PlanFeature, boolean>>;
