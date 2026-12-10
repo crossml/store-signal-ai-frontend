@@ -390,6 +390,35 @@ export const FetchSupportTickets = createAsyncThunk<
   },
 );
 
+// The list tabs' counts alone, for changes the screen only learns of from the
+// ticket socket (a customer reply reopening a ticket). The list endpoint
+// counts every status under the list's other filters, so the same request is
+// made for one row and only the counts are kept. No error toast: this runs in
+// the background and the tabs keep their last counts when it fails.
+export const FetchSupportTicketStatusCounts = createAsyncThunk<
+  SupportTicketStatusCounts,
+  { storeCode: string; filters: SupportTicketFilters }
+>(
+  "FetchSupportTicketStatusCounts",
+  async ({ storeCode, filters }, thunkAPI) => {
+    try {
+      const filteration = Object.entries(filters)
+        .map(([key, value]) => `&${key}=${value}`)
+        .join("");
+
+      const response = await axiosInstance.get(
+        `${ENDPOINTS.fetchSupportTickets()}?store_code=${storeCode}&page=1&page_size=1${filteration}`,
+      );
+      return response.data.data.status_counts;
+    } catch (error) {
+      const response = isAxiosError(error) ? error.response : undefined;
+      return thunkAPI.rejectWithValue(
+        response?.data || "Couldn't fetch the ticket status counts.",
+      );
+    }
+  },
+);
+
 // The left panel's counts. No error toast: this runs in the background and
 // the panel simply shows no numbers when it fails.
 export const FetchSupportTicketFilterCounts = createAsyncThunk<
@@ -1657,6 +1686,10 @@ const SupportTicketsSlice = createSlice({
         state.FetchSupportTicketsState.FetchSupportTicketsIsError =
           action.payload;
         state.FetchSupportTicketsState.FetchSupportTicketsIsSuccess = false;
+      })
+      .addCase(FetchSupportTicketStatusCounts.fulfilled, (state, action) => {
+        state.FetchSupportTicketsState.FetchSupportTicketsListData.status_counts =
+          action.payload;
       })
       .addCase(FetchSupportTicketDetails.pending, (state) => {
         state.FetchSupportTicketDetailsState.FetchSupportTicketDetailsIsLoading = true;
