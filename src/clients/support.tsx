@@ -1050,12 +1050,11 @@ const useNotificationSound = (soundUrl: string = "/notification_sound.mp3") => {
 };
 
 /**
- * chat_thread.id is a uuid. The API sends it as a 43-character token instead
- * when IDs are encrypted (src/lib/id-cipher.ts), while socket events still
- * carry the plain uuid. Anything else cannot be a thread.
+ * chat_thread.id is a uuid. The API sends it as a token instead when IDs are
+ * encrypted (src/lib/id-cipher.ts), while socket events still carry the plain
+ * uuid. Both are URL-safe characters only; anything else cannot be a thread.
  */
-const THREAD_ID_PATTERN =
-  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[A-Za-z0-9_-]{43})$/i;
+const THREAD_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 export default function Support() {
   const dispatch = useAppDispatch();

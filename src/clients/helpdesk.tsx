@@ -464,10 +464,11 @@ const STATUS_TRANSITIONS: Record<SupportTicketStatus, SupportTicketStatus[]> = {
 };
 
 /**
- * A ticket's ID as it may appear in `?ticket=`: its token (22 URL-safe
- * characters, src/lib/id-cipher.ts). Anything else cannot name a ticket.
+ * A ticket's ID as it may appear in `?ticket=`: its token (URL-safe
+ * characters, src/lib/id-cipher.ts) or the plain ID of an older link.
+ * Anything else cannot name a ticket.
  */
-const TICKET_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
+const TICKET_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 /** Marks an optimistic message: server ids are tokens, never this. */
 const TEMP_MESSAGE_PREFIX = "temp-";

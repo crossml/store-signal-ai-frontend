@@ -4,7 +4,6 @@ import { getToken } from "next-auth/jwt";
 
 import { isSignedOutRoute } from "@/lib/auth-routes";
 import { isDisabledRoute } from "@/lib/disabled-routes";
-import { resolveEncryptedIds } from "@/lib/id-cipher";
 
 // Next.js 16 renamed Middleware → Proxy (see node_modules/next/dist/docs/.../proxy.md).
 // Proxy runs on the Node.js runtime and is meant for FAST, optimistic checks —
@@ -64,21 +63,6 @@ export async function proxy(req: NextRequest) {
   // Switched-off screens can't be opened by typing the URL either.
   if (isDisabledRoute(pathname)) {
     return NextResponse.redirect(new URL("/", req.url));
-  }
-
-  // No raw database ID in the address bar (src/lib/id-cipher.ts): a plain ID
-  // is redirected to its encrypted token, and a token that does not decrypt
-  // renders not-found. Pages take a valid token as it is: the API reads it.
-  const encryptedIds = resolveEncryptedIds(pathname, req.nextUrl.searchParams);
-  if (encryptedIds?.action === "not-found") {
-    // No page lives here, so Next.js answers with app/not-found.tsx (404).
-    return NextResponse.rewrite(new URL("/404", req.url));
-  }
-  if (encryptedIds) {
-    const url = req.nextUrl.clone();
-    url.pathname = encryptedIds.pathname;
-    url.search = encryptedIds.search;
-    return NextResponse.redirect(url);
   }
 
   // Otherwise, allow the request to continue
