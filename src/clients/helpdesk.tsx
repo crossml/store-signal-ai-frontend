@@ -125,7 +125,6 @@ import {
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import {
   FetchSupportTickets,
-  FetchSupportTicketStatusCounts,
   refreshFilterCounts,
   setHelpdeskQueue,
   FetchSupportTicketTags,
@@ -2287,9 +2286,12 @@ export default function HelpDesk() {
         // one to another status (a customer reply reopening a closed ticket).
         if (listFiltersRef.current) {
           void dispatch(
-            FetchSupportTicketStatusCounts({
-              storeCode,
+            FetchSupportTickets({
+              store_code: storeCode,
+              page: 1,
+              limit: 1,
               filters: listFiltersRef.current,
+              statusCountsOnly: true,
             }),
           );
         }

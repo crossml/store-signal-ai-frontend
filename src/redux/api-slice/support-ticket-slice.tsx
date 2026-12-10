@@ -86,6 +86,7 @@ type GetSupportTicketsArgs = {
   page?: number;
   limit?: number;
   filters?: SupportTicketFilters;
+  statusCountsOnly?: boolean;
 };
 
 export type SupportTicketCustomer = {
@@ -359,6 +360,7 @@ export const FetchSupportTickets = createAsyncThunk<
       page = 1,
       limit = 15,
       filters = {},
+      statusCountsOnly = false,
     }: GetSupportTicketsArgs = {},
     thunkAPI,
   ) => {
@@ -379,41 +381,14 @@ export const FetchSupportTickets = createAsyncThunk<
       const response = isAxiosError(error) ? error.response : undefined;
       const data = response?.data;
 
-      toast.error("Couldn't fetch the support ticket.", {
-        description: data?.message || "Please try again later.",
-      });
+      if (!statusCountsOnly) {
+        toast.error("Couldn't fetch the support ticket.", {
+          description: data?.message || "Please try again later.",
+        });
+      }
 
       return thunkAPI.rejectWithValue(
         data || "Couldn't fetch the support ticket.",
-      );
-    }
-  },
-);
-
-// The list tabs' counts alone, for changes the screen only learns of from the
-// ticket socket (a customer reply reopening a ticket). The list endpoint
-// counts every status under the list's other filters, so the same request is
-// made for one row and only the counts are kept. No error toast: this runs in
-// the background and the tabs keep their last counts when it fails.
-export const FetchSupportTicketStatusCounts = createAsyncThunk<
-  SupportTicketStatusCounts,
-  { storeCode: string; filters: SupportTicketFilters }
->(
-  "FetchSupportTicketStatusCounts",
-  async ({ storeCode, filters }, thunkAPI) => {
-    try {
-      const filteration = Object.entries(filters)
-        .map(([key, value]) => `&${key}=${value}`)
-        .join("");
-
-      const response = await axiosInstance.get(
-        `${ENDPOINTS.fetchSupportTickets()}?store_code=${storeCode}&page=1&page_size=1${filteration}`,
-      );
-      return response.data.data.status_counts;
-    } catch (error) {
-      const response = isAxiosError(error) ? error.response : undefined;
-      return thunkAPI.rejectWithValue(
-        response?.data || "Couldn't fetch the ticket status counts.",
       );
     }
   },
@@ -1643,53 +1618,58 @@ const SupportTicketsSlice = createSlice({
         state.FetchSupportTicketFilterCountsState.FetchSupportTicketFilterCountsIsSuccess = false;
       })
       .addCase(FetchSupportTickets.pending, (state, action) => {
-        state.FetchSupportTicketsState.FetchSupportTicketsLoading = true;
-        state.FetchSupportTicketsState.FetchSupportTicketsIsError = null;
-        state.FetchSupportTicketsState.FetchSupportTicketsIsSuccess = false;
+        if (!action.meta.arg.statusCountsOnly) {
+          state.FetchSupportTicketsState.FetchSupportTicketsLoading = true;
+          state.FetchSupportTicketsState.FetchSupportTicketsIsError = null;
+          state.FetchSupportTicketsState.FetchSupportTicketsIsSuccess = false;
 
-        if (action.meta.arg.page === 1) {
-          state.FetchSupportTicketsState.FetchSupportTicketsListData = {
-            count: 0,
-            next: null,
-            previous: null,
-            results: [],
-            status_counts: {
-              open: 0,
-              snoozed: 0,
-              resolved: 0,
-              closed: 0,
-              reopen: 0,
-            },
-          };
+          if (action.meta.arg.page === 1) {
+            state.FetchSupportTicketsState.FetchSupportTicketsListData = {
+              count: 0,
+              next: null,
+              previous: null,
+              results: [],
+              status_counts: {
+                open: 0,
+                snoozed: 0,
+                resolved: 0,
+                closed: 0,
+                reopen: 0,
+              },
+            };
+          }
         }
       })
       .addCase(FetchSupportTickets.fulfilled, (state, action) => {
-        state.FetchSupportTicketsState.FetchSupportTicketsLoading = false;
-        state.FetchSupportTicketsState.FetchSupportTicketsIsSuccess = true;
-
-        if ((action.meta.arg.page ?? 1) > 1) {
-          state.FetchSupportTicketsState.FetchSupportTicketsListData = {
-            ...action.payload,
-            results: [
-              ...state.FetchSupportTicketsState.FetchSupportTicketsListData
-                .results,
-              ...action.payload.results,
-            ],
-          };
+        if (action.meta.arg.statusCountsOnly) {
+          state.FetchSupportTicketsState.FetchSupportTicketsListData.status_counts =
+            action.payload.status_counts;
         } else {
-          state.FetchSupportTicketsState.FetchSupportTicketsListData =
-            action.payload;
+          state.FetchSupportTicketsState.FetchSupportTicketsLoading = false;
+          state.FetchSupportTicketsState.FetchSupportTicketsIsSuccess = true;
+
+          if ((action.meta.arg.page ?? 1) > 1) {
+            state.FetchSupportTicketsState.FetchSupportTicketsListData = {
+              ...action.payload,
+              results: [
+                ...state.FetchSupportTicketsState.FetchSupportTicketsListData
+                  .results,
+                ...action.payload.results,
+              ],
+            };
+          } else {
+            state.FetchSupportTicketsState.FetchSupportTicketsListData =
+              action.payload;
+          }
         }
       })
       .addCase(FetchSupportTickets.rejected, (state, action) => {
-        state.FetchSupportTicketsState.FetchSupportTicketsLoading = false;
-        state.FetchSupportTicketsState.FetchSupportTicketsIsError =
-          action.payload;
-        state.FetchSupportTicketsState.FetchSupportTicketsIsSuccess = false;
-      })
-      .addCase(FetchSupportTicketStatusCounts.fulfilled, (state, action) => {
-        state.FetchSupportTicketsState.FetchSupportTicketsListData.status_counts =
-          action.payload;
+        if (!action.meta.arg.statusCountsOnly) {
+          state.FetchSupportTicketsState.FetchSupportTicketsLoading = false;
+          state.FetchSupportTicketsState.FetchSupportTicketsIsError =
+            action.payload;
+          state.FetchSupportTicketsState.FetchSupportTicketsIsSuccess = false;
+        }
       })
       .addCase(FetchSupportTicketDetails.pending, (state) => {
         state.FetchSupportTicketDetailsState.FetchSupportTicketDetailsIsLoading = true;
