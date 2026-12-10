@@ -32,15 +32,6 @@ export const currencySymbol = (currency = "INR") =>
     .formatToParts(0)
     .find((part) => part.type === "currency")?.value ?? currency;
 
-/** What a payment was for, in words. */
-export function paymentLabel(payment: BillingPayment) {
-  if (payment.purpose === "top_up") {
-    return "Balance top-up";
-  }
-  const cycle = payment.purpose === "yearly_plan" ? "yearly" : "monthly";
-  return `${payment.plan_name ?? "Plan"} plan, ${cycle}`;
-}
-
 export const PAYMENT_STATUS: Record<
   BillingPayment["status"],
   { label: string; tone: BadgeTone }

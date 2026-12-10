@@ -12,6 +12,16 @@ import {
   type Icon,
 } from "@tabler/icons-react";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { LoadingState } from "@/components/custom/loading-state";
 import ProductFaqPreview from "@/components/custom/product-faq-preview";
 import { Badge } from "@/components/ui/badge";
@@ -107,6 +117,8 @@ export default function SettingsProductFaq() {
     (state) => state.GetStoreSettingsReducer.UpdateStoreProductFaqSettingState,
   );
   const [copied, setCopied] = useState(false);
+  // The value the merchant picked on the switch, held until they confirm it.
+  const [pendingEnabled, setPendingEnabled] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (storeCode) dispatch(FetchStoreProductFaqSetting(storeCode));
@@ -115,10 +127,13 @@ export default function SettingsProductFaq() {
   const supported = setting?.platform === "shopify";
   const enabled = Boolean(setting?.is_product_faq_enabled);
 
-  const toggle = (isEnabled: boolean) => {
-    if (!storeCode) return;
+  const confirmToggle = async () => {
+    if (!storeCode || pendingEnabled === null) return;
     // The thunk shows the success or error toast and keeps the saved value.
-    void dispatch(UpdateStoreProductFaqSetting({ storeCode, isEnabled }));
+    await dispatch(
+      UpdateStoreProductFaqSetting({ storeCode, isEnabled: pendingEnabled }),
+    );
+    setPendingEnabled(null);
   };
 
   const copy = async () => {
@@ -177,12 +192,47 @@ export default function SettingsProductFaq() {
             <Switch
               checked={enabled}
               disabled={!supported || saving}
-              onCheckedChange={toggle}
+              onCheckedChange={setPendingEnabled}
               aria-label="Show questions on product pages"
             />
           </div>
         </CardContent>
       </Card>
+
+      {/* confirmation before turning the questions on or off */}
+      <AlertDialog
+        open={pendingEnabled !== null}
+        onOpenChange={(open) => {
+          if (!open && !saving) setPendingEnabled(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pendingEnabled
+                ? "Turn On PDP Questions?"
+                : "Turn Off PDP Questions?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingEnabled
+                ? `Questions will show on ${setting.name}'s product pages wherever the snippet is installed.`
+                : `Questions will be hidden on ${setting.name}'s product pages. The snippet stays installed, so you can turn them back on anytime.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={saving}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault(); // keep dialog open until the save resolves
+                void confirmToggle();
+              }}
+              disabled={saving}
+            >
+              {saving ? "Saving..." : pendingEnabled ? "Turn On" : "Turn Off"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {supported && (
         <Card className="@container bg-linear-to-br from-primary/5 to-primary/10">

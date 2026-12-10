@@ -126,6 +126,21 @@ export type PaginatedPayments = {
   money_help?: string;
 };
 
+/** The payment history's filters; empty ones are left out of the request. */
+export type PaymentHistoryFilters = {
+  page: number;
+  pageSize?: number;
+  status?: string;
+  search?: string;
+  /** YYYY-MM-DD, both days included. */
+  dateFrom?: string;
+  dateTo?: string;
+  /** monthly_plan, yearly_plan or top_up. */
+  purpose?: string;
+  /** A plan code. */
+  plan?: string;
+};
+
 type PlanRef = { code: string; name: string };
 
 /** Where the company stands with its billing provider. */
@@ -318,13 +333,31 @@ export const fetchPaymentHistory = createAsyncThunk(
       pageSize = 15,
       status,
       search,
-    }: { page: number; pageSize?: number; status?: string; search?: string },
+      dateFrom,
+      dateTo,
+      purpose,
+      plan,
+    }: PaymentHistoryFilters,
     thunkAPI,
   ) => {
     try {
+      // Axios leaves out the params that are undefined.
       const response = await axiosInstance.get(
-        ENDPOINTS.fetchPaymentHistory(page, pageSize, status, search),
-        { useBackend: true, params: storeParams(thunkAPI.getState) },
+        ENDPOINTS.fetchPaymentHistory(),
+        {
+          useBackend: true,
+          params: {
+            ...storeParams(thunkAPI.getState),
+            page,
+            page_size: pageSize,
+            status: status || undefined,
+            search: search || undefined,
+            date_from: dateFrom || undefined,
+            date_to: dateTo || undefined,
+            purpose: purpose || undefined,
+            plan: plan || undefined,
+          },
+        },
       );
       return response.data.data as PaginatedPayments;
     } catch (error) {
