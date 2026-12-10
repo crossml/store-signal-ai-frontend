@@ -1691,14 +1691,19 @@ function PanelTabs({
                 phone ? "flex-1" : "flex-none",
               )}
             >
-              {tab.value === "copilot" ? <IconSparkles /> : null}
-              {tab.label}
-              {tab.value === "copilot" && !copilotIncluded ? (
-                <IconCrown
-                  className="size-3.5 text-primary"
-                  aria-label="Needs a plan upgrade"
-                />
+              {/* A crown in place of the sparkles when the plan lacks it, so
+                  the tab row stays as wide as before. */}
+              {tab.value === "copilot" ? (
+                copilotIncluded ? (
+                  <IconSparkles />
+                ) : (
+                  <IconCrown
+                    className="text-primary"
+                    aria-label="Needs a plan upgrade"
+                  />
+                )
               ) : null}
+              {tab.label}
               {tab.value === "activity" && props.activity.length > 0 ? (
                 <span className="rounded-full bg-primary/10 px-1.5 text-xs font-semibold text-primary">
                   {props.activity.length}
