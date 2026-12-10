@@ -192,15 +192,8 @@ export const ENDPOINTS = {
   fetchBillingPlans: () => "/billing/plans/",
   fetchTopUpPacks: () => "/billing/top-up-packs/",
   fetchBillingOverview: () => "/billing/payments/overview/",
-  fetchPaymentHistory: (
-    page: number,
-    pageSize: number,
-    status?: string,
-    search?: string,
-  ) =>
-    `/billing/payments/history/?page=${page}&page_size=${pageSize}${
-      status ? `&status=${status}` : ""
-    }${search ? `&search=${encodeURIComponent(search)}` : ""}`,
+  // Filters go as query params (see fetchPaymentHistory in billing-slice).
+  fetchPaymentHistory: () => "/billing/payments/history/",
   createBillingCheckout: () => "/billing/payments/checkout/",
   verifyBillingPayment: () => "/billing/payments/verify/",
   cancelAutoRenew: () => "/billing/payments/cancel-auto-renew/",

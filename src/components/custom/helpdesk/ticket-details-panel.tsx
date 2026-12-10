@@ -12,6 +12,7 @@ import {
   IconCircleCheck,
   IconClockHour4,
   IconCopy,
+  IconCrown,
   IconMail,
   IconMapPin,
   IconPencil,
@@ -1645,9 +1646,10 @@ function PanelTabs({
   ...props
 }: TicketDetailsProps & { closeButton?: boolean; copilotMounted: boolean }) {
   const canUseCopilot = useCan("copilot");
-  // The Copilot tab needs the role and a plan with the AI copilot.
+  // The Copilot tab needs the role. Without the plan it still shows, with a
+  // crown and an upgrade card, so the merchant sees what the helpdesk can do.
   const copilotIncluded = usePlanFeature("ai_copilot");
-  const copilot = canUseCopilot && copilotIncluded ? props.copilot : undefined;
+  const copilot = canUseCopilot ? props.copilot : undefined;
   const phone = useContext(PhoneLayout);
 
   return (
@@ -1691,6 +1693,12 @@ function PanelTabs({
             >
               {tab.value === "copilot" ? <IconSparkles /> : null}
               {tab.label}
+              {tab.value === "copilot" && !copilotIncluded ? (
+                <IconCrown
+                  className="size-3.5 text-primary"
+                  aria-label="Needs a plan upgrade"
+                />
+              ) : null}
               {tab.value === "activity" && props.activity.length > 0 ? (
                 <span className="rounded-full bg-primary/10 px-1.5 text-xs font-semibold text-primary">
                   {props.activity.length}

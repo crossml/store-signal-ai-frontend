@@ -11,12 +11,12 @@ export const metadata = areaSectionMetadata(HREF);
 
 export default function Page() {
   return (
-    <AreaSubPage href={HREF}>
-      <PlanGate feature="email_channel">
+    <PlanGate feature="email_channel">
+      <AreaSubPage href={HREF}>
         <Suspense fallback={null}>
           <SettingsEmail />
         </Suspense>
-      </PlanGate>
-    </AreaSubPage>
+      </AreaSubPage>
+    </PlanGate>
   );
 }
