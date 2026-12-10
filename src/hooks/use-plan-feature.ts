@@ -5,13 +5,26 @@ import { useSession } from "next-auth/react";
 import type { PlanFeature, StorePlan } from "@/lib/tenant-types";
 import { useAppSelector } from "@/redux/hooks";
 
-/** The selected store's plan, as Django sent it on the session. */
-export function useStorePlan(): StorePlan | undefined {
+/**
+ * A store's plan, as Django sent it on the session: `storeCode`'s when
+ * given (e.g. a row on Settings → Stores), else the selected store's.
+ */
+export function useStorePlan(storeCode?: string): StorePlan | undefined {
   const { data: session } = useSession();
-  const storeCode = useAppSelector(
+  const selectedStore = useAppSelector(
     (state) => state.GetStoresReducer.selectedStore,
   );
-  return session?.user?.store_plans?.[storeCode];
+  return session?.user?.store_plans?.[storeCode || selectedStore];
+}
+
+/**
+ * Whether the selected store is paused: Django sent it with no plan in
+ * force (trial or plan ended, or its unpaid renewal ran out of grace days).
+ * Unknown (no store picked yet, an older session) counts as not paused.
+ */
+export function useStorePaused(): boolean {
+  const plan = useStorePlan();
+  return plan !== undefined && plan.plan_name === null;
 }
 
 /**

@@ -16,6 +16,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { LoadingState } from "@/components/custom/loading-state";
+import { UpgradeRequired } from "@/components/custom/plan-gate";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -33,6 +34,7 @@ import {
   PRODUCT_FAQ_SNIPPET,
   STORE_PLATFORMS,
 } from "@/lib/config";
+import { useStorePlan } from "@/hooks/use-plan-feature";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { FetchWidgetScript } from "@/redux/api-slice/stores-slice";
 import {
@@ -71,13 +73,17 @@ export function StorePdpQuestionsDialog({
   const [pendingEnabled, setPendingEnabled] = useState<boolean | null>(null);
 
   const storeCode = store?.code ?? "";
+  // PDP questions come with Pro, Business and Enterprise (user, 2026-12-10).
+  // Unknown counts as included; Django refuses the calls anyway.
+  const included =
+    useStorePlan(storeCode)?.plan_features?.pdp_questions ?? true;
   useEffect(() => {
-    if (storeCode) {
+    if (storeCode && included) {
       dispatch(FetchStoreProductFaqSetting(storeCode));
       // Its theme editor link tells where the store's admin is.
       dispatch(FetchWidgetScript(storeCode));
     }
-  }, [dispatch, storeCode]);
+  }, [dispatch, storeCode, included]);
 
   // The saved setting may still be the previous store's while this one loads.
   const current = setting?.code === storeCode ? setting : null;
@@ -134,7 +140,13 @@ export function StorePdpQuestionsDialog({
             </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 overflow-y-auto">
-            {loading && !current ? (
+            {!included ? (
+              <UpgradeRequired
+                feature="pdp_questions"
+                compact
+                storeCode={storeCode}
+              />
+            ) : loading && !current ? (
               <LoadingState label="Loading PDP Questions…" />
             ) : !current ? (
               <Typography variant="muted">

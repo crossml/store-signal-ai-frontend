@@ -11,18 +11,19 @@ import { usePlanFeature, useStorePlan } from "@/hooks/use-plan-feature";
 import type { PlanFeature } from "@/lib/tenant-types";
 import { cn } from "@/lib/utils";
 
-/** How each plan feature is named on the "upgrade required" page. */
+/** How each plan feature is named on the "upgrade required" page (same as Django's `PlanFeature` labels). */
 export const PLAN_FEATURE_LABELS: Record<PlanFeature, string> = {
-  ai_support_agent: "The AI support agent",
-  workflow_customisation: "Customising workflows",
-  knowledge_testing: "Knowledge base testing",
-  live_chat: "Live chat",
-  ai_copilot: "The AI copilot",
-  sla_policies: "SLA policies",
-  staff_roles: "Staff roles",
-  email_channel: "The email channel",
+  ai_support_agent: "AI Support Agent",
+  workflow_customisation: "Workflow Customisation",
+  knowledge_testing: "Knowledge Base Testing",
+  live_chat: "Live Chat",
+  ai_copilot: "AI Copilot",
+  sla_policies: "SLA Policies",
+  staff_roles: "Staff Roles",
+  email_channel: "Email Channel",
   social_ai: "Social AI",
-  whatsapp: "WhatsApp messaging",
+  whatsapp: "WhatsApp Messaging",
+  pdp_questions: "PDP Questions",
 };
 
 /**
@@ -53,20 +54,23 @@ export function PlanGate({
  *
  * `compact` fits it inside a side panel or tab: smaller, and no Go Back
  * button since the page around it stays. `footer` goes under the plan pill,
- * e.g. what is still connected and can be disconnected.
+ * e.g. what is still connected and can be disconnected. `storeCode` names
+ * another store than the selected one.
  */
 export function UpgradeRequired({
   feature,
   compact = false,
   footer,
+  storeCode,
 }: {
   feature: PlanFeature;
   compact?: boolean;
   footer?: React.ReactNode;
+  storeCode?: string;
 }) {
   const router = useRouter();
   const { data: session } = useSession();
-  const planName = useStorePlan()?.plan_name ?? null;
+  const planName = useStorePlan(storeCode)?.plan_name ?? null;
   const upgradeTo = session?.user?.plan_upgrades?.[feature] ?? null;
   const label = PLAN_FEATURE_LABELS[feature];
   const Heading = compact ? "h2" : "h1";

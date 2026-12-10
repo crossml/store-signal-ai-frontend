@@ -321,7 +321,7 @@ function ActivityItem({ event }: { event: CustomerActivity }) {
           iconClass:
             "bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-300",
           title: event.title,
-          detail: `${channelName(event.channel)} → Ticket #${event.ticket_id} · ${when}`,
+          detail: `Ticket #${event.ticket_id} from ${channelName(event.channel)} · ${when}`,
           status: <TicketStatus status={event.status} />,
         };
   const Icon = item.icon;

@@ -44,7 +44,7 @@ function Notice({
       )}
     >
       <Icon className="mt-0.5 size-4 shrink-0" />
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
         {children}
       </div>
     </div>
@@ -91,13 +91,16 @@ export function CurrentPlanCard({
   overview,
   busy,
   onTurnOff,
+  canKeep,
   onKeepPlan,
 }: {
   credits: CreditStatus | null;
   overview: BillingOverview | null;
   busy: boolean;
   onTurnOff: () => void;
-  /** Keep the current plan instead of the scheduled change. */
+  /** The plan in force can be bought again to go on (backend: "renew"). */
+  canKeep: boolean;
+  /** Keep the current plan (instead of a scheduled change, or after it stops renewing). */
   onKeepPlan: () => void;
 }) {
   if (!credits || !overview) {
@@ -107,6 +110,7 @@ export function CurrentPlanCard({
   const autoRenew = overview.auto_renew;
   const yearly = overview.yearly_plan;
   const scheduled = overview.scheduled_change;
+  const grace = overview.grace;
   // A renewal Razorpay is retrying or gave up on (it restarts once the card
   // works), or a Shopify plan on hold because the Shopify bill is unpaid.
   const failing =
@@ -136,8 +140,10 @@ export function CurrentPlanCard({
 
   // The three facts shown in the row below, each with an icon.
   const startDate = credits.start_date ? formatDate(credits.start_date) : "—";
-  const nextRenewal =
-    autoRenew && !autoRenew.cancel_at_cycle_end && autoRenew.next_charge_on
+  // In its grace days the renewal day has passed unpaid: no past date.
+  const nextRenewal = grace
+    ? "Unpaid"
+    : autoRenew && !autoRenew.cancel_at_cycle_end && autoRenew.next_charge_on
       ? formatDate(autoRenew.next_charge_on)
       : yearly
         ? formatDate(yearly.ends_on)
@@ -219,11 +225,75 @@ export function CurrentPlanCard({
               : "Online payments are not set up yet. Contact support to change your plan."}
           </Notice>
         )}
-        {failing && (
+        {/* Unpaid renewal: the store keeps working until it pauses. */}
+        {grace && (
           <Notice tone="danger" icon={IconAlertTriangle}>
-            {onShopify
-              ? "Shopify has paused this plan because your Shopify bill is unpaid. It restarts once the bill is paid; until then the AI stops when your plan month ends."
-              : "Razorpay couldn't take this month's payment and is trying again. If it keeps failing, the AI stops when your plan month ends."}
+            <span>
+              {grace.reason === "shopify_frozen"
+                ? grace.pay_url
+                  ? "Shopify froze this plan because your Shopify bill is unpaid."
+                  : "Shopify froze this plan because your Shopify bill is unpaid. Pay it in Shopify to keep the plan."
+                : grace.reason === "payment_failed"
+                  ? grace.pay_url
+                    ? "Your renewal payment failed. Razorpay is trying your card again. Pay now or update your card."
+                    : "Your renewal payment failed and Razorpay stopped trying. Choose your plan again to keep it."
+                  : "Your plan has ended. Choose a plan to keep this store running."}{" "}
+              This store pauses on{" "}
+              <span className="font-semibold">
+                {formatDate(grace.locks_on)}
+              </span>
+              .
+            </span>
+            {grace.pay_url ? (
+              // -my-1: the 28px button keeps the row one text line tall, so
+              // the text lines up with the icon.
+              <Button
+                size="sm"
+                variant="destructive"
+                className="-my-1 h-7"
+                asChild
+              >
+                <a
+                  href={grace.pay_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {grace.reason === "shopify_frozen"
+                    ? "Pay In Shopify"
+                    : "Pay Now"}
+                </a>
+              </Button>
+            ) : (
+              canKeep && (
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="h-auto p-0 text-inherit underline"
+                  disabled={busy || !overview.payments_enabled}
+                  onClick={onKeepPlan}
+                >
+                  Keep {credits.plan?.name}
+                </Button>
+              )
+            )}
+          </Notice>
+        )}
+        {/* Stops renewing, nothing booked after it: offer to keep it. */}
+        {!grace && !scheduled && canKeep && (
+          <Notice tone="warning" icon={IconCalendarEvent}>
+            <span>
+              {credits.plan?.name} won&apos;t renew. This store pauses on its
+              end date.
+            </span>
+            <Button
+              variant="link"
+              size="sm"
+              className="h-auto p-0 text-inherit underline"
+              disabled={busy || !overview.payments_enabled}
+              onClick={onKeepPlan}
+            >
+              Keep {credits.plan?.name}
+            </Button>
           </Notice>
         )}
         {scheduled && (

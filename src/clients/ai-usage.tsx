@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
+import { IconArrowRight } from "@tabler/icons-react";
 
 import CreditGroups from "@/components/custom/ai-usage/credit-bars";
 import ChartEmptyState from "@/components/custom/ai-usage/chart-empty-state";
@@ -203,9 +204,9 @@ export default function AIUsage({
               {link && (
                 <Link
                   href={link.href}
-                  className="mt-2 inline-block text-xs font-medium text-primary hover:underline"
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                 >
-                  {link.label} →
+                  {link.label} <IconArrowRight className="size-3.5" />
                 </Link>
               )}
             </CardContent>

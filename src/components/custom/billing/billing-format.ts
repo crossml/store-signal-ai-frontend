@@ -44,31 +44,27 @@ export const PAYMENT_STATUS: Record<
 };
 
 /**
- * The plan card's button text for each backend action. `changesCycle` is
- * true when the shown cycle differs from the one the store pays on now.
+ * The plan card's button text for each backend action. Only Active,
+ * Upgrade, Downgrade, Contact Us, Choose Plan and Currently Not Available
+ * are shown (user, 2026-12-10): the plan in force reads "Active" whether it
+ * renews or not ("Keep <plan>" on the plan card renews it), and moving to
+ * yearly on the same plan is an upgrade.
  */
-export function actionLabel(
-  action: PlanAction,
-  cycle: Cycle,
-  changesCycle: boolean,
-) {
+export function actionLabel(action: PlanAction) {
   switch (action) {
     case "current":
-      return "Current Plan";
+    case "renew":
+      return "Active";
     case "subscribe":
       return "Choose Plan";
     case "upgrade":
+    case "switch":
       return "Upgrade";
     case "downgrade":
       return "Downgrade";
-    case "switch":
-      if (!changesCycle) return "Switch Plan";
-      return cycle === "yearly" ? "Switch To Yearly" : "Switch To Monthly";
-    case "renew":
-      return "Renew";
     case "contact":
       return "Contact Us";
     default:
-      return "Not Available Now";
+      return "Currently Not Available";
   }
 }

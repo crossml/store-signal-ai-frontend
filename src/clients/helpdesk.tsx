@@ -1869,6 +1869,9 @@ export default function HelpDesk() {
   // What the list was last filtered by, to tell a filter change from a plain
   // refetch (another page, a new sort, a different store).
   const lastFilterKeyRef = useRef<string | null>(null);
+  // The filters of the last list fetch, so a socket event can refresh the
+  // tabs' counts under the same filters.
+  const listFiltersRef = useRef<SupportTicketFilters | null>(null);
   const supportSocketRef = useRef<WebSocket | null>(null);
   const supportSocketReconnectTimerRef = useRef<number | null>(null);
 
@@ -2279,6 +2282,19 @@ export default function HelpDesk() {
         }
 
         dispatch(refreshFilterCounts());
+        // The tabs' counts too: the event may have added a ticket or moved
+        // one to another status (a customer reply reopening a closed ticket).
+        if (listFiltersRef.current) {
+          void dispatch(
+            FetchSupportTickets({
+              store_code: storeCode,
+              page: 1,
+              limit: 1,
+              filters: listFiltersRef.current,
+              statusCountsOnly: true,
+            }),
+          );
+        }
 
         if (payload.event === "ticket_created") {
           upsertSocketTicket(payload.ticket);
@@ -2360,11 +2376,17 @@ export default function HelpDesk() {
           if (currentActiveSupportTicketIdRef.current === incomingTicket.id) {
             appendSocketMessage(incomingTicket.id, incomingMessage);
             void handleSupportTicketMarkRead();
-            // The message may have started a new wait for a reply: the open
-            // ticket's header follows its list row.
+            // The message may have reopened the ticket (Resolved to Open,
+            // Closed to Reopen) and started a new wait for a reply: the open
+            // ticket's status and header follow its list row.
             setActiveSupportTicket((current) =>
               current && current.id === incomingTicket.id
-                ? { ...current, sla: incomingTicket.sla ?? null }
+                ? {
+                    ...current,
+                    status: incomingTicket.status,
+                    reopen_count: incomingTicket.reopen_count,
+                    sla: incomingTicket.sla ?? null,
+                  }
                 : current,
             );
           }
@@ -2450,6 +2472,7 @@ export default function HelpDesk() {
     // The sidebar view is the narrower of the two: it replaces, rather than
     // adds to, whatever the filter panel set for the same field.
     Object.assign(filters, helpdeskFilterToQuery(activeFilter));
+    listFiltersRef.current = filters;
 
     // Did this fetch come from changing what the list is filtered by? The
     // first fetch is not one: it must leave a deep-linked ticket alone.

@@ -17,6 +17,7 @@ import {
   IconListDetails,
   IconMessage2,
   IconPhoto,
+  IconExternalLink,
   IconPlus,
   IconSend2,
   IconTag,
@@ -1222,9 +1223,9 @@ export default function WhatsAppTemplateCreate({
                 href="https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-2 inline-block font-medium text-primary hover:underline"
+                className="mt-2 inline-flex items-center gap-1 font-medium text-primary hover:underline"
               >
-                Learn More →
+                Learn More <IconExternalLink className="size-4" />
               </a>
             </div>
           </div>
