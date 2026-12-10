@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ColumnDef, PaginationState } from "@tanstack/react-table";
 import {
+  IconCopy,
   IconDownload,
   IconExternalLink,
   IconInfoCircle,
@@ -16,10 +17,11 @@ import {
   PAYMENT_STATUS,
   formatDate,
   formatMoney,
-  paymentLabel,
 } from "@/components/custom/billing/billing-format";
 import { DataTable } from "@/components/custom/data-table";
+import { DateRangePicker } from "@/components/custom/date-range-picker";
 import { PageHeading } from "@/components/custom/page-heading";
+import { PAGE_SIZE_OPTIONS } from "@/components/custom/threads-data-table-pagination";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +34,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { useDebounce } from "@/hooks/use-debounce";
-import { BADGE_TONE_STYLES } from "@/lib/badge-tones";
+import { BADGE_TONE_STYLES, type BadgeTone } from "@/lib/badge-tones";
 import { ACTIVE_FILTER_STYLE } from "@/lib/config";
 import {
   CheckoutDismissed,
@@ -40,6 +42,7 @@ import {
 } from "@/lib/razorpay-checkout";
 import { cn } from "@/lib/utils";
 import {
+  fetchBillingPlans,
   fetchPaymentHistory,
   fetchPaymentInvoice,
   retryBillingPayment,
@@ -48,21 +51,35 @@ import {
 } from "@/redux/api-slice/billing-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 
-const PAGE_SIZE = 15;
+// The table's smallest page size, so the Rows Per Page box shows it.
+const PAGE_SIZE = PAGE_SIZE_OPTIONS[0];
 
-type StatusFilter = "all" | "paid" | "failed" | "needs_review";
+const ALL = "all";
 
-const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
-  { value: "all", label: "All Payments" },
+const STATUS_OPTIONS = [
+  { value: ALL, label: "All Statuses" },
   { value: "paid", label: "Paid" },
   { value: "failed", label: "Failed" },
   { value: "needs_review", label: "Under Review" },
 ];
 
+/** How each payment purpose reads in the Billing Cycle column and filter. */
+const CYCLES: Record<
+  BillingPayment["purpose"],
+  { label: string; tone: BadgeTone }
+> = {
+  monthly_plan: { label: "Monthly", tone: "info" },
+  yearly_plan: { label: "Yearly", tone: "topic" },
+  top_up: { label: "One-Time", tone: "neutral" },
+};
+
+const NO_RANGE = { from: "", to: "" };
+
 /**
  * The full, paginated payment history on its own page, built on the shared
- * DataTable so it reads like every other list screen. Filter by status,
- * download invoices for paid payments and retry failed ones. Owner only.
+ * DataTable so it reads like every other list screen. Filter by date, plan,
+ * billing cycle and status; download invoices for paid payments and retry
+ * failed ones. Owner only.
  */
 export default function PaymentHistoryClient({
   title,
@@ -75,11 +92,15 @@ export default function PaymentHistoryClient({
   const [data, setData] = useState<BillingPayment[]>([]);
   const [count, setCount] = useState(0);
   const [moneyHelp, setMoneyHelp] = useState("");
+  const [plans, setPlans] = useState<{ code: string; name: string }[]>([]);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: PAGE_SIZE,
   });
-  const [status, setStatus] = useState<StatusFilter>("all");
+  const [status, setStatus] = useState(ALL);
+  const [purpose, setPurpose] = useState(ALL);
+  const [plan, setPlan] = useState(ALL);
+  const [range, setRange] = useState(NO_RANGE);
   const [searchInput, setSearchInput] = useState("");
   // Wait for typing to pause so a request isn't fired per keystroke.
   const search = useDebounce(searchInput.trim());
@@ -88,6 +109,21 @@ export default function PaymentHistoryClient({
   const [retryingId, setRetryingId] = useState<number | null>(null);
   // Set before the first await so a fast double click can't start two payments.
   const paying = useRef(false);
+
+  const hasFilters =
+    Boolean(searchInput) ||
+    status !== ALL ||
+    purpose !== ALL ||
+    plan !== ALL ||
+    Boolean(range.from || range.to);
+
+  const clearFilters = () => {
+    setSearchInput("");
+    setStatus(ALL);
+    setPurpose(ALL);
+    setPlan(ALL);
+    setRange(NO_RANGE);
+  };
 
   // Payments of the picked store; reloaded when it changes.
   const storeCode = useAppSelector(
@@ -101,8 +137,12 @@ export default function PaymentHistoryClient({
         fetchPaymentHistory({
           page: pagination.pageIndex + 1,
           pageSize: pagination.pageSize,
-          status: status === "all" ? undefined : status,
-          search: search || undefined,
+          status: status === ALL ? undefined : status,
+          purpose: purpose === ALL ? undefined : purpose,
+          plan: plan === ALL ? undefined : plan,
+          dateFrom: range.from,
+          dateTo: range.to,
+          search,
         }),
       ).unwrap();
       setData(res.results);
@@ -119,6 +159,9 @@ export default function PaymentHistoryClient({
     pagination.pageIndex,
     pagination.pageSize,
     status,
+    purpose,
+    plan,
+    range,
     search,
   ]);
 
@@ -127,15 +170,24 @@ export default function PaymentHistoryClient({
     load();
   }, [load]);
 
+  // The plans for the Plan filter.
+  useEffect(() => {
+    if (!storeCode) return;
+    dispatch(fetchBillingPlans())
+      .unwrap()
+      .then((list) => setPlans(list.map(({ code, name }) => ({ code, name }))))
+      .catch(() => {
+        // The thunk already shows a toast.
+      });
+  }, [dispatch, storeCode]);
+
   // Jump back to the first page whenever a filter or the search changes.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- guarded no-op when already on the first page
     setPagination((prev) =>
       prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 },
     );
-  }, [search, status]);
-
-  const onStatusChange = (value: StatusFilter) => setStatus(value);
+  }, [search, status, purpose, plan, range]);
 
   /** Get the invoice link (the backend builds the PDF once) and download it. */
   const downloadInvoice = async (payment: BillingPayment) => {
@@ -192,6 +244,15 @@ export default function PaymentHistoryClient({
     }
   };
 
+  const copyPaymentId = async (paymentId: string) => {
+    try {
+      await navigator.clipboard.writeText(paymentId);
+      toast.success("Payment ID copied.");
+    } catch {
+      toast.error("Couldn't copy the payment ID.");
+    }
+  };
+
   const columns = useMemo<ColumnDef<BillingPayment>[]>(
     () => [
       {
@@ -204,15 +265,70 @@ export default function PaymentHistoryClient({
         ),
       },
       {
-        id: "for",
-        header: "For",
-        cell: ({ row }) => paymentLabel(row.original),
+        accessorKey: "invoice_number",
+        header: "Invoice No.",
+        meta: {
+          headClassName: "hidden md:table-cell",
+          cellClassName: "hidden md:table-cell",
+        },
+        cell: ({ row }) =>
+          row.original.invoice_number ? (
+            <span className="font-mono text-xs whitespace-nowrap">
+              {row.original.invoice_number}
+            </span>
+          ) : (
+            <span className="text-muted-foreground">–</span>
+          ),
+      },
+      {
+        id: "plan",
+        header: "Plan",
+        cell: ({ row }) => {
+          const payment = row.original;
+          if (payment.purpose === "top_up") {
+            return (
+              <div className="flex flex-col">
+                <span className="font-medium">Balance Top-Up</span>
+                {payment.credits ? (
+                  <span className="text-xs text-muted-foreground">
+                    {payment.credits.toLocaleString("en-IN")} credits
+                  </span>
+                ) : null}
+              </div>
+            );
+          }
+          return (
+            <span className="font-medium">{payment.plan_name ?? "Plan"}</span>
+          );
+        },
+      },
+      {
+        id: "cycle",
+        header: "Billing Cycle",
+        cell: ({ row }) => {
+          const payment = row.original;
+          const cycle = CYCLES[payment.purpose];
+          return (
+            <div className="flex flex-col items-start gap-1">
+              <Badge className={BADGE_TONE_STYLES[cycle.tone]}>
+                {cycle.label}
+              </Badge>
+              {/* The period this payment covers. */}
+              {payment.period_start && payment.period_end ? (
+                <span className="text-xs whitespace-nowrap text-muted-foreground">
+                  {formatDate(payment.period_start)} –{" "}
+                  {formatDate(payment.period_end)}
+                </span>
+              ) : null}
+            </div>
+          );
+        },
       },
       {
         accessorKey: "amount",
         header: () => <span className="block text-right">Amount</span>,
         cell: ({ row }) => (
-          <span className="block text-right tabular-nums">
+          <span className="block text-right font-medium tabular-nums">
             {formatMoney(row.original.amount, row.original.currency)}
           </span>
         ),
@@ -241,22 +357,41 @@ export default function PaymentHistoryClient({
         },
       },
       {
-        accessorKey: "razorpay_payment_id",
+        id: "payment_id",
         header: "Payment ID",
         meta: {
-          headClassName: "hidden md:table-cell",
-          cellClassName:
-            "hidden font-mono text-xs text-muted-foreground md:table-cell",
+          headClassName: "hidden lg:table-cell",
+          cellClassName: "hidden lg:table-cell",
         },
-        cell: ({ row }) =>
-          row.original.razorpay_payment_id ??
-          // Shopify's id is a long gid; its last part is the charge number.
-          row.original.shopify_charge_id?.split("/").pop() ??
-          "–",
+        cell: ({ row }) => {
+          const paymentId =
+            row.original.razorpay_payment_id ??
+            // Shopify's id is a long gid; its last part is the charge number.
+            row.original.shopify_charge_id?.split("/").pop();
+          if (!paymentId) {
+            return <span className="text-muted-foreground">–</span>;
+          }
+          return (
+            <span className="group/id inline-flex items-center gap-1">
+              <span className="font-mono text-xs text-muted-foreground">
+                {paymentId}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Copy payment ID"
+                className="opacity-0 group-hover/id:opacity-100 focus-visible:opacity-100"
+                onClick={() => copyPaymentId(paymentId)}
+              >
+                <IconCopy className="size-3.5" />
+              </Button>
+            </span>
+          );
+        },
       },
       {
         id: "actions",
-        header: () => <span className="block text-right">Invoice</span>,
+        header: () => <span className="sr-only">Actions</span>,
         meta: { cellClassName: "text-right" },
         cell: ({ row }) => {
           const payment = row.original;
@@ -264,27 +399,24 @@ export default function PaymentHistoryClient({
           // the shop's billing page, where the bill's PDF is downloaded.
           if (payment.provider === "shopify") {
             return payment.billing_url ? (
-              <Button variant="ghost" size="sm" asChild>
+              <Button variant="outline" size="sm" asChild>
                 <a
                   href={payment.billing_url}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
                   <IconExternalLink className="size-4" />
-                  View in Shopify billing
+                  Shopify Bill
                 </a>
               </Button>
-            ) : (
-              <span className="text-muted-foreground">–</span>
-            );
+            ) : null;
           }
           if (payment.status === "paid") {
             return (
               <Button
-                variant="ghost"
+                variant="outline"
                 size="sm"
                 disabled={invoiceId !== null}
-                title={payment.invoice_number ?? undefined}
                 onClick={() => downloadInvoice(payment)}
               >
                 {invoiceId === payment.id ? (
@@ -292,14 +424,13 @@ export default function PaymentHistoryClient({
                 ) : (
                   <IconDownload className="size-4" />
                 )}
-                Download
+                Invoice
               </Button>
             );
           }
           if (payment.can_retry) {
             return (
               <Button
-                variant="outline"
                 size="sm"
                 disabled={retryingId !== null}
                 onClick={() => onRetry(payment)}
@@ -313,7 +444,7 @@ export default function PaymentHistoryClient({
               </Button>
             );
           }
-          return <span className="text-muted-foreground">–</span>;
+          return null;
         },
       },
     ],
@@ -324,7 +455,7 @@ export default function PaymentHistoryClient({
   );
 
   return (
-    <div className="flex flex-col gap-4 p-4">
+    <div className="flex flex-col gap-5 p-4">
       <PageHeading
         title={title}
         description={description}
@@ -332,12 +463,12 @@ export default function PaymentHistoryClient({
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-56 flex-1 sm:max-w-sm">
+        <div className="relative min-w-56 flex-1 sm:max-w-xs">
           <IconSearch className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
-            placeholder="Search payment ID, invoice or plan"
+            placeholder="Search payment ID or invoice no."
             aria-label="Search payments"
             className={cn("h-8 pl-9", searchInput && ACTIVE_FILTER_STYLE)}
           />
@@ -353,13 +484,55 @@ export default function PaymentHistoryClient({
           ) : null}
         </div>
 
-        <Select
-          value={status}
-          onValueChange={(value) => onStatusChange(value as StatusFilter)}
-        >
+        <DateRangePicker
+          from={range.from}
+          to={range.to}
+          placeholder="Date Range"
+          align="start"
+          disabled={{ after: new Date() }}
+          onRangeChange={(from, to) => setRange({ from, to })}
+        />
+
+        <Select value={plan} onValueChange={setPlan}>
           <SelectTrigger
             size="sm"
-            className={cn("w-auto", status !== "all" && ACTIVE_FILTER_STYLE)}
+            className={cn("w-auto", plan !== ALL && ACTIVE_FILTER_STYLE)}
+            aria-label="Filter by plan"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>All Plans</SelectItem>
+            {plans.map((option) => (
+              <SelectItem key={option.code} value={option.code}>
+                {option.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={purpose} onValueChange={setPurpose}>
+          <SelectTrigger
+            size="sm"
+            className={cn("w-auto", purpose !== ALL && ACTIVE_FILTER_STYLE)}
+            aria-label="Filter by billing cycle"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>All Billing Cycles</SelectItem>
+            {Object.entries(CYCLES).map(([value, cycle]) => (
+              <SelectItem key={value} value={value}>
+                {value === "top_up" ? "Balance Top-Up" : cycle.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={status} onValueChange={setStatus}>
+          <SelectTrigger
+            size="sm"
+            className={cn("w-auto", status !== ALL && ACTIVE_FILTER_STYLE)}
             aria-label="Filter by status"
           >
             <SelectValue />
@@ -372,6 +545,19 @@ export default function PaymentHistoryClient({
             ))}
           </SelectContent>
         </Select>
+
+        {hasFilters ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground"
+            onClick={clearFilters}
+          >
+            <IconX />
+            Clear Filters
+          </Button>
+        ) : null}
       </div>
 
       <DataTable
@@ -382,8 +568,12 @@ export default function PaymentHistoryClient({
         onPaginationChange={setPagination}
         isLoading={loading}
         noun="payment"
-        emptyTitle="No Payments Yet"
-        emptyDescription="Payments show here once you buy a plan or add balance."
+        emptyTitle={hasFilters ? "No Matching Payments" : "No Payments Yet"}
+        emptyDescription={
+          hasFilters
+            ? "Try another date range or clear the filters."
+            : "Payments show here once you buy a plan or add balance."
+        }
       />
 
       {/* Where to get help if a failed payment's money left the account. */}

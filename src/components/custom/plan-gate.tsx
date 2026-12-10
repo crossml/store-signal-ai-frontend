@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { usePlanFeature, useStorePlan } from "@/hooks/use-plan-feature";
 import type { PlanFeature } from "@/lib/tenant-types";
+import { cn } from "@/lib/utils";
 
 /** How each plan feature is named on the "upgrade required" page. */
 export const PLAN_FEATURE_LABELS: Record<PlanFeature, string> = {
@@ -45,25 +46,60 @@ export function PlanGate({
  * Access denied and Page not found): names the feature and the smallest plan
  * that has it, links to the plans, and shows the plan in force. Nothing is
  * deleted; the data waits for an upgrade.
+ *
+ * `compact` fits it inside a side panel or tab: smaller, and no Go Back
+ * button since the page around it stays.
  */
-export function UpgradeRequired({ feature }: { feature: PlanFeature }) {
+export function UpgradeRequired({
+  feature,
+  compact = false,
+}: {
+  feature: PlanFeature;
+  compact?: boolean;
+}) {
   const router = useRouter();
   const { data: session } = useSession();
   const planName = useStorePlan()?.plan_name ?? null;
   const upgradeTo = session?.user?.plan_upgrades?.[feature] ?? null;
   const label = PLAN_FEATURE_LABELS[feature];
+  const Heading = compact ? "h2" : "h1";
 
   // A page opened in a new tab has nothing to go back to.
   const goBack = () =>
     window.history.length > 1 ? router.back() : router.push("/");
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-start px-4 pt-6 pb-12 sm:min-h-[70vh] sm:justify-center sm:pt-12">
-      <div className="flex w-full max-w-[560px] flex-col items-center gap-7 text-center">
-        <div className="flex size-24 items-center justify-center rounded-full bg-primary/5 sm:size-30">
-          <div className="flex size-16 items-center justify-center rounded-full bg-primary/10 sm:size-22">
+    <div
+      className={cn(
+        "flex flex-1 flex-col items-center px-4",
+        compact
+          ? "justify-center py-10"
+          : "justify-start pt-6 pb-12 sm:min-h-[70vh] sm:justify-center sm:pt-12",
+      )}
+    >
+      <div
+        className={cn(
+          "flex w-full max-w-[560px] flex-col items-center text-center",
+          compact ? "gap-5" : "gap-7",
+        )}
+      >
+        <div
+          className={cn(
+            "flex items-center justify-center rounded-full bg-primary/5",
+            compact ? "size-20" : "size-24 sm:size-30",
+          )}
+        >
+          <div
+            className={cn(
+              "flex items-center justify-center rounded-full bg-primary/10",
+              compact ? "size-13" : "size-16 sm:size-22",
+            )}
+          >
             <IconSparkles
-              className="size-6 text-primary sm:size-8"
+              className={cn(
+                "text-primary",
+                compact ? "size-6" : "size-6 sm:size-8",
+              )}
               aria-hidden
             />
           </div>
@@ -73,12 +109,24 @@ export function UpgradeRequired({ feature }: { feature: PlanFeature }) {
           <p className="text-xs leading-4 font-semibold tracking-[0.6px] text-primary uppercase">
             Upgrade Required
           </p>
-          <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.5px] text-foreground sm:text-3xl sm:leading-[38px]">
+          <Heading
+            className={cn(
+              "font-semibold tracking-[-0.5px] text-foreground",
+              compact
+                ? "text-lg leading-7"
+                : "text-[22px] leading-[30px] sm:text-3xl sm:leading-[38px]",
+            )}
+          >
             {upgradeTo
               ? `Upgrade to ${upgradeTo} to use this`
               : "Your plan doesn't include this"}
-          </h1>
-          <p className="text-sm leading-[22px] text-muted-foreground sm:text-[15px]">
+          </Heading>
+          <p
+            className={cn(
+              "text-sm leading-[22px] text-muted-foreground",
+              !compact && "sm:text-[15px]",
+            )}
+          >
             <span className="font-semibold text-foreground">{label}</span>{" "}
             {planName ? (
               <>
@@ -104,14 +152,16 @@ export function UpgradeRequired({ feature }: { feature: PlanFeature }) {
               See Plans
             </Link>
           </Button>
-          <Button
-            variant="outline"
-            className="w-full sm:w-auto"
-            onClick={goBack}
-          >
-            <IconArrowLeft data-icon="inline-start" />
-            Go Back
-          </Button>
+          {compact ? null : (
+            <Button
+              variant="outline"
+              className="w-full sm:w-auto"
+              onClick={goBack}
+            >
+              <IconArrowLeft data-icon="inline-start" />
+              Go Back
+            </Button>
+          )}
         </div>
 
         <div className="flex max-w-full items-center gap-2 rounded-full border bg-background py-1.5 pr-2 pl-3 text-xs text-muted-foreground">
