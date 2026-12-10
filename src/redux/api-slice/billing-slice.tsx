@@ -124,14 +124,6 @@ export type PaginatedPayments = {
   results: BillingPayment[];
   /** Where to get help if a failed payment's money left the account. */
   money_help?: string;
-  /** Totals over the filtered payments (all pages), for the cards. */
-  summary?: {
-    /** Amount paid per currency; a store normally pays in one. */
-    paid_totals: { currency: string; amount: string }[];
-    paid_count: number;
-    /** Failed or under-review payments. */
-    attention_count: number;
-  };
 };
 
 /** The payment history's filters; empty ones are left out of the request. */

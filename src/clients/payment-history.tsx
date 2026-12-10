@@ -3,17 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ColumnDef, PaginationState } from "@tanstack/react-table";
 import {
-  IconAlertTriangle,
   IconCopy,
   IconDownload,
   IconExternalLink,
   IconInfoCircle,
-  IconReceipt,
   IconRefresh,
   IconSearch,
-  IconWallet,
   IconX,
-  type Icon,
 } from "@tabler/icons-react";
 import { toast } from "sonner";
 
@@ -52,7 +48,6 @@ import {
   retryBillingPayment,
   verifyBillingPayment,
   type BillingPayment,
-  type PaginatedPayments,
 } from "@/redux/api-slice/billing-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 
@@ -80,48 +75,11 @@ const CYCLES: Record<
 
 const NO_RANGE = { from: "", to: "" };
 
-/** One figure in the summary strip above the table. */
-function SummaryTile({
-  icon: TileIcon,
-  label,
-  value,
-  detail,
-  warn = false,
-}: {
-  icon: Icon;
-  label: string;
-  value: string;
-  detail: string;
-  warn?: boolean;
-}) {
-  return (
-    <div className="flex items-start gap-3 bg-background px-5 py-4">
-      <div
-        className={cn(
-          "flex size-9 shrink-0 items-center justify-center rounded-lg",
-          warn
-            ? "bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-300"
-            : "bg-primary/10 text-primary",
-        )}
-      >
-        <TileIcon className="size-[18px]" aria-hidden />
-      </div>
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="truncate text-2xl font-semibold tracking-tight tabular-nums">
-          {value}
-        </p>
-        <p className="text-xs text-muted-foreground">{detail}</p>
-      </div>
-    </div>
-  );
-}
-
 /**
  * The full, paginated payment history on its own page, built on the shared
- * DataTable so it reads like every other list screen. A summary strip on
- * top; filter by date, plan, billing cycle and status; download invoices for
- * paid payments and retry failed ones. Owner only.
+ * DataTable so it reads like every other list screen. Filter by date, plan,
+ * billing cycle and status; download invoices for paid payments and retry
+ * failed ones. Owner only.
  */
 export default function PaymentHistoryClient({
   title,
@@ -134,7 +92,6 @@ export default function PaymentHistoryClient({
   const [data, setData] = useState<BillingPayment[]>([]);
   const [count, setCount] = useState(0);
   const [moneyHelp, setMoneyHelp] = useState("");
-  const [summary, setSummary] = useState<PaginatedPayments["summary"]>();
   const [plans, setPlans] = useState<{ code: string; name: string }[]>([]);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
@@ -191,7 +148,6 @@ export default function PaymentHistoryClient({
       setData(res.results);
       setCount(res.count);
       setMoneyHelp(res.money_help ?? "");
-      setSummary(res.summary);
     } catch {
       // The thunk already shows a toast.
     } finally {
@@ -498,13 +454,6 @@ export default function PaymentHistoryClient({
     [invoiceId, retryingId],
   );
 
-  const paidTotal = summary?.paid_totals.length
-    ? summary.paid_totals
-        .map((total) => formatMoney(total.amount, total.currency))
-        .join(" + ")
-    : "–";
-  const attention = summary?.attention_count ?? 0;
-
   return (
     <div className="flex flex-col gap-5 p-4">
       <PageHeading
@@ -512,31 +461,6 @@ export default function PaymentHistoryClient({
         description={description}
         action={loading && <Spinner className="size-4" />}
       />
-
-      {/* Totals over every page that matches the filters. */}
-      <div className="grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3">
-        <SummaryTile
-          icon={IconWallet}
-          label="Total Paid"
-          value={paidTotal}
-          detail={hasFilters ? "Matching your filters" : "All time"}
-        />
-        <SummaryTile
-          icon={IconReceipt}
-          label="Paid Payments"
-          value={(summary?.paid_count ?? 0).toLocaleString("en-IN")}
-          detail="Successful charges"
-        />
-        <SummaryTile
-          icon={IconAlertTriangle}
-          label="Needs Attention"
-          value={attention.toLocaleString("en-IN")}
-          detail={
-            attention ? "Failed or under review" : "Every payment went through"
-          }
-          warn={attention > 0}
-        />
-      </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-56 flex-1 sm:max-w-xs">
