@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import CampaignDetail from "@/clients/campaign-detail";
+import { readRouteId } from "@/lib/id-cipher";
 
 export const metadata = {
   title: "Campaign",
@@ -12,7 +13,7 @@ export default async function Page({
   params: Promise<{ campaignId: string }>;
 }) {
   const { campaignId } = await params;
-  const parsed = Number(campaignId);
-  if (!Number.isInteger(parsed) || parsed <= 0) notFound();
-  return <CampaignDetail campaignId={parsed} />;
+  const id = readRouteId(campaignId);
+  if (!id) notFound();
+  return <CampaignDetail campaignId={id} />;
 }

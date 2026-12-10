@@ -40,7 +40,6 @@ export type SessionIdentity = {
   company_code?: string | null;
   accessible_stores?: AccessibleStore[];
   permissions?: PermissionMap;
-  user_id?: number | null;
   managed_roles?: StaffRole[];
   queue_only?: boolean;
 };
@@ -84,7 +83,10 @@ export function isWriteMethod(method?: string): boolean {
  * (`is_staff`) is unrestricted within the active tenant (`storeCodes = null`);
  * staff are limited to the `accessible_stores` list the backend sent.
  */
-export function buildAccess(identity: SessionIdentity): RequestAccess {
+export function buildAccess(
+  // The user's plain id: the session holds its token (src/lib/id-cipher.ts).
+  identity: SessionIdentity & { user_id?: number | null },
+): RequestAccess {
   const stores = identity.accessible_stores ?? [];
   const unrestricted = Boolean(identity.is_staff);
   return {

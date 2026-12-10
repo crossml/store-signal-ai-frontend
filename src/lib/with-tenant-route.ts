@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
 import { createAPIResponse, handleApiError } from "@/lib/helpers";
+import { decodeId, decodeQueryIds, encodeIds } from "@/lib/id-cipher";
 import { runWithTenant } from "@/lib/tenant-context";
 import {
   buildAccess,
@@ -69,13 +70,26 @@ export function withTenantRoute(
         .json(createAPIResponse(false, "No tenant for this session.", null));
     }
 
+    // Encrypted IDs (src/lib/id-cipher.ts), as Django's middleware does: the
+    // dashboard names records by token, so the handler gets plain IDs, and
+    // when it asks for tokens back the IDs in the JSON reply are sealed.
+    decodeQueryIds(req.query);
+    if (req.headers["x-encrypted-ids"] === "1") {
+      const json = res.json.bind(res);
+      res.json = (body) => json(encodeIds(body));
+    }
+
     // Central backstop: any error escaping the handler (or the tenant
     // transaction) is logged server-side and returned as a generic 500 — never
     // the raw DB error, which would leak the SQL + params.
     try {
       return await runWithTenant(
         companyCode,
-        buildAccess(session.user),
+        buildAccess({
+          ...session.user,
+          // The session holds the user's token; the queries need the id.
+          user_id: Number(decodeId(session.user.user_id ?? "")) || null,
+        }),
         async () => {
           await handler(req, res);
         },

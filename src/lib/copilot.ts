@@ -30,7 +30,7 @@ export type CopilotSource = {
 };
 
 export type CopilotCitation = {
-  knowledge_id: number;
+  knowledge_id: string;
   title: string;
   url: string | null;
   scope: string;
@@ -39,7 +39,7 @@ export type CopilotCitation = {
 };
 
 export type CopilotSimilarTicket = {
-  id: number;
+  id: string;
   ticket_id: string;
   subject: string;
   status: string;
@@ -68,7 +68,7 @@ export type CopilotMetadata = {
 };
 
 export type CopilotMessage = {
-  id: number;
+  id: string;
   sender: CopilotSender;
   action: CopilotAction;
   message: string;

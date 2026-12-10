@@ -38,8 +38,8 @@ export function ThreadResolutionsCard({
   failed: boolean;
   /** The chat is still going: issues are judged only when it closes. */
   isOpen: boolean;
-  selectedId: number | null;
-  onSelect: (id: number) => void;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
 }) {
   return (
     <ThreadCard

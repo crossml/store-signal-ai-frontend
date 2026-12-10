@@ -1,5 +1,6 @@
 import { and, asc, eq, SQL } from "drizzle-orm";
 
+import { encodeId } from "@/lib/id-cipher";
 import { getDb } from "@/lib/tenant-context";
 import {
   neverSayRules,
@@ -126,6 +127,22 @@ export type VocabularyPayload = {
   word_replacements: WordReplacementPayload[];
 };
 
+// As the dashboard receives them: the API routes send each database id as an
+// encrypted token (src/lib/id-cipher.ts), a string where the rows above hold
+// a number.
+
+/** A record with the named id fields as the dashboard receives them. */
+type AsSent<T, K extends keyof T> = Omit<T, K> & { [P in K]: string };
+
+export type TonePreset = AsSent<TonePresetRecord, "id">;
+export type ToneStyle = AsSent<ToneStyleRecord, "preset">;
+export type ToneStyleForm = AsSent<ToneStylePayload, "preset">;
+export type Vocabulary = Omit<VocabularyRecord, "word_replacements"> & {
+  word_replacements: AsSent<WordReplacementRecord, "id">[];
+};
+export type VocabularyPreset = AsSent<VocabularyPresetRecord, "id">;
+export type NeverSayRulesPreset = AsSent<NeverSayRulesPresetRecord, "id">;
+
 // Queries
 
 /**
@@ -191,7 +208,7 @@ export async function getNeverSayRules(
  */
 export async function getToneStyle(
   store_code: string,
-): Promise<ToneStyleRecord | Record<string, never>> {
+): Promise<ToneStyle | Record<string, never>> {
   const db = getDb();
   const conditions: SQL[] = [];
   const scope = storeIdScope(toneStyle.storeId, store_code);
@@ -217,8 +234,9 @@ export async function getToneStyle(
     .where(conditions.length ? and(...conditions) : undefined)
     .limit(1);
 
-  // A store that hasn't saved its tone yet has no row: {}, not null.
-  return rows[0] ?? {};
+  // A store that hasn't saved its tone yet has no row: {}, not null. The
+  // preset is a relation by name, a token as Django sends it.
+  return rows[0] ? { ...rows[0], preset: encodeId(rows[0].preset) } : {};
 }
 
 /**

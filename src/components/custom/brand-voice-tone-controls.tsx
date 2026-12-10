@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import type { useFormik } from "formik";
-import { type ToneStylePayload } from "@/db/chat";
+import { type ToneStyleForm } from "@/db/chat";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -133,9 +133,9 @@ function ToneRadioField({
 }
 
 type BrandVoiceToneControlsProps = {
-  formik: ReturnType<typeof useFormik<ToneStylePayload>>;
+  formik: ReturnType<typeof useFormik<ToneStyleForm>>;
   // bulletPointsDescription: string;
-  onSliderChange: (key: keyof ToneStylePayload, value: number) => void;
+  onSliderChange: (key: keyof ToneStyleForm, value: number) => void;
 };
 
 export default function BrandVoiceToneControls({

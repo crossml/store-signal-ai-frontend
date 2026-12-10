@@ -9,7 +9,7 @@ import { axiosInstance } from "../axios-config";
 
 /** A billing/shipping address belonging to a customer. */
 export type CustomerAddress = {
-  id: number;
+  id: string;
   external_id: string;
   first_name: string;
   last_name: string;
@@ -47,7 +47,7 @@ export type CustomerSegment =
   | "";
 
 export type CustomerRecord = {
-  id: number;
+  id: string;
   first_name: string;
   last_name: string;
   email: string;
@@ -142,7 +142,7 @@ export type CustomerActivity =
   | { kind: "chat"; id: string; title: string; handler: string; at: string }
   | {
       kind: "ticket";
-      id: number;
+      id: string;
       ticket_id: string;
       title: string;
       status: string;
@@ -159,7 +159,7 @@ export type CustomerProfile = CustomerListRow & {
   currency: string;
   admin_url: string | null;
   recent_orders: {
-    id: number;
+    id: string;
     label: string;
     created_at: string;
     items: number;
@@ -274,7 +274,7 @@ export const FetchCustomerSummary = createAsyncThunk(
 export const FetchCustomerProfile = createAsyncThunk(
   "FetchCustomerProfile",
   async (
-    { storeCode, customerId }: { storeCode: string; customerId: number },
+    { storeCode, customerId }: { storeCode: string; customerId: string },
     thunkAPI,
   ) => {
     try {
@@ -296,7 +296,7 @@ export const FetchCustomerProfile = createAsyncThunk(
 export const FetchCustomerDetails = createAsyncThunk(
   "FetchCustomerDetails",
   async (
-    { storeCode, customerId }: { storeCode: string; customerId: number },
+    { storeCode, customerId }: { storeCode: string; customerId: string },
     thunkAPI,
   ) => {
     try {

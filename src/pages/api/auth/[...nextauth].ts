@@ -4,6 +4,7 @@ import type { AuthOptions } from "next-auth";
 import type { JWT } from "next-auth/jwt";
 import jwt from "jsonwebtoken";
 import { ENDPOINTS } from "@/lib/config";
+import { encodeId } from "@/lib/id-cipher";
 import { refreshIdentity } from "@/lib/session-verify";
 import type {
   AccessibleStore,
@@ -50,7 +51,8 @@ declare module "next-auth" {
       permissions?: PermissionMap;
       store_plans?: Record<string, StorePlan>;
       plan_upgrades?: PlanUpgradeMap;
-      user_id?: number | null;
+      // The user's token (src/lib/id-cipher.ts), like every id the APIs send.
+      user_id?: string | null;
       managed_roles?: StaffRole[];
       queue_only?: boolean;
       all_stores?: boolean;
@@ -243,7 +245,7 @@ export const authOptions: AuthOptions = {
           permissions: token.permissions,
           store_plans: token.store_plans,
           plan_upgrades: token.plan_upgrades,
-          user_id: token.user_id,
+          user_id: token.user_id ? encodeId(token.user_id) : null,
           managed_roles: token.managed_roles,
           queue_only: token.queue_only,
           all_stores: token.all_stores,

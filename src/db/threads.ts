@@ -1,4 +1,5 @@
 import { alias } from "drizzle-orm/pg-core";
+import { encodeId } from "@/lib/id-cipher";
 import { getDb } from "@/lib/tenant-context";
 import { queueScope, storeIdScope, scopedThreadFilter } from "@/db/access";
 import { FEEDBACK_RATING_VALUES } from "@/lib/config";
@@ -43,6 +44,12 @@ import {
 
 /** The agent who closed a thread — a second join of auth_user. */
 const closedByUser = alias(authUser, "closed_by_user");
+
+/**
+ * An order as read from the database. The client's `OrderData` holds the
+ * encrypted token the route sends in place of `id` (src/lib/id-cipher.ts).
+ */
+type OrderRow = Omit<OrderData, "id"> & { id: number };
 
 /**
  * Name of the agent who closed a thread: their full name, else their email,
@@ -759,7 +766,8 @@ export type HandlerEvent = {
 export type ThreadDetail =
   | {
       id: string;
-      store: number;
+      // A token, as Django sends this relation (core/middleware.py).
+      store: string;
       name: string | null;
       is_active: boolean;
       close_reason: string | null;
@@ -1006,7 +1014,7 @@ export async function get_thread_details(
 
   return {
     id: t.id,
-    store: Number(t.storeId),
+    store: encodeId(Number(t.storeId)),
     name: t.name,
     is_active: t.is_active,
     close_reason: t.close_reason,
@@ -1322,7 +1330,7 @@ export async function get_user_metadata(
   };
 }
 
-export async function get_order_data(thread_id: string): Promise<OrderData[]> {
+export async function get_order_data(thread_id: string): Promise<OrderRow[]> {
   const db = getDb();
 
   // Scoped like every thread lookup: the caller's stores, and for a support

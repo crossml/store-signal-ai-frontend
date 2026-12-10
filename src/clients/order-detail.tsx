@@ -437,7 +437,7 @@ function ShippingPanel({
   );
 }
 
-export default function OrderDetail({ orderId }: { orderId: number }) {
+export default function OrderDetail({ orderId }: { orderId: string }) {
   const dispatch = useAppDispatch();
   const router = useRouter();
   const searchParams = useSearchParams();

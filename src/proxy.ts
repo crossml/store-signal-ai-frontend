@@ -4,6 +4,7 @@ import { getToken } from "next-auth/jwt";
 
 import { isSignedOutRoute } from "@/lib/auth-routes";
 import { isDisabledRoute } from "@/lib/disabled-routes";
+import { tokenizeLink } from "@/lib/id-cipher";
 
 // Next.js 16 renamed Middleware → Proxy (see node_modules/next/dist/docs/.../proxy.md).
 // Proxy runs on the Node.js runtime and is meant for FAST, optimistic checks —
@@ -63,6 +64,14 @@ export async function proxy(req: NextRequest) {
   // Switched-off screens can't be opened by typing the URL either.
   if (isDisabledRoute(pathname)) {
     return NextResponse.redirect(new URL("/", req.url));
+  }
+
+  // An old link with plain IDs (a bookmark, an older email) opens with their
+  // tokens (src/lib/id-cipher.ts), so the record matches the lists and gets
+  // live updates.
+  const link = token ? tokenizeLink(new URL(req.url)) : null;
+  if (link) {
+    return NextResponse.redirect(link);
   }
 
   // Otherwise, allow the request to continue

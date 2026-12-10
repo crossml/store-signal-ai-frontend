@@ -181,6 +181,9 @@ DATABASE_URL=postgres://user:pass@host:5432/dbname
 NEXTAUTH_SECRET=<random-secret>
 NEXTAUTH_URL=http://localhost:3000
 
+# Key of the encrypted ID tokens: the same value as the backend's
+ID_CIPHER_KEY=<random-secret>
+
 # Django backend base URL (auth, provisioning, writes)
 NEXT_PUBLIC_BASE_URL=http://localhost:8000
 
@@ -253,7 +256,7 @@ self-skip when `DATABASE_URL` is absent, so DB-less CI still passes.
 
 ## Deployment
 
-- Provide `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, and `NEXT_PUBLIC_BASE_URL` via the environment.
+- Provide `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `ID_CIPHER_KEY` (the backend's value), and `NEXT_PUBLIC_BASE_URL` via the environment.
 - Run `npm run build` then `npm run start` (or deploy to your Node host / Vercel).
 - Ensure the deploy reaches the **same Postgres** as the backend and that the RDS CA bundle (`global-bundle.pem`, fetched on `postinstall`) is present when connecting to RDS.
 - Run `npm run db:check` as a release gate to confirm the schema matches the live DB.

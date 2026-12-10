@@ -183,7 +183,7 @@ function OrderSignals({
 function OrdersPanel({ profile }: { profile: CustomerProfile }) {
   const router = useRouter();
   const orders = profile.recent_orders;
-  const openOrder = (id: number) => router.push(`/crm/orders/${id}`);
+  const openOrder = (id: string) => router.push(`/crm/orders/${id}`);
 
   return (
     <Panel
@@ -533,7 +533,7 @@ function PlatformPanel({
   );
 }
 
-export default function CustomerDetail({ customerId }: { customerId: number }) {
+export default function CustomerDetail({ customerId }: { customerId: string }) {
   const dispatch = useAppDispatch();
   const router = useRouter();
   const searchParams = useSearchParams();
