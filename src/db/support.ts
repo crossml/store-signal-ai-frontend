@@ -1,3 +1,4 @@
+import { encodeId } from "@/lib/id-cipher";
 import { getDb } from "@/lib/tenant-context";
 import { queueScope, scopedThreadFilter } from "@/db/access";
 import { store, supportTicket } from "@/lib/drizzle/schema";
@@ -46,5 +47,10 @@ export async function list_thread_tickets(thread_id: string) {
     )
     .orderBy(desc(supportTicket.createdAt));
 
-  return tickets;
+  // Django sends these relations by name as tokens too (core/middleware.py).
+  return tickets.map((ticket) => ({
+    ...ticket,
+    thread: ticket.thread && encodeId(ticket.thread),
+    customer: ticket.customer && encodeId(ticket.customer),
+  }));
 }

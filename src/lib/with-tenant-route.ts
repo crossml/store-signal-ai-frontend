@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
 import { createAPIResponse, handleApiError } from "@/lib/helpers";
-import { decodeQueryIds, encodeIds } from "@/lib/id-cipher";
+import { decodeId, decodeQueryIds, encodeIds } from "@/lib/id-cipher";
 import { runWithTenant } from "@/lib/tenant-context";
 import {
   buildAccess,
@@ -85,7 +85,11 @@ export function withTenantRoute(
     try {
       return await runWithTenant(
         companyCode,
-        buildAccess(session.user),
+        buildAccess({
+          ...session.user,
+          // The session holds the user's token; the queries need the id.
+          user_id: Number(decodeId(session.user.user_id ?? "")) || null,
+        }),
         async () => {
           await handler(req, res);
         },

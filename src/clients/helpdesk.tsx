@@ -3062,10 +3062,9 @@ export default function HelpDesk() {
         (member) => member.id === staffId,
       );
       // An agent taking a ticket has no staff list; they are the assignee.
-      // The session keeps its plain user id (staff ids arrive as tokens), so
-      // this does not match; the ticket's next load names them.
+      // The session's user id is a token, like the staff ids.
       const me = session?.user;
-      const tookIt = staffId !== null && staffId === String(me?.user_id);
+      const tookIt = staffId !== null && staffId === me?.user_id;
 
       applyTicketRowUpdate(ticketId, {
         internal_assignee: assignedStaff

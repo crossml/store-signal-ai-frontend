@@ -108,7 +108,7 @@ export type RememberedLaunch = {
   /** Started from Settings → Stores: go back there. */
   fromSettings: boolean;
   /** Who was connecting: only they may resume it. */
-  userId: number | null;
+  userId: string | null;
 };
 
 /** Keep a launch a logged-in user is connecting, in case their session ends. */
@@ -127,7 +127,7 @@ export function forgetLaunch() {
  * accepted (the backend refuses older launches anyway).
  */
 export function takeRememberedLaunch(
-  userId: number | null | undefined,
+  userId: string | null | undefined,
 ): RememberedLaunch | null {
   const raw = sessionStorage.getItem(SHOPIFY_PENDING_LAUNCH_KEY);
   forgetLaunch();

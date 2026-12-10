@@ -1,5 +1,6 @@
 import { and, asc, eq, SQL } from "drizzle-orm";
 
+import { encodeId } from "@/lib/id-cipher";
 import { getDb } from "@/lib/tenant-context";
 import {
   neverSayRules,
@@ -207,7 +208,7 @@ export async function getNeverSayRules(
  */
 export async function getToneStyle(
   store_code: string,
-): Promise<ToneStyleRecord | Record<string, never>> {
+): Promise<ToneStyle | Record<string, never>> {
   const db = getDb();
   const conditions: SQL[] = [];
   const scope = storeIdScope(toneStyle.storeId, store_code);
@@ -233,8 +234,9 @@ export async function getToneStyle(
     .where(conditions.length ? and(...conditions) : undefined)
     .limit(1);
 
-  // A store that hasn't saved its tone yet has no row: {}, not null.
-  return rows[0] ?? {};
+  // A store that hasn't saved its tone yet has no row: {}, not null. The
+  // preset is a relation by name, a token as Django sends it.
+  return rows[0] ? { ...rows[0], preset: encodeId(rows[0].preset) } : {};
 }
 
 /**

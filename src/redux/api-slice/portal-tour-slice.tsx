@@ -18,7 +18,7 @@ export type PortalTourData = {
 export const FetchPortalTour = createAsyncThunk(
   "FetchPortalTour",
   // The user the answer belongs to, so a different login asks again.
-  async (_userId: number | null, thunkAPI) => {
+  async (_userId: string | null, thunkAPI) => {
     try {
       const response = await axiosInstance.get(ENDPOINTS.portalTour(), {
         useBackend: true,
@@ -75,7 +75,7 @@ const PortalTourSlice = createSlice({
       FetchPortalTourIsError: null as null | string | object,
       FetchPortalTourData: {} as PortalTourData,
       // Whose outcome this is; undefined until the first request.
-      FetchPortalTourUserId: undefined as number | null | undefined,
+      FetchPortalTourUserId: undefined as string | null | undefined,
     },
     UpdatePortalTourState: {
       UpdatePortalTourIsLoading: false,

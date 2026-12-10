@@ -1,4 +1,5 @@
 import { alias } from "drizzle-orm/pg-core";
+import { encodeId } from "@/lib/id-cipher";
 import { getDb } from "@/lib/tenant-context";
 import { queueScope, storeIdScope, scopedThreadFilter } from "@/db/access";
 import { FEEDBACK_RATING_VALUES } from "@/lib/config";
@@ -765,7 +766,8 @@ export type HandlerEvent = {
 export type ThreadDetail =
   | {
       id: string;
-      store: number;
+      // A token, as Django sends this relation (core/middleware.py).
+      store: string;
       name: string | null;
       is_active: boolean;
       close_reason: string | null;
@@ -1012,7 +1014,7 @@ export async function get_thread_details(
 
   return {
     id: t.id,
-    store: Number(t.storeId),
+    store: encodeId(Number(t.storeId)),
     name: t.name,
     is_active: t.is_active,
     close_reason: t.close_reason,
