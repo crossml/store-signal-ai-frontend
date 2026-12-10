@@ -3,12 +3,12 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
+import ReactMarkdown from "react-markdown";
 import {
-  IconAlertCircle,
   IconAlertTriangle,
-  IconCircleCheck,
   IconCoin,
   IconGauge,
+  IconInfoCircle,
   IconRefresh,
   IconSparkles,
   IconThumbDown,
@@ -18,7 +18,6 @@ import {
 import { CustomerAvatar } from "@/components/custom/customer-avatar";
 import { ProductCarousel } from "@/components/custom/product-carousel";
 import { TestChatInput } from "@/components/custom/knowledge/test-ai/test-chat-input";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -28,6 +27,11 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { BADGE_TONE_STYLES } from "@/lib/badge-tones";
 import {
   KNOWLEDGE_TEST_CHAT_NOTICE,
@@ -35,11 +39,12 @@ import {
   KNOWLEDGE_TEST_SENDERS,
 } from "@/lib/config";
 import { getKnowledgeItemHref } from "@/lib/helpers";
+import { remarkTables } from "@/lib/remark-tables";
 import { cn } from "@/lib/utils";
 import {
-  SetTestAnswerFeedback,
-  type TestFeedback,
+  SetTestAnswerStatus,
   type TestMessage,
+  type TestQuestionStatus,
 } from "@/redux/api-slice/knowledge-test-ai-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 
@@ -85,7 +90,7 @@ function AnswerBubble({
   );
 }
 
-/** The AI credits an answer cost, shown on answers that were found in the knowledge. */
+/** The AI credit an answer cost (every question Test AI runs is charged). */
 function CreditChip() {
   return (
     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
@@ -105,77 +110,80 @@ function ConfidenceChip({ confidence }: { confidence: number }) {
   );
 }
 
-/** Whether the AI found an answer in the knowledge. */
-function AnswerStatusChip({ found }: { found: boolean }) {
-  return found ? (
-    <Badge variant="outline" className={BADGE_TONE_STYLES.success}>
-      <IconCircleCheck />
-      Status: Answered
-    </Badge>
-  ) : (
-    <Badge variant="outline" className={BADGE_TONE_STYLES.danger}>
-      <IconAlertCircle />
-      Status: Not found
-    </Badge>
-  );
-}
-
 /**
- * The thumbs up and down under an answer to a test question. Pressing the
- * rating already given takes it back.
+ * Whether the knowledge answered the question. It starts as the AI's own view
+ * and the user can change it: pressing the other button marks the answer, and
+ * the coverage counts it. Only for the store's test questions: a typed question
+ * is not saved, so it has no mark.
  */
-function FeedbackButtons({ item }: { item: TestMessage }) {
+function StatusMark({ item }: { item: TestMessage }) {
   const dispatch = useAppDispatch();
   const storeCode = useAppSelector(
     (state) => state.GetStoresReducer.selectedStore,
   );
-  if (item.testQuestionId === null || !storeCode) return null;
-  const testQuestionId = item.testQuestionId;
+  if (!storeCode) return null;
 
-  const rate = (rating: TestFeedback) =>
+  const mark = (status: TestQuestionStatus) => {
+    if (item.status === status) return;
     dispatch(
-      SetTestAnswerFeedback({
+      SetTestAnswerStatus({
         storeCode,
         messageId: item.id,
-        testQuestionId,
-        feedback: item.feedback === rating ? null : rating,
-        previous: item.feedback,
+        testQuestionId: item.testQuestionId,
+        status,
+        previous: item.status,
       }),
     );
+  };
 
   return (
-    <span className="ml-auto flex items-center gap-1">
+    <span
+      role="group"
+      aria-label="Mark this answer"
+      className="flex items-center gap-1.5"
+    >
+      <span className="text-xs text-muted-foreground">Status:</span>
       {(
         [
-          { rating: "good", label: "Good answer", Icon: IconThumbUp },
-          { rating: "bad", label: "Bad answer", Icon: IconThumbDown },
+          {
+            status: "answered",
+            label: "Answered",
+            Icon: IconThumbUp,
+            tone: BADGE_TONE_STYLES.success,
+          },
+          {
+            status: "unanswered",
+            label: "Not answered",
+            Icon: IconThumbDown,
+            tone: BADGE_TONE_STYLES.danger,
+          },
         ] as const
-      ).map(({ rating, label, Icon }) => (
-        <Button
-          key={rating}
-          variant="ghost"
-          size="icon-sm"
-          aria-label={label}
-          aria-pressed={item.feedback === rating}
-          onClick={() => rate(rating)}
-          className={cn(
-            item.feedback === rating
-              ? "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary"
-              : "text-muted-foreground",
-          )}
-        >
-          <Icon className="size-4" />
-        </Button>
+      ).map(({ status, label, Icon, tone }) => (
+        <Tooltip key={status}>
+          <TooltipTrigger asChild>
+            <Button
+              variant="outline"
+              size="icon-xs"
+              aria-label={label}
+              aria-pressed={item.status === status}
+              onClick={() => mark(status)}
+              className={cn(
+                item.status === status ? tone : "text-muted-foreground",
+              )}
+            >
+              <Icon />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{label}</TooltipContent>
+        </Tooltip>
       ))}
     </span>
   );
 }
 
-/** One saved AI answer: its text, the products it used, whether anything was found, the credit it cost and its sources. */
+/** One saved AI answer: its text, the products it used, whether the knowledge answered it (the user can change that), the credit it cost and its sources. */
 function AnswerMessage({ item }: { item: TestMessage }) {
   const hasProducts = item.products.length > 0;
-  // The AI answered from the knowledge or the products, or found nothing.
-  const found = item.citations.length > 0 || hasProducts;
   // Several passages can come from one knowledge item: list each item once.
   const sources = [
     ...new Map(
@@ -186,16 +194,27 @@ function AnswerMessage({ item }: { item: TestMessage }) {
   ];
   return (
     <AnswerBubble className={hasProducts ? "flex-1" : undefined}>
-      <p className="leading-relaxed whitespace-pre-wrap">{item.message}</p>
+      {/* The AI writes Markdown: bold, lists and tables. The id gives it the
+          same list, heading and table styles as a customer chat. */}
+      <div
+        id="markdown-message-bubble"
+        className="min-w-0 leading-relaxed wrap-anywhere [&_p+p]:mt-2"
+      >
+        <ReactMarkdown remarkPlugins={[remarkTables]}>
+          {item.message}
+        </ReactMarkdown>
+      </div>
       {hasProducts && <ProductCarousel products={item.products} alignStart />}
       <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t pt-2.5">
-        <AnswerStatusChip found={found} />
-        {found && item.confidence !== null && (
+        {/* Only a test question can be marked: it is the one that is saved. A
+            question Test AI does not run has nothing to mark either. */}
+        {!item.blocked && item.testQuestionId !== null && (
+          <StatusMark item={item} />
+        )}
+        {item.confidence !== null && (
           <ConfidenceChip confidence={item.confidence} />
         )}
-        {found && <CreditChip />}
-        {/* Nothing to rate when the AI found no answer. */}
-        {found && <FeedbackButtons item={item} />}
+        <CreditChip />
       </div>
       {(sources.length > 0 || hasProducts) && (
         <p className="mt-1.5 text-xs text-muted-foreground">
@@ -244,6 +263,7 @@ export function TestChatPanel({
     TestChatItems: messages,
     TestChatPendingQuestion: pendingQuestion,
     TestChatError: error,
+    TestChatNotice: notice,
   } = useAppSelector((state) => state.GetKnowledgeTestAiReducer.TestChatState);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -260,13 +280,24 @@ export function TestChatPanel({
       aria-label="AI Test Chat"
       className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border bg-card"
     >
-      <header className="flex flex-col gap-0.5 border-b px-3 py-2.5 sm:px-4 sm:py-3">
-        <h3 className="text-sm font-semibold">AI Test Chat</h3>
-        <p className="text-xs text-muted-foreground">
-          Answers come from your knowledge and products.{" "}
-          {KNOWLEDGE_TEST_CHAT_NOTICE}
-        </p>
+      <header className="flex items-start justify-between gap-3 border-b px-3 py-2.5 sm:px-4 sm:py-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h3 className="text-sm font-semibold">AI Test Chat</h3>
+          <p className="text-xs text-muted-foreground">
+            Answers come from your knowledge and products.{" "}
+            {KNOWLEDGE_TEST_CHAT_NOTICE}
+          </p>
+        </div>
       </header>
+      {notice && (
+        <p
+          role="status"
+          className="flex items-start gap-2 border-b bg-muted/40 px-3 py-2 text-xs text-muted-foreground sm:px-4"
+        >
+          <IconInfoCircle className="mt-0.5 size-3.5 shrink-0" />
+          {notice}
+        </p>
+      )}
 
       <div
         ref={scrollRef}

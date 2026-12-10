@@ -49,9 +49,11 @@ export function TestAiPage() {
   // A question is being answered until it succeeds or fails.
   const isAsking = pendingQuestion !== null && error === null;
 
-  // The chat is not saved: it ends when the user leaves the page or switches
-  // store, so the next visit starts empty.
+  // The chat does not outlive the page: what it shows is emptied when the page
+  // is opened or left, or the store changes. The backend's copy goes with the
+  // next question (this tab remembers its id) or after 30 minutes.
   useEffect(() => {
+    dispatch(ResetTestChat());
     return () => {
       dispatch(ResetTestChat());
     };
