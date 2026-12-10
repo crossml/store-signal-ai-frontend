@@ -53,10 +53,10 @@ const PAGE_SIZE = 15;
 type StatusFilter = "all" | "paid" | "failed" | "needs_review";
 
 const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
-  { value: "all", label: "All payments" },
+  { value: "all", label: "All Payments" },
   { value: "paid", label: "Paid" },
   { value: "failed", label: "Failed" },
-  { value: "needs_review", label: "Under review" },
+  { value: "needs_review", label: "Under Review" },
 ];
 
 /**
@@ -382,7 +382,7 @@ export default function PaymentHistoryClient({
         onPaginationChange={setPagination}
         isLoading={loading}
         noun="payment"
-        emptyTitle="No payments yet"
+        emptyTitle="No Payments Yet"
         emptyDescription="Payments show here once you buy a plan or add balance."
       />
 

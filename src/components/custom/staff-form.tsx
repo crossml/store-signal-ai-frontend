@@ -30,7 +30,7 @@ import { formikErrorsFromZod, applyServerFieldErrors } from "@/lib/form-errors";
 import { CreateStaff } from "@/redux/api-slice/tenancy-slice";
 import { ASSIGNABLE_ROLES, ROLE_LABELS } from "@/lib/staff-roles";
 import { useManagedRoles } from "@/hooks/use-managed-roles";
-import { usePlanFeature } from "@/hooks/use-plan-feature";
+import { staffRolesAllowed } from "@/hooks/use-plan-feature";
 import { InfoIcon } from "@/components/custom/info-icon";
 import { StoreAccessField } from "@/components/custom/store-access-field";
 
@@ -83,13 +83,6 @@ export default function StaffForm({
   const dispatch = useAppDispatch();
   // Only the roles this user may give (a manager: agent, content manager).
   const managedRoles = useManagedRoles();
-  // A plan without staff roles gives every new staff member the Manager role.
-  const staffRoles = usePlanFeature("staff_roles", true);
-  const roleOptions = ASSIGNABLE_ROLES.filter(
-    (role) =>
-      managedRoles.includes(role.value) &&
-      (staffRoles || role.value === "manager"),
-  );
   const { staffSaving } = useAppSelector((state) => state.GetTenancyReducer);
   // Someone with every store starts new staff on every store, as before;
   // anyone else picks from their own stores.
@@ -129,6 +122,15 @@ export default function StaffForm({
       applyServerFieldErrors(formik, result.payload);
     },
   });
+
+  // A store whose plan has no staff roles takes only Managers.
+  const storePlans = session?.user?.store_plans;
+  const staffRoles = staffRolesAllowed(storePlans, formik.values);
+  const roleOptions = ASSIGNABLE_ROLES.filter(
+    (role) =>
+      managedRoles.includes(role.value) &&
+      (staffRoles || role.value === "manager"),
+  );
 
   // Create Staff stays off until every field is valid.
   const isComplete = validationSchema.safeParse(formik.values).success;
@@ -251,7 +253,13 @@ export default function StaffForm({
               }}
               disabled={staffSaving}
               onChange={(next) => {
-                formik.setValues({ ...formik.values, ...next });
+                // Picking a store that takes only Managers clears another role.
+                const role =
+                  staffRolesAllowed(storePlans, next) ||
+                  formik.values.role === "manager"
+                    ? formik.values.role
+                    : "";
+                formik.setValues({ ...formik.values, ...next, role });
                 formik.setFieldTouched("stores", true, false);
               }}
               error={
