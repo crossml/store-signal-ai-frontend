@@ -10,6 +10,7 @@ import { getApiErrorMessage } from "@/lib/helpers";
 import type { TicketLanguage, TicketSentiment } from "@/lib/ticket-options";
 import { toast } from "sonner";
 import { isAxiosError } from "axios";
+import { bestErrorMessage } from "@/lib/api-errors";
 import { OrderData } from "@/redux/api-slice/thread-slice";
 import type { CustomerSegment } from "@/redux/api-slice/customer-slice";
 import type {
@@ -470,7 +471,7 @@ export const SupportTicketMessageSend = createAsyncThunk(
       const data = response?.data;
 
       toast.error("Couldn't send message.", {
-        description: data?.message || "Please try again later.",
+        description: bestErrorMessage(data, "Please try again later."),
       });
 
       return thunkAPI.rejectWithValue(data || "Couldn't send message.");
@@ -639,8 +640,7 @@ export const CreateSupportTicket = createAsyncThunk(
       toast.error("Couldn't create ticket", {
         description:
           getApiErrorMessage(data?.data) ||
-          data?.message ||
-          "Please check the form and try again.",
+          bestErrorMessage(data, "Please check the form and try again."),
       });
       return thunkAPI.rejectWithValue(data || "Couldn't link the customer");
     }
@@ -737,7 +737,7 @@ export const SupportTicketAgentDraftSave = createAsyncThunk(
       const data = response?.data;
 
       toast.error("Couldn't save draft message.", {
-        description: data?.message || "Please try again later.",
+        description: bestErrorMessage(data, "Please try again later."),
       });
 
       return thunkAPI.rejectWithValue(
