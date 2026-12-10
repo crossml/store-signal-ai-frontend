@@ -652,18 +652,15 @@ export const WIDGET_API_BASE = createAPIUrl(undefined, "django");
 export const PRODUCT_FAQ_SNIPPET =
   '<div id="store-signal-pdp-questions"></div>';
 export const PRODUCT_FAQ_INSTALL_STEPS = [
-  "In your Shopify admin, open Online Store → Themes, then click Customize on your live theme.",
-  "Click the page name at the top (it says Home page) and choose Products → Default product.",
-  "In the left panel, open Product information → Details, click Add block and choose Custom Liquid.",
-  "Copy the snippet and paste it into the Liquid code box.",
-  "Drag the Custom Liquid block to just under Buy buttons, then click Save.",
-  "Open a product on your store. The questions show once the product has them.",
+  "In Shopify admin, open Online Store → Themes → Customize, then go to Products → Default product.",
+  "Under Product information, add a Custom Liquid block and paste the snippet below.",
+  "Move the block under Buy buttons and click Save.",
 ] as const;
-// Example questions for the Settings preview; real ones are written per product.
-export const PRODUCT_FAQ_PREVIEW_QUESTIONS = [
-  "What material is it made of?",
-  "How should I clean it?",
-  "What comes in the box?",
+// The same, when the Open Theme Editor button takes the merchant to the product page.
+export const PRODUCT_FAQ_EDITOR_INSTALL_STEPS = [
+  "Click Open Theme Editor. It opens your product page (Products → Default product).",
+  "Under Product information, add a Custom Liquid block and paste the snippet below.",
+  "Move the block under Buy buttons and click Save.",
 ] as const;
 
 export const DEFAULT_API_PAGE_SIZE = 15;
