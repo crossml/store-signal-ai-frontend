@@ -1232,3 +1232,12 @@ export const LANGUAGE_DETECTED_NOTE =
 export const MAX_MESSAGE_LENGTH = 1000;
 export const MESSAGE_TOO_LONG_TEXT =
   "Your message is too long. Please shorten it and try again.";
+
+// Image types the chat button icon accepts, the same as the logo's
+// (store/constants.py LAUNCHER_ICON_ALLOWED_EXTENSIONS on the backend).
+export const LAUNCHER_ICON_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/svg+xml",
+  "image/webp",
+];
