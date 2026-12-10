@@ -11,7 +11,8 @@ import { withTenantRoute } from "@/lib/with-tenant-route";
  * Returns the latest UserMetadata row for the thread. When none exists, Django
  * serializes a None instance which yields {} (empty object).
  */
-export default withTenantRoute(handler, "conversations");
+// Open to a paused store too (reads only): threads stay readable.
+export default withTenantRoute(handler, "conversations", true);
 
 async function handler(req: NextApiRequest, res: NextApiResponse<APIResponse>) {
   if (req.method !== "GET") {

@@ -211,7 +211,13 @@ export function PlanSummaryCard({
   const noPlan = !credits.plan;
   const onTrial = Boolean(credits.plan && credits.is_free);
   const renews = Boolean(autoRenew && !autoRenew.cancel_at_cycle_end);
-  const endsOn = renews ? autoRenew?.next_charge_on : credits.end_date;
+  // In its grace days the renewal day has passed unpaid; the grace banner
+  // above the page already says when the store pauses.
+  const endsOn = overview.grace
+    ? null
+    : renews
+      ? autoRenew?.next_charge_on
+      : credits.end_date;
   const monthly = credits.monthly_credits ?? 0;
   const balance = Number(credits.balance);
   const days = attention.days_left;

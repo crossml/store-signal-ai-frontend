@@ -191,7 +191,37 @@ export type BillingOverview = {
   };
   /** Smallest and largest top-up amount the backend accepts. */
   top_up: { min: number; max: number };
+  /**
+   * The renewal is unpaid and the store pauses on `locks_on` (it keeps
+   * working until then). `pay_url` is Razorpay's page to pay a charge it is
+   * still retrying; empty otherwise.
+   */
+  grace: {
+    locks_on: string;
+    reason: "payment_failed" | "shopify_frozen" | "plan_ended";
+    pay_url: string;
+  } | null;
+  /** What cancelling the plan now means; null with no plan in force. */
+  cancel: {
+    /** The day the store pauses if cancelled now. */
+    ends_on: string;
+    /** What stops working, in plain sentences. */
+    stops: string[];
+    /** The plan's own features that stop. */
+    features: string[];
+    reasons: { value: CancelReason; label: string }[];
+  } | null;
 };
+
+/** Why the owner cancels (backend `CancelReason`). */
+export type CancelReason =
+  | "too_expensive"
+  | "missing_features"
+  | "not_using"
+  | "moving_tool"
+  | "technical_problems"
+  | "seasonal"
+  | "other";
 
 export type CheckoutPurpose = "monthly_plan" | "yearly_plan" | "top_up";
 
@@ -472,17 +502,18 @@ export const confirmShopifyReturn = createAsyncThunk(
 /** Turns off auto-renew for the monthly plan. */
 export const cancelAutoRenew = createAsyncThunk(
   "billing/cancelAutoRenew",
-  async (_: void, thunkAPI) => {
+  async (body: { reason: CancelReason; note: string }, thunkAPI) => {
     try {
       const response = await axiosInstance.post(
         ENDPOINTS.cancelAutoRenew(),
-        undefined,
+        body,
         { params: storeParams(thunkAPI.getState) },
       );
-      return response.data.message as string;
+      // The day the plan stops working.
+      return response.data.data?.ends_on as string;
     } catch (error) {
       return thunkAPI.rejectWithValue(
-        errorMessage(error, "Could not turn off auto-renew."),
+        errorMessage(error, "Could not cancel the plan."),
       );
     }
   },

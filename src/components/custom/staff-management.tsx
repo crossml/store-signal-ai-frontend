@@ -27,7 +27,7 @@ import {
 } from "@/components/custom/store-access-field";
 import { ASSIGNABLE_ROLES, ROLE_LABELS } from "@/lib/staff-roles";
 import { useManagedRoles } from "@/hooks/use-managed-roles";
-import { staffRolesAllowed } from "@/hooks/use-plan-feature";
+import { staffRolesAllowed, useStorePaused } from "@/hooks/use-plan-feature";
 import type { StaffRole } from "@/lib/tenant-types";
 import { StaffDataTable } from "@/components/custom/staff-data-table";
 import {
@@ -60,6 +60,7 @@ export default function StaffManagement({
   contentClassName?: string;
 }) {
   const dispatch = useAppDispatch();
+  const paused = useStorePaused();
   const { staff, staffLoading } = useAppSelector(
     (state) => state.GetTenancyReducer,
   );
@@ -215,10 +216,16 @@ export default function StaffManagement({
           </Button>
         )}
 
-        <Button className="ml-auto" onClick={() => setFormOpen(true)}>
-          <IconPlus />
-          Add Staff
-        </Button>
+        {/* A paused store (no plan) has no staff seats to give. */}
+        <span
+          className="ml-auto"
+          title={paused ? "Choose a plan to add staff." : undefined}
+        >
+          <Button disabled={paused} onClick={() => setFormOpen(true)}>
+            <IconPlus />
+            Add Staff
+          </Button>
+        </span>
       </div>
 
       <div className={contentClassName}>

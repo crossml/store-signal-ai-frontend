@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {
+  IconArrowRight,
   IconChevronRight,
   IconFileText,
   IconLink,
@@ -160,8 +161,8 @@ export function KnowledgeEmptyState() {
                 </p>
               </div>
               <IconChevronRight className="size-4 shrink-0 text-muted-foreground sm:hidden" />
-              <span className="mt-auto text-xs font-medium text-primary max-sm:hidden">
-                {action} →
+              <span className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-primary max-sm:hidden">
+                {action} <IconArrowRight className="size-3.5" />
               </span>
             </Link>
           ),
