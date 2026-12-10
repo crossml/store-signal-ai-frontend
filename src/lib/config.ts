@@ -274,9 +274,8 @@ export const ENDPOINTS = {
   // How many of the test questions the store's AI answered (answered over the
   // ones asked), and how many were never asked. Django.
   fetchTestCoverage: () => `/knowledge/test-questions/coverage/`,
-  // PATCH a good/bad rating on the AI's latest answer to a test question.
-  testQuestionFeedback: (id: number) =>
-    `/knowledge/test-questions/${id}/feedback/`,
+  // PATCH the user's mark (answered or not) on the AI's latest answer to a test question.
+  testQuestionStatus: (id: number) => `/knowledge/test-questions/${id}/status/`,
   // How many customer questions the AI answered over a period, the change
   // since the period before, and the questions it couldn't answer most often. Django.
   fetchAnswerCoverage: () => `/chat/answer-coverage/`,
@@ -284,7 +283,9 @@ export const ENDPOINTS = {
   // The workflows that left customer questions unanswered, with how many each left.
   fetchUnansweredWorkflows: () => `/chat/unanswered-questions/workflows/`,
   // The Test AI chat: POST a question to have the AI answer it from the
-  // store's knowledge. Nothing is saved. Django.
+  // store's knowledge. Nothing is saved to the database; the chat is kept in
+  // Redis for a short while, and the id of a chat the tab left is sent along to
+  // clear it. Django.
   testAnswer: () => `/knowledge/test-answer/`,
   // Website URL discovery: POST a site URL, get back the pages found on it
   // (url, title, word count) so the user can pick which to index. Django.
@@ -1114,9 +1115,12 @@ export const KNOWLEDGE_TEST_QUESTION_MAX_LENGTH = 100;
 // What a Test AI answer says its products came from. Shopify is the only
 // platform a store can be connected with today.
 export const KNOWLEDGE_TEST_PRODUCT_SOURCE_LABEL = "Shopify Products";
-// Said under the Test AI chat: it is never saved.
+// Said under the Test AI chat: how long it is kept.
 export const KNOWLEDGE_TEST_CHAT_NOTICE =
-  "This chat isn't saved. It will be cleared when you switch pages or reload.";
+  "The AI remembers this chat while you stay on this page. It is cleared when you reload or leave the page.";
+// Said in the chat when it had ended while the user was away.
+export const KNOWLEDGE_TEST_CHAT_ENDED_NOTICE =
+  "Your earlier chat ended after 30 minutes without use, so this is a new chat.";
 // Who wrote a Test AI chat message.
 // How the store's AI did on a test question, as the backend names it. A
 // question not asked yet has none; "not_asked" picks those in the status filter.
