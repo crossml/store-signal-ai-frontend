@@ -733,7 +733,7 @@ export const SupportTicketAgentDraftSave = createAsyncThunk(
       const data = response?.data;
 
       toast.error("Couldn't save draft message.", {
-        description: data?.message || "Please try again later.",
+        description: bestErrorMessage(data, "Please try again later."),
       });
 
       return thunkAPI.rejectWithValue(
