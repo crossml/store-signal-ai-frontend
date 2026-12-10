@@ -10,7 +10,8 @@ import { withTenantRoute } from "@/lib/with-tenant-route";
  * the dashboard makes a single request (one tenant transaction, one verify) and
  * benefits from the shared short-TTL cache instead of 5 separate calls.
  */
-export default withTenantRoute(handler, "team_metrics");
+// Open to a paused store too: the dashboard stays usable without a plan.
+export default withTenantRoute(handler, "team_metrics", true);
 
 async function handler(req: NextApiRequest, res: NextApiResponse<APIResponse>) {
   if (req.method !== "GET") {

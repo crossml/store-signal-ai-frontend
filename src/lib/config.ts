@@ -652,13 +652,13 @@ export const WIDGET_API_BASE = createAPIUrl(undefined, "django");
 export const PRODUCT_FAQ_SNIPPET =
   '<div id="store-signal-pdp-questions"></div>';
 export const PRODUCT_FAQ_INSTALL_STEPS = [
-  "In Shopify admin, open Online Store → Themes → Customize, then go to Products → Default product.",
+  "In Shopify admin, open Online Store > Themes > Customize, then go to Products > Default product.",
   "Under Product information, add a Custom Liquid block and paste the snippet below.",
   "Move the block under Buy buttons and click Save.",
 ] as const;
 // The same, when the Open Theme Editor button takes the merchant to the product page.
 export const PRODUCT_FAQ_EDITOR_INSTALL_STEPS = [
-  "Click Open Theme Editor. It opens your product page (Products → Default product).",
+  "Click Open Theme Editor. It opens your product page (Products > Default product).",
   "Under Product information, add a Custom Liquid block and paste the snippet below.",
   "Move the block under Buy buttons and click Save.",
 ] as const;
@@ -892,7 +892,7 @@ export const WIDGET_INSTALL_STEPS = {
   ],
   // Stores on their own custom Shopify app (connected before the public app).
   shopify: [
-    "In your Shopify admin, open Online Store → Themes.",
+    "In your Shopify admin, open Online Store > Themes.",
     "On your live theme, choose Edit code.",
     "Open layout/theme.liquid.",
     "Paste the snippet at the very end of the file, just before </body>, and save.",
@@ -1059,8 +1059,8 @@ export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Gmail's steps. A new mailbox provider adds its own list here.
 export const GMAIL_STEPS = [
-  'In Gmail open Settings → See all settings → "Forwarding and POP/IMAP".',
-  'Click "Add a forwarding address", paste the address above, then Next → Proceed → OK.',
+  'In Gmail open Settings > See all settings > "Forwarding and POP/IMAP".',
+  'Click "Add a forwarding address", paste the address above, then click Next, Proceed and OK.',
   "Google emails a confirmation to that address. It appears on this page within a minute.",
   'Confirm it in Gmail, then select "Forward a copy of incoming mail to" the new address and Save Changes.',
   "Come back here and send the test email.",

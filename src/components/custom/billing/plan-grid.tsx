@@ -44,7 +44,6 @@ export default function PlanGrid({
   isLoading,
   cycle,
   onCycleChange,
-  currentCycle,
   disabled,
   onChoose,
 }: {
@@ -52,8 +51,6 @@ export default function PlanGrid({
   isLoading: boolean;
   cycle: Cycle;
   onCycleChange: (cycle: Cycle) => void;
-  /** The cycle the store pays on now, if any. */
-  currentCycle: string | null;
   /** Payments off, or a payment already in progress. */
   disabled: boolean;
   onChoose: (plan: BillingPlan, choice: PlanChoice) => void;
@@ -115,11 +112,16 @@ export default function PlanGrid({
           const price = Number(choice.amount);
           const yearly = cycle === "yearly";
           const yearlySaving = Number(plan.monthly_price) * 12 - price;
-          const changesCycle = Boolean(currentCycle && currentCycle !== cycle);
           const primary =
-            choice.action === "upgrade" || choice.action === "subscribe";
+            choice.action === "upgrade" ||
+            choice.action === "subscribe" ||
+            choice.action === "switch";
+          // "Active" (renew included) and "Currently Not Available" can't be
+          // clicked; a plan that stops renewing is kept from the plan card.
           const locked =
-            choice.action === "current" || choice.action === "unavailable";
+            choice.action === "current" ||
+            choice.action === "renew" ||
+            choice.action === "unavailable";
           const popular = plan.code === POPULAR_PLAN_CODE && !onPaidPlan;
           const custom = choice.action === "contact";
           return (
@@ -137,7 +139,7 @@ export default function PlanGrid({
                 </Badge>
               )}
 
-              {/* Name and the current-plan tag */}
+              {/* Name (the plan in force says "Active" on its button) */}
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <Typography variant="h6" as="h4">
@@ -149,9 +151,6 @@ export default function PlanGrid({
                     </Typography>
                   )}
                 </div>
-                {choice.is_current && (
-                  <Badge className={BADGE_TONE_STYLES.accent}>Current</Badge>
-                )}
               </div>
 
               {/* Price */}
@@ -227,7 +226,7 @@ export default function PlanGrid({
                     disabled={disabled || locked}
                     onClick={() => onChoose(plan, choice)}
                   >
-                    {actionLabel(choice.action, cycle, changesCycle)}
+                    {actionLabel(choice.action)}
                   </Button>
                 )}
               </div>
