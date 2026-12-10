@@ -141,7 +141,9 @@ export function CurrentPlanCard({
       ? formatDate(autoRenew.next_charge_on)
       : yearly
         ? formatDate(yearly.ends_on)
-        : "Not renewing";
+        : credits.plan
+          ? "Not renewing"
+          : "—";
   const endDate = credits.end_date
     ? formatDate(credits.end_date)
     : overview.paid_until
@@ -310,9 +312,9 @@ export function CreditsCard({
                 className="size-2 shrink-0 rounded-full bg-destructive"
                 aria-hidden
               />
-              {credits.balance > 0
-                ? "No active plan — the AI has stopped replying. Choose a plan to restart it."
-                : "No balance left — the AI has stopped replying."}
+              {credits.plan
+                ? "Balance used up, so your chat widget is offline. Add balance to turn it back on."
+                : "Your chat widget is offline. Choose a plan to turn it back on."}
             </p>
           )}
         </div>
