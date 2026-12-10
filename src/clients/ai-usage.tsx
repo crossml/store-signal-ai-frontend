@@ -132,13 +132,16 @@ export default function AIUsage({
     {
       label: "Balance Left",
       value: credits ? formatMoney(credits.balance, credits.currency) : "–",
-      // Empty until loaded, so it never flashes the out-of-credits warning.
+      // Empty until loaded, so it never flashes a warning. With no plan the
+      // Plan Cycle card already says so; only a used-up balance is said here.
       note: !credits
         ? ""
         : credits.has_quota
           ? "AI is replying normally"
-          : "No balance left: the AI has stopped replying",
-      danger: credits && !credits.has_quota,
+          : credits.plan
+            ? "Balance used up: your chat widget is offline"
+            : "",
+      danger: Boolean(credits && !credits.has_quota && credits.plan),
     },
     {
       label: "Plan Cycle",

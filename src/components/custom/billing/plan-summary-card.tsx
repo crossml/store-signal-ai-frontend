@@ -238,8 +238,8 @@ export function PlanSummaryCard({
   let lead: string | null = null;
   let facts: (string | null)[];
   if (noPlan) {
-    lead = "Your AI is paused.";
-    facts = ["Choose a plan to start answering customers again."];
+    lead = "Your chat widget is offline.";
+    facts = ["Shoppers can't chat with your AI until you choose a plan."];
   } else if (attention.reason === "credits") {
     lead = `Only ${attention.credits_left_percent}% of balance left`;
     facts = [
