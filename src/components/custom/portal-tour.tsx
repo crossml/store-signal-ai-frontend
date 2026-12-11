@@ -26,21 +26,13 @@ import {
   UpdatePortalTour,
   type PortalTourStatus,
 } from "@/redux/api-slice/portal-tour-slice";
-import { API_TIMEOUT_MS } from "@/redux/axios-config";
+import { useStorePlan } from "@/hooks/use-plan-feature";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 
 /** Room left around the highlighted element. */
 const SPOTLIGHT_PADDING = 6;
-/** How often, and for how long, a tour looks for elements still loading. */
+/** How often the tour looks for elements still loading. */
 const RESOLVE_INTERVAL_MS = 250;
-/** Wait on the step's page, counted from arriving there. */
-const RESOLVE_PAGE_MS = 2500;
-/**
- * Longest wait in all, from when the step comes up: covers opening the page
- * and anything on it still loading. An API call gives up at its timeout, so
- * a stuck request can't hold the tour past that.
- */
-const RESOLVE_MAX_MS = API_TIMEOUT_MS;
 /** Marks a part of a page still loading what a step points at. */
 const PENDING_SELECTOR = "[data-tour-pending]";
 
@@ -152,16 +144,13 @@ function PortalTourOverlay({ pathname }: { pathname: string | null }) {
   const dispatch = useAppDispatch();
   const router = useRouter();
   const { data: session } = useSession();
+  const plan = useStorePlan();
   // Fixed for one run of the tour.
-  const [candidates] = useState(() => buildPortalTourSteps(session?.user));
-  // Optional steps whose element never showed up on their page, and the
-  // pages already checked. A page is checked when the tour first reaches
-  // it: its panels can still be loading, so it keeps looking for a moment.
-  const [missing, setMissing] = useState<ReadonlySet<string>>(new Set());
-  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
-  // Where the user asked to go; missing steps are passed over in the
-  // direction they were heading.
-  const [cursor, setCursor] = useState({ position: 0, direction: 1 });
+  const [candidates] = useState(() =>
+    buildPortalTourSteps(session?.user, plan),
+  );
+  // Every step shows until the user moves on; none is skipped on a timer.
+  const [position, setPosition] = useState(0);
 
   const [target, setTarget] = useState<{ rect: Rect; name: string } | null>(
     null,
@@ -171,34 +160,16 @@ function PortalTourOverlay({ pathname }: { pathname: string | null }) {
     left: number;
     placement: Placement;
   } | null>(null);
+  // The step's page is still loading its element.
+  const [pending, setPending] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const primaryRef = useRef<HTMLButtonElement>(null);
 
-  const present = (position: number) =>
-    position >= 0 &&
-    position < candidates.length &&
-    !missing.has(candidates[position].id);
-  const settle = (position: number, direction: number) => {
-    for (
-      let at = position;
-      at >= 0 && at < candidates.length;
-      at += direction
-    ) {
-      if (present(at)) return at;
-    }
-    return -1;
-  };
-  let position = settle(cursor.position, cursor.direction);
-  // Nothing left backwards: the first step that is there.
-  if (position < 0 && cursor.direction < 0) position = settle(0, 1);
-  const step = position >= 0 ? candidates[position] : null;
-  const shown = candidates.filter((item) => !missing.has(item.id));
-  const index = step ? shown.indexOf(step) : -1;
-  const total = shown.length;
-  const isFirst = settle(position - 1, -1) < 0;
-  const isLast = settle(position + 1, 1) < 0;
-  // The page the step lives on; "" for the page the tour started on.
-  const group = step?.path ?? "";
+  const step = candidates[position] ?? null;
+  const index = position;
+  const total = candidates.length;
+  const isFirst = position === 0;
+  const isLast = position === candidates.length - 1;
 
   // Load the tour's pages up front, so moving to the next one is quick.
   useEffect(() => {
@@ -216,43 +187,6 @@ function PortalTourOverlay({ pathname }: { pathname: string | null }) {
     openedRef.current = step.id;
     if (pathOf(step.path) !== pathname) router.push(step.path);
   }, [step, pathname, router]);
-
-  // Check the page's optional steps once it has loaded. It waits while the
-  // page is still opening, and while the page shows a loading marker, then
-  // a moment more after arriving; all of it within RESOLVE_MAX_MS.
-  useEffect(() => {
-    if (checked.has(group)) return;
-    const members = candidates.filter(
-      (item) => item.optional && (item.path ?? "") === group,
-    );
-    const startedAt = Date.now();
-    let arrivedAt: number | null = null;
-    const timer = window.setInterval(() => {
-      const now = Date.now();
-      const onPage = !group || pathOf(group) === window.location.pathname;
-      if (onPage && arrivedAt === null) arrivedAt = now;
-      const notFound = members.filter((item) => !findTourTarget(item));
-      const waiting =
-        !onPage ||
-        now - (arrivedAt ?? now) < RESOLVE_PAGE_MS ||
-        pagePending();
-      if (
-        (!onPage || notFound.length > 0) &&
-        waiting &&
-        now - startedAt < RESOLVE_MAX_MS
-      ) {
-        return;
-      }
-      window.clearInterval(timer);
-      setMissing((current) =>
-        notFound.length
-          ? new Set([...current, ...notFound.map((item) => item.id)])
-          : current,
-      );
-      setChecked((current) => new Set([...current, group]));
-    }, RESOLVE_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [candidates, checked, group]);
 
   const measure = useCallback(() => {
     if (!step) return;
@@ -274,10 +208,11 @@ function PortalTourOverlay({ pathname }: { pathname: string | null }) {
       sameTarget(current, nextTarget) ? current : nextTarget,
     );
     const cardEl = cardRef.current;
-    // The step's page is still drawing its element: the card stays where
+    // The step's page is still loading its element: the card stays where
     // it was rather than jumping to the centre, and glides over once the
     // element is there.
-    const loading = !!step.optional && !nextTarget;
+    const loading = !!step.optional && !nextTarget && pagePending();
+    setPending(loading);
     if (cardEl && !(loading && cardEl.style.top)) {
       const next = placeTourCard(
         nextTarget?.rect ?? null,
@@ -336,10 +271,10 @@ function PortalTourOverlay({ pathname }: { pathname: string | null }) {
 
   const goNext = useCallback(() => {
     if (isLast) finish("completed");
-    else setCursor({ position: position + 1, direction: 1 });
+    else setPosition(position + 1);
   }, [isLast, finish, position]);
   const goPrevious = useCallback(() => {
-    if (!isFirst) setCursor({ position: position - 1, direction: -1 });
+    if (!isFirst) setPosition(position - 1);
   }, [isFirst, position]);
 
   // Keyboard: Esc closes it, the arrow keys move between steps.
@@ -375,11 +310,10 @@ function PortalTourOverlay({ pathname }: { pathname: string | null }) {
 
   if (!step) return null;
 
-  // An optional step whose element hasn't appeared yet: the page is still
-  // loading, or it isn't there (then the step is passed over once checked).
-  // The card stays up meanwhile — hiding it blinked the tour out and took
-  // keyboard focus off "Next".
-  const waiting = !!step.optional && !target;
+  // An optional step whose page is still loading its element. The card
+  // stays up meanwhile — hiding it blinked the tour out and took keyboard
+  // focus off "Next". An element that isn't there gets a centred card.
+  const waiting = pending;
   const tips = step.tips ?? [];
 
   // Reached through the phone's menu button rather than the element itself.
