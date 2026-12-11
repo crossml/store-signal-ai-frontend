@@ -2885,7 +2885,11 @@ export default function Support() {
           <SidebarGroup className="px-2 py-1">
             <SidebarGroupContent>
               {FetchThreadsIsLoading ? (
-                <LoadingState label="Loading conversations…" />
+                // Tells the portal tour the chat list is still coming, so
+                // it waits for it instead of skipping the live chat step.
+                <div data-tour-pending="">
+                  <LoadingState label="Loading conversations…" />
+                </div>
               ) : filteredThreads.length ? (
                 filteredThreads.map((thread: ThreadWithReadState) => {
                   const isUnread = thread.is_read === false;
