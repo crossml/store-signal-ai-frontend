@@ -8,6 +8,7 @@ import {
   type Cycle,
 } from "@/components/custom/billing/billing-format";
 import BuyCreditsDialog from "@/components/custom/billing/buy-credits-dialog";
+import CancelPlanDialog from "@/components/custom/billing/cancel-plan-dialog";
 import ChangePlanDialog, {
   type PlanTarget,
 } from "@/components/custom/billing/change-plan-dialog";
@@ -17,16 +18,6 @@ import {
 } from "@/components/custom/billing/current-plan-card";
 import PlanGrid from "@/components/custom/billing/plan-grid";
 import { PageHeading } from "@/components/custom/page-heading";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Spinner } from "@/components/ui/spinner";
 import {
   CheckoutDismissed,
@@ -41,6 +32,7 @@ import {
   fetchBillingPlans,
   fetchTopUpPacks,
   verifyBillingPayment,
+  type CancelReason,
   type CheckoutRequest,
   type CheckoutResult,
 } from "@/redux/api-slice/billing-slice";
@@ -113,7 +105,7 @@ export default function Billing({
   const packs = FetchTopUpPacksState.FetchTopUpPacksData;
   const overview = FetchBillingOverviewState.FetchBillingOverviewData;
 
-  // The owner's pick; until then the view follows the cycle they pay on.
+  // The owner's pick; until then the Yearly tab.
   const [pickedCycle, setCycle] = useState<Cycle | null>(null);
   const [target, setTarget] = useState<PlanTarget | null>(null);
   const [packsOpen, setPacksOpen] = useState(false);
@@ -123,13 +115,16 @@ export default function Billing({
   // Set before the first await: a fast double click can't start two payments.
   const paying = useRef(false);
 
+  // Plan and credits belong to the picked store; reloaded when it changes.
+  const storeCode = useAppSelector(
+    (state) => state.GetStoresReducer.selectedStore,
+  );
   const refresh = useCallback(() => {
+    if (!storeCode) return;
     dispatch(fetchBillingOverview());
     dispatch(fetchBillingPlans());
-    // Credits belong to the company, so this doesn't wait for a store to be
-    // picked (on phones the store picker only loads with the menu).
-    dispatch(fetchCreditStatus({ storeCode: "" }));
-  }, [dispatch]);
+    dispatch(fetchCreditStatus({ storeCode }));
+  }, [dispatch, storeCode]);
 
   useEffect(() => {
     refresh();
@@ -209,8 +204,8 @@ export default function Billing({
 
   const currentCycle =
     credits?.plan && !credits.is_free ? credits.billing_cycle : null;
-  const cycle: Cycle =
-    pickedCycle ?? (currentCycle === "yearly" ? "yearly" : "monthly");
+  // Yearly is shown first (user, 2026-12-10); the owner can switch tabs.
+  const cycle: Cycle = pickedCycle ?? "yearly";
 
   const enabled = Boolean(overview?.payments_enabled);
   // Billed through Shopify: dialogs name Shopify, never Razorpay.
@@ -295,20 +290,17 @@ export default function Billing({
     }
   };
 
-  /** Turn off auto-renew; a change waiting to start is dropped too. */
-  const stopRenewal = async () => {
+  /**
+   * Cancel the plan with the owner's reason (auto-renew off; a change
+   * waiting to start is dropped too). Resolves to the day it ends; the page
+   * reloads once the dialog closes, so its last step stays on screen.
+   */
+  const cancelPlan = async (reason: CancelReason, note: string) => {
     setBusy("cancel");
     try {
-      const message = await dispatch(cancelAutoRenew()).unwrap();
-      toast.success(message);
-      refresh();
-    } catch (error) {
-      toast.error("Nothing was changed.", {
-        description: typeof error === "string" ? error : undefined,
-      });
+      return await dispatch(cancelAutoRenew({ reason, note })).unwrap();
     } finally {
       setBusy(null);
-      setConfirm(false);
     }
   };
 
@@ -332,6 +324,11 @@ export default function Billing({
   const scheduled = overview?.scheduled_change;
   const autoRenew = overview?.auto_renew;
   const currentName = onPaidPlan ? (credits?.plan?.name ?? null) : null;
+  // The plan in force can be bought again to go on (it stops renewing, or
+  // its renewal failed): "Keep <plan>" on the plan card does it.
+  const canKeep =
+    Boolean(currentCycle) &&
+    currentPlan?.choices?.[currentCycle as Cycle]?.action === "renew";
 
   return (
     <div className="flex flex-col gap-6 p-4">
@@ -350,14 +347,8 @@ export default function Billing({
           credits={credits}
           overview={overview}
           busy={busy !== null}
-          teamUsed={overview?.usage?.team_members}
-          teamLimit={overview?.usage?.team_limit ?? null}
-          onChangePlan={() =>
-            document
-              .getElementById("plans")
-              ?.scrollIntoView({ behavior: "smooth", block: "start" })
-          }
           onTurnOff={() => setConfirm(true)}
+          canKeep={canKeep}
           onKeepPlan={keepCurrentPlan}
         />
         <CreditsCard
@@ -372,7 +363,6 @@ export default function Billing({
         isLoading={FetchBillingPlansState.FetchBillingPlansIsLoading}
         cycle={cycle}
         onCycleChange={setCycle}
-        currentCycle={currentCycle}
         disabled={!enabled || busy !== null}
         onChoose={(plan, choice) => setTarget({ plan, cycle, choice })}
       />
@@ -396,50 +386,25 @@ export default function Billing({
         open={packsOpen}
         onOpenChange={setPacksOpen}
         currency={topUpCurrency}
+        limits={overview?.top_up}
         isBuying={busy === "top_up"}
         canBuy={onPaidPlan}
         onShopify={onShopify}
         onBuy={(amount) => pay({ purpose: "top_up", amount }, "top_up")}
       />
 
-      {/* Turn off auto-renew (a scheduled change is dropped too). */}
-      <AlertDialog
+      {/* Cancel the plan: what stops, why, a last check, then goodbye. */}
+      <CancelPlanDialog
         open={confirm}
-        onOpenChange={(open) => !open && busy !== "cancel" && setConfirm(false)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Cancel your plan?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {`Your ${autoRenew?.plan.name ?? credits?.plan?.name ?? "current"} plan will be cancelled. You keep it until ${
-                overview?.paid_until
-                  ? formatDate(overview.paid_until)
-                  : "the end of this period"
-              }, then it won't renew. There is no refund for the current period.${
-                scheduled?.can_cancel
-                  ? ` The scheduled change to ${scheduled.plan.name} is cancelled too.`
-                  : ""
-              }`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy === "cancel"}>
-              Keep it
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={busy === "cancel"}
-              onClick={(event) => {
-                event.preventDefault();
-                stopRenewal();
-              }}
-            >
-              {busy === "cancel" && <Spinner className="size-4" />}
-              Cancel plan
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        planName={autoRenew?.plan.name ?? credits?.plan?.name ?? "Current"}
+        cancel={overview?.cancel ?? null}
+        scheduledName={scheduled?.can_cancel ? scheduled.plan.name : undefined}
+        onClose={() => {
+          setConfirm(false);
+          refresh();
+        }}
+        onCancel={cancelPlan}
+      />
     </div>
   );
 }

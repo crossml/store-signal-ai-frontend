@@ -13,7 +13,7 @@ export const FEATURE_GROUPS: {
       chat_resolution: {
         name: "AI Chat Resolutions",
         description:
-          "0.40 credits for each customer issue the AI resolves, charged when the chat closes; replies themselves are free",
+          "Charged from your balance for each customer issue the AI resolves, when the chat closes; replies themselves are free",
       },
       chat_turn: {
         name: "AI Chat Replies",

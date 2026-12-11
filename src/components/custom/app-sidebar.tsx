@@ -46,6 +46,7 @@ import { cn } from "@/lib/utils";
 import { FetchThreadCounts } from "@/redux/api-slice/thread-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { useSupportDashboardEvents } from "@/hooks/use-support-dashboard-events";
+import { useStorePaused } from "@/hooks/use-plan-feature";
 
 // Nothing to subscribe to: only tells hydration apart from later renders.
 const noopSubscribe = () => () => {};
@@ -114,8 +115,10 @@ export function AppSidebar({
     (state) => state.GetThreadReducer.FetchThreadCountsState,
   );
 
+  // A paused store (no plan) has no helpdesk to count.
+  const paused = useStorePaused();
   const refreshNeedsHumanBadge = React.useCallback(() => {
-    if (!storeCode) {
+    if (!storeCode || paused) {
       return;
     }
 
@@ -124,7 +127,7 @@ export function AppSidebar({
         store_code: storeCode,
       }),
     );
-  }, [dispatch, storeCode]);
+  }, [dispatch, storeCode, paused]);
 
   React.useEffect(() => refreshNeedsHumanBadge(), [refreshNeedsHumanBadge]);
 
@@ -152,7 +155,7 @@ export function AppSidebar({
               )?.[0] ?? null)
             : null
         }
-        liveSupportBadgeCount={FetchThreadCountsData.needsHuman}
+        liveSupportBadgeCount={paused ? 0 : FetchThreadCountsData.needsHuman}
       />
     );
   }
@@ -223,7 +226,9 @@ export function AppSidebar({
         <SidebarContent className="group-data-[collapsible=icon]:overflow-y-auto">
           <NavMain
             items={navMain}
-            liveSupportBadgeCount={FetchThreadCountsData.needsHuman}
+            liveSupportBadgeCount={
+              paused ? 0 : FetchThreadCountsData.needsHuman
+            }
           />
           {sidebarMenus.navSecondary && (
             <NavSecondary

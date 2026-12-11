@@ -1,5 +1,7 @@
 "use client";
 
+import { Fragment } from "react";
+import { IconArrowRight } from "@tabler/icons-react";
 import { Sankey } from "recharts";
 import type { TooltipContentProps } from "recharts";
 
@@ -201,8 +203,17 @@ export function ChatOrderFunnelSankey({
     const value = Number(item.value ?? 0);
     return (
       <div className="rounded-lg border bg-background px-3 py-2 text-xs shadow-xl">
-        <p className="font-medium text-foreground">
-          {String(item.name).replace(" - ", " → ")}
+        <p className="flex items-center gap-1 font-medium text-foreground">
+          {String(item.name)
+            .split(" - ")
+            .map((part, index) => (
+              <Fragment key={part}>
+                {index > 0 && (
+                  <IconArrowRight className="size-3 text-muted-foreground" />
+                )}
+                {part}
+              </Fragment>
+            ))}
         </p>
         <p className="text-muted-foreground">
           <span className="font-mono font-medium text-foreground tabular-nums">

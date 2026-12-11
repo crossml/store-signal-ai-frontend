@@ -320,42 +320,34 @@ export function toPaginatedList<T>(payload: unknown): {
   };
 }
 
-// Tells the widget who is browsing: Shopify's Liquid exposes the logged-in
-// customer, and the widget reads window.currentCustomer / window.isLoggedIn.
-const SHOPIFY_CUSTOMER_BLOCK = `{% if customer %}
-  <script>
-    window.currentCustomer = {
-      id: "{{ customer.id }}",
-      email: "{{ customer.email }}",
-      firstName: "{{ customer.first_name }}",
-      lastName: "{{ customer.last_name }}",
-      fullName: "{{ customer.name }}",
-    };
-    window.isLoggedIn = true;
-  </script>
-{% else %}
-  <script>
-    window.currentCustomer = null;
-    window.isLoggedIn = false;
-  </script>
-{% endif %}`;
+// Shopify only: the logged-in customer, passed to the widget as data
+// attributes on its own script tag (escaped, so a quote in a name cannot
+// break the tag).
+const SHOPIFY_CUSTOMER_ATTRS = [
+  '  data-customer-id="{{ customer.id }}"',
+  '  data-customer-email="{{ customer.email | escape }}"',
+  '  data-customer-first-name="{{ customer.first_name | escape }}"',
+  '  data-customer-last-name="{{ customer.last_name | escape }}"',
+  '  data-customer-full-name="{{ customer.name | escape }}"',
+  '  data-customer-is-logged-in={% if customer %}"true"{% else %}"false"{% endif %}',
+];
 
 /**
  * The embed code a merchant pastes before </body>, for one store's widget
- * key. On Shopify it is Liquid — the customer block above plus the script
- * tag, destined for the end of layout/theme.liquid; on any other platform
- * it is the bare script tag.
+ * key. On Shopify it is Liquid, with the customer data attributes, destined
+ * for the end of layout/theme.liquid; on any other platform it is the bare
+ * script tag.
  */
 export function widgetSnippet(widgetKey: string, platform?: string): string {
-  const tag = [
+  return [
     "<script",
     `  src="${WIDGET_SCRIPT_SRC}"`,
     `  data-widget-key="${widgetKey}"`,
     `  data-api-base="${WIDGET_API_BASE}"`,
+    ...(platform === "shopify" ? SHOPIFY_CUSTOMER_ATTRS : []),
     "  data-chatbot-init",
     "></script>",
   ].join("\n");
-  return platform === "shopify" ? `${SHOPIFY_CUSTOMER_BLOCK}\n${tag}` : tag;
 }
 
 /**

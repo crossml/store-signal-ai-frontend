@@ -29,6 +29,7 @@ import { DataTable } from "@/components/custom/data-table";
 import { PAGE_SIZE_OPTIONS } from "@/components/custom/threads-data-table-pagination";
 import { SearchInput } from "@/components/custom/search-input";
 import { StoreAllowedIpsDrawer } from "@/components/custom/store-allowed-ips-drawer";
+import { StorePdpQuestionsDialog } from "@/components/custom/store-pdp-questions-dialog";
 import { StoreWidgetScriptDialog } from "@/components/custom/store-widget-script-dialog";
 import { getStoreColumns } from "@/components/custom/stores-columns";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
@@ -72,6 +73,7 @@ export default function SettingsStore() {
   const connectRef = useRef<HTMLDivElement>(null);
   const [ipsTarget, setIpsTarget] = useState<StoreListItem | null>(null);
   const [scriptTarget, setScriptTarget] = useState<StoreListItem | null>(null);
+  const [pdpTarget, setPdpTarget] = useState<StoreListItem | null>(null);
   // Store deactivation is hidden until the product allows users to deactivate stores.
   // const [deactivateTarget, setDeactivateTarget] =
   //   useState<StoreListItem | null>(null);
@@ -156,6 +158,7 @@ export default function SettingsStore() {
         selectedStore,
         onEditAllowedIps: setIpsTarget,
         onGetWidgetScript: setScriptTarget,
+        onPdpQuestions: setPdpTarget,
         onSelect: handleSelect,
         // Store deactivation is hidden until the product allows users to deactivate stores.
         // onDeactivate: setDeactivateTarget,
@@ -211,11 +214,17 @@ export default function SettingsStore() {
           <DialogHeader>
             <DialogTitle>Connect A Store</DialogTitle>
             <DialogDescription>
-              Install the StoreSignal app on your Shopify store. You&apos;ll
-              land back here when it&apos;s done.
+              Install the StoreSignal app on your Shopify store, or add any
+              other store by its website address.
             </DialogDescription>
           </DialogHeader>
-          <StoreSetupForm redirectToSetting />
+          <StoreSetupForm
+            redirectToSetting
+            onCustomStoreAdded={() => {
+              setConnectOpen(false);
+              dispatch(FetchStoresList(request));
+            }}
+          />
         </DialogContent>
       </Dialog>
 
@@ -254,6 +263,11 @@ export default function SettingsStore() {
       <StoreWidgetScriptDialog
         store={scriptTarget}
         onOpenChange={(open) => !open && setScriptTarget(null)}
+      />
+
+      <StorePdpQuestionsDialog
+        store={pdpTarget}
+        onOpenChange={(open) => !open && setPdpTarget(null)}
       />
 
       {/*

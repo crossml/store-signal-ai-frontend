@@ -25,10 +25,15 @@ import { isSessionActive } from "@/lib/session-verify";
  * Django twin declares as `role_permission`. These routes read the database
  * directly and never reach Django's role check, so it is repeated here.
  * Leaving it out makes the route admin-only, as in Django.
+ *
+ * `openWhilePaused` lets a paused store (no plan) still read the route (GET
+ * only), as Django's `allowed_without_plan = ("GET",)` does: the dashboard
+ * and threads stay readable.
  */
 export function withTenantRoute(
   handler: NextApiHandler,
   permission?: Permission,
+  openWhilePaused = false,
 ): NextApiHandler {
   return async (req, res) => {
     const session = await getServerSession(req, res, authOptions);
@@ -55,6 +60,26 @@ export function withTenantRoute(
           createAPIResponse(
             false,
             "You do not have permission to perform this action.",
+            null,
+          ),
+        );
+    }
+
+    // A paused store (no plan) is blocked, as Django blocks it. "open"
+    // routes (like the store list) and the dashboard reads stay reachable.
+    const storeCode = req.query.store_code;
+    if (
+      permission !== "open" &&
+      !(openWhilePaused && !isWriteMethod(req.method)) &&
+      typeof storeCode === "string" &&
+      session.user?.store_plans?.[storeCode]?.plan_name === null
+    ) {
+      return res
+        .status(403)
+        .json(
+          createAPIResponse(
+            false,
+            "This store has no active plan, so it is paused. Choose a plan to turn it back on.",
             null,
           ),
         );

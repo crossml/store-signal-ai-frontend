@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useStorePaused } from "@/hooks/use-plan-feature";
 import { useSupportDashboardEvents } from "@/hooks/use-support-dashboard-events";
 import { formatRelativeTime } from "@/lib/helpers";
 import { cn } from "@/lib/utils";
@@ -274,11 +275,13 @@ export function NotificationBell() {
   // Notifications are per store: the counts (badge and tabs) are the
   // selected store's, loaded once the agent is logged in and again whenever
   // the store changes.
+  // A paused store (no plan) has nothing to notify about, so skip the load.
+  const paused = useStorePaused();
   useEffect(() => {
-    if (status === "authenticated" && selectedStore) {
+    if (status === "authenticated" && selectedStore && !paused) {
       void dispatch(FetchNotificationCounts({ storeCode: selectedStore }));
     }
-  }, [dispatch, status, selectedStore]);
+  }, [dispatch, status, selectedStore, paused]);
 
   /** Shows the first page of a tab. */
   const loadTab = (value: NotificationTab) => {
@@ -367,6 +370,11 @@ export function NotificationBell() {
   };
 
   const isFirstLoad = FetchNotificationsIsLoading && results.length === 0;
+
+  // The bell is hidden while the store is paused.
+  if (paused) {
+    return null;
+  }
 
   return (
     <>

@@ -17,7 +17,8 @@ import { withTenantRoute } from "@/lib/with-tenant-route";
  * [] for a list GET path; we mirror that by returning [] (not the paginated
  * envelope) in the empty case.
  */
-export default withTenantRoute(handler, "conversations");
+// Open to a paused store too (reads only): threads stay readable.
+export default withTenantRoute(handler, "conversations", true);
 
 async function handler(req: NextApiRequest, res: NextApiResponse<APIResponse>) {
   if (req.method !== "GET") {

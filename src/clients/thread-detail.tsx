@@ -96,6 +96,7 @@ import {
 } from "@/redux/api-slice/support-ticket-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { useCan } from "@/hooks/use-can";
+import { useStorePaused } from "@/hooks/use-plan-feature";
 
 /* ------------------------------------------------------------------ */
 /* Shared bits                                                         */
@@ -443,6 +444,9 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
   const storeCode = useAppSelector(
     (state) => state.GetStoresReducer.selectedStore,
   );
+  // A paused store (no plan) can read the thread but not act on it: no
+  // tickets (the help desk is closed) and no AI insights.
+  const paused = useStorePaused();
 
   const {
     FetchThreadDetailsData,
@@ -794,11 +798,12 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
                   No AI Insights Yet
                 </EmptyTitle>
                 <EmptyDescription className="text-sm">
-                  Generate a summary, score and suggestions for this
-                  conversation.
+                  {paused
+                    ? "Choose a plan to generate a summary, score and suggestions for this conversation."
+                    : "Generate a summary, score and suggestions for this conversation."}
                 </EmptyDescription>
               </EmptyHeader>
-              <EmptyContent>
+              <EmptyContent className={paused ? "hidden" : undefined}>
                 <Button
                   // Same look as "Draft With AI" (create-ticket-dialog).
                   variant="outline"
@@ -1082,7 +1087,9 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
             </div>
           </div>
           {/* mt-8 lines the action up with the avatar row, under the breadcrumb. */}
-          <div className="mt-8 hidden shrink-0 gap-2 lg:flex">
+          <div
+            className={cn("mt-8 hidden shrink-0 gap-2", !paused && "lg:flex")}
+          >
             {/* <Button variant="outline">Export</Button> */}
             {/* <Button variant="outline">Flag for review</Button> */}
             {existingThreadTicket ? (
@@ -1178,7 +1185,12 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
           <TabsContent value="customer">{customer}</TabsContent>
         </Tabs>
       </main>
-      <div className="fixed inset-x-0 bottom-0 z-20 flex gap-3 border-t bg-background p-3 lg:hidden">
+      <div
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-20 flex gap-3 border-t bg-background p-3 lg:hidden",
+          paused && "hidden",
+        )}
+      >
         {existingThreadTicket ? (
           <Button className="flex-1" asChild>
             <Link

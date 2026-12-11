@@ -4,21 +4,26 @@ import { toast } from "sonner";
 
 import {
   ENDPOINTS,
+  KNOWLEDGE_TEST_CHAT_ENDED_NOTICE,
   KNOWLEDGE_TEST_SENDERS,
   type KnowledgeTestSender,
 } from "@/lib/config";
 import { toPaginatedList } from "@/lib/helpers";
+import {
+  forgetTestChat,
+  isTestChatExpired,
+  readTestChat,
+  saveTestChat,
+} from "@/lib/test-chat-session";
 import { axiosInstance } from "@/redux/axios-config";
 import type { ProductData } from "@/redux/api-slice/thread-slice";
+import type { RootState } from "@/redux/store";
 
 // The Test AI page: the sample questions a store owner can try, and the
 // customer questions the AI couldn't answer.
 
 /** Whether the store's AI could answer a test question when it was last asked. */
 export type TestQuestionStatus = "answered" | "unanswered";
-
-/** A thumbs up (good) or down (bad) on an answer. */
-export type TestFeedback = "good" | "bad";
 
 /** A sample customer question as it stands for the selected store. */
 export type TestQuestion = {
@@ -31,7 +36,6 @@ export type TestQuestion = {
   /** How confident the latest answer was, 0 to 1; null when it has none. */
   confidence: number | null;
   lastAskedAt: string | null;
-  feedback: TestFeedback | null;
 };
 
 type ApiTestQuestion = {
@@ -41,7 +45,6 @@ type ApiTestQuestion = {
   status: TestQuestionStatus | null;
   confidence: number | null;
   last_asked_at: string | null;
-  feedback: TestFeedback | null;
 };
 
 /** How well the selected store's AI answers the test questions. */
@@ -190,8 +193,17 @@ export type TestMessage = {
    * questions.
    */
   testQuestionId: number | null;
-  /** AI messages only: the rating the user gave this answer. */
-  feedback: TestFeedback | null;
+  /**
+   * AI messages only: whether the knowledge answered the question. The AI's
+   * own view to begin with, then the user's mark. Null on the user's own
+   * messages and on a question Test AI did not run.
+   */
+  status: TestQuestionStatus | null;
+  /**
+   * AI messages only: the question is about an action (an order, the cart ...)
+   * that Test AI does not run, so the message only says so.
+   */
+  blocked: boolean;
 };
 
 /** What the answer endpoint returns for one question. */
@@ -201,6 +213,40 @@ type ApiTestAnswer = {
   products: ProductData[];
   confidence: number | null;
   test_question_id: number | null;
+  /** The AI's own view; null when the question was blocked. */
+  answered: boolean | null;
+  blocked: boolean;
+  /** The chat's id, made by the backend with the chat's first question; null when the chat was not kept. */
+  session_id: string | null;
+  /** The ids the backend keeps the question and answer under; null when the chat was not kept. */
+  question_id: string | null;
+  answer_id: string | null;
+  /** When the backend clears the chat if it is left alone; null when it was not kept. */
+  expires_at: string | null;
+  /** The browser expected a chat that had already ended, so this answer started a new one. */
+  session_reset: boolean;
+};
+
+/** The Test AI chat's state: what is shown, and which backend chat it belongs to. */
+type TestChat = {
+  TestChatItems: TestMessage[];
+  TestChatPendingQuestion: string | null;
+  TestChatError: string | null;
+  /** The backend chat this tab's messages belong to; the backend makes it with the first question. */
+  TestChatSessionId: string | null;
+  /** When the backend clears that chat if it is left alone; null until it has a message. */
+  TestChatExpiresAt: string | null;
+  /** Said above the messages, e.g. that the earlier chat ended; null when there is nothing to say. */
+  TestChatNotice: string | null;
+};
+
+const EMPTY_TEST_CHAT: TestChat = {
+  TestChatItems: [],
+  TestChatPendingQuestion: null,
+  TestChatError: null,
+  TestChatSessionId: null,
+  TestChatExpiresAt: null,
+  TestChatNotice: null,
 };
 
 export type UnansweredQuestionList = {
@@ -263,7 +309,6 @@ export const FetchTestQuestions = createAsyncThunk(
             status: item.status,
             confidence: item.confidence,
             lastAskedAt: item.last_asked_at,
-            feedback: item.feedback,
           }),
         ),
       } as TestQuestionList;
@@ -479,37 +524,74 @@ export const AskTestQuestion = createAsyncThunk(
     thunkAPI,
   ) => {
     try {
+      const chat = (thunkAPI.getState() as RootState).GetKnowledgeTestAiReducer
+        .TestChatState;
+      // The chat ended while the tab was idle: this question starts a new one.
+      const ended =
+        chat.TestChatItems.length > 0 &&
+        isTestChatExpired(chat.TestChatExpiresAt);
+      const hadChat = chat.TestChatItems.length > 0 && !ended;
+
       const params = new URLSearchParams({ store_code: storeCode });
       const response = await axiosInstance.post(
         `${ENDPOINTS.testAnswer()}?${params.toString()}`,
-        { question },
+        {
+          question,
+          // The first question has no chat yet: the backend makes one.
+          session_id: ended ? undefined : (chat.TestChatSessionId ?? undefined),
+          expect_history: hadChat,
+          // A chat this tab left behind (a reload, or another visit to the
+          // page) is cleared by the backend along with this question.
+          previous_session_id:
+            ended || !chat.TestChatSessionId
+              ? (readTestChat(storeCode)?.sessionId ?? undefined)
+              : undefined,
+        },
       );
       const answer = response.data?.data as ApiTestAnswer;
-      // The try changed that question's status, so the coverage moves too.
+      // The try cleared that question's mark, so the coverage moves too.
       void thunkAPI.dispatch(FetchTestCoverage({ storeCode }));
+
+      // This tab remembers its chat's id, so the next visit can clear it.
+      const sessionId = answer.session_id ?? null;
+      const expiresAt = answer.expires_at ?? null;
+      if (sessionId && expiresAt)
+        saveTestChat(storeCode, { sessionId, expiresAt });
+      else forgetTestChat(storeCode);
+
       // The question and the answer, as two chat messages.
-      return [
+      const messages = [
         {
-          id: crypto.randomUUID(),
+          id: answer.question_id ?? crypto.randomUUID(),
           sender: KNOWLEDGE_TEST_SENDERS.user,
           message: question,
           citations: [],
           products: [],
           confidence: null,
           testQuestionId: null,
-          feedback: null,
+          status: null,
+          blocked: false,
         },
         {
-          id: crypto.randomUUID(),
+          id: answer.answer_id ?? crypto.randomUUID(),
           sender: KNOWLEDGE_TEST_SENDERS.ai,
           message: answer.answer,
           citations: answer.citations ?? [],
           products: answer.products ?? [],
           confidence: answer.confidence ?? null,
           testQuestionId: answer.test_question_id ?? null,
-          feedback: null,
+          // Not judged yet: the user marks it.
+          status: null,
+          blocked: Boolean(answer.blocked),
         },
       ] satisfies TestMessage[];
+      return {
+        messages,
+        sessionId,
+        expiresAt,
+        // The messages above belong to a new chat, so the old ones go.
+        startedNewChat: ended || Boolean(answer.session_reset),
+      };
     } catch (error) {
       // No toast: the chat shows the failure under the question, with a retry.
       const response = isAxiosError(error) ? error.response : undefined;
@@ -521,38 +603,50 @@ export const AskTestQuestion = createAsyncThunk(
 );
 
 /**
- * Rates the AI's answer to a test question, or clears the rating (`null`). The
- * screen shows the rating at once; if saving fails it goes back to `previous`.
+ * The user's own call on an answer: answered from the knowledge or not. The
+ * screen shows it at once; if saving fails it goes back to `previous`. Only the
+ * store's test questions are saved (and counted in the coverage). A question the
+ * user typed is not kept, so its mark stays on the screen only.
  */
-export const SetTestAnswerFeedback = createAsyncThunk(
-  "SetTestAnswerFeedback",
+export const SetTestAnswerStatus = createAsyncThunk(
+  "SetTestAnswerStatus",
   async (
     {
       storeCode,
       testQuestionId,
-      feedback,
+      status,
     }: {
       storeCode: string;
-      /** The chat message the rating is shown on. */
+      /** The chat message the mark is shown on. */
       messageId: string;
-      testQuestionId: number;
-      feedback: TestFeedback | null;
-      /** The rating before this one, to go back to if saving fails. */
-      previous: TestFeedback | null;
+      /** The store's test question row; null for a question that was typed. */
+      testQuestionId: number | null;
+      status: TestQuestionStatus;
+      /** The status before this one, to go back to if saving fails. */
+      previous: TestQuestionStatus | null;
     },
     thunkAPI,
   ) => {
     try {
       const params = new URLSearchParams({ store_code: storeCode });
-      await axiosInstance.patch(
-        `${ENDPOINTS.testQuestionFeedback(testQuestionId)}?${params.toString()}`,
-        { feedback },
-        { useBackend: true },
-      );
-      return feedback;
+      if (testQuestionId !== null) {
+        await axiosInstance.patch(
+          `${ENDPOINTS.testQuestionStatus(testQuestionId)}?${params.toString()}`,
+          { status },
+          { useBackend: true },
+        );
+        // The coverage counts the mark.
+        void thunkAPI.dispatch(FetchTestCoverage({ storeCode }));
+        toast.success(
+          status === "answered"
+            ? "Marked as answered."
+            : "Marked as not answered.",
+        );
+      }
+      return status;
     } catch (error) {
       const response = isAxiosError(error) ? error.response : undefined;
-      toast.error("Couldn't save your feedback.", {
+      toast.error("Couldn't save your mark.", {
         description: response?.data?.message || "Please try again.",
       });
       return thunkAPI.rejectWithValue(response?.data || null);
@@ -560,26 +654,27 @@ export const SetTestAnswerFeedback = createAsyncThunk(
   },
 );
 
-/** Shows a rating on the answer message and on the test question row it belongs to. */
-function setAnswerFeedback(
+/** Shows a status on the answer message and on the test question row it belongs to. */
+function setAnswerStatus(
   state: {
     TestChatState: { TestChatItems: TestMessage[] };
     FetchTestQuestionsState: {
       FetchTestQuestionsData: TestQuestionList | null;
     };
   },
-  target: { messageId: string; testQuestionId: number },
-  feedback: TestFeedback | null,
+  target: { messageId: string; testQuestionId: number | null },
+  status: TestQuestionStatus | null,
 ) {
   const message = state.TestChatState.TestChatItems.find(
     (item) => item.id === target.messageId,
   );
-  if (message) message.feedback = feedback;
+  if (message) message.status = status;
+  if (target.testQuestionId === null) return;
   const row =
     state.FetchTestQuestionsState.FetchTestQuestionsData?.results.find(
       (item) => item.id === target.testQuestionId,
     );
-  if (row) row.feedback = feedback;
+  if (row) row.status = status;
 }
 
 const KnowledgeTestAiSlice = createSlice({
@@ -608,13 +703,11 @@ const KnowledgeTestAiSlice = createSlice({
       FetchUnansweredQuestionsIsError: null as null | string | object,
       FetchUnansweredQuestionsData: null as UnansweredQuestionList | null,
     },
-    // The Test AI chat, kept only while the page is open: the messages so far,
-    // the question being answered now, and why the last one failed.
-    TestChatState: {
-      TestChatItems: [] as TestMessage[],
-      TestChatPendingQuestion: null as string | null,
-      TestChatError: null as string | null,
-    },
+    // The Test AI chat: the messages so far, the question being answered now,
+    // why the last one failed, and which backend chat this is. The backend keeps
+    // the chat for a short while; this tab remembers its id (see
+    // `lib/test-chat-session`) only so the chat can be thrown away on a reload.
+    TestChatState: { ...EMPTY_TEST_CHAT } as TestChat,
   },
   reducers: {
     // Drops the listed unanswered questions, so another workflow's list never
@@ -622,13 +715,9 @@ const KnowledgeTestAiSlice = createSlice({
     ResetUnansweredQuestions: (state) => {
       state.FetchUnansweredQuestionsState.FetchUnansweredQuestionsData = null;
     },
-    // Clears the Test AI chat: it is not saved, so leaving the page ends it.
+    // Empties what the page shows (opening or leaving it, or another store).
     ResetTestChat: (state) => {
-      state.TestChatState = {
-        TestChatItems: [],
-        TestChatPendingQuestion: null,
-        TestChatError: null,
-      };
+      state.TestChatState = { ...EMPTY_TEST_CHAT };
     },
   },
   extraReducers: (builder) => {
@@ -680,23 +769,27 @@ const KnowledgeTestAiSlice = createSlice({
         state.TestChatState.TestChatError = null;
       })
       .addCase(AskTestQuestion.fulfilled, (state, action) => {
-        state.TestChatState.TestChatItems.push(...action.payload);
-        state.TestChatState.TestChatPendingQuestion = null;
+        const chat = state.TestChatState;
+        if (action.payload.startedNewChat) chat.TestChatItems = [];
+        chat.TestChatItems.push(...action.payload.messages);
+        chat.TestChatPendingQuestion = null;
+        chat.TestChatSessionId = action.payload.sessionId;
+        chat.TestChatExpiresAt = action.payload.expiresAt;
+        chat.TestChatNotice = action.payload.startedNewChat
+          ? KNOWLEDGE_TEST_CHAT_ENDED_NOTICE
+          : null;
         // A test question's row in the list now shows how this try went.
-        const answer = action.payload[action.payload.length - 1];
+        const answer =
+          action.payload.messages[action.payload.messages.length - 1];
         if (answer.testQuestionId !== null) {
           const row =
             state.FetchTestQuestionsState.FetchTestQuestionsData?.results.find(
               (item) => item.id === answer.testQuestionId,
             );
           if (row) {
-            row.status =
-              answer.citations.length > 0 || answer.products.length > 0
-                ? "answered"
-                : "unanswered";
+            row.status = null;
             row.confidence = answer.confidence;
             row.lastAskedAt = new Date().toISOString();
-            row.feedback = null;
           }
         }
       })
@@ -706,12 +799,12 @@ const KnowledgeTestAiSlice = createSlice({
           (action.payload as string) ??
           "Couldn't get an answer. Please try again.";
       })
-      // SetTestAnswerFeedback
-      .addCase(SetTestAnswerFeedback.pending, (state, action) => {
-        setAnswerFeedback(state, action.meta.arg, action.meta.arg.feedback);
+      // SetTestAnswerStatus
+      .addCase(SetTestAnswerStatus.pending, (state, action) => {
+        setAnswerStatus(state, action.meta.arg, action.meta.arg.status);
       })
-      .addCase(SetTestAnswerFeedback.rejected, (state, action) => {
-        setAnswerFeedback(state, action.meta.arg, action.meta.arg.previous);
+      .addCase(SetTestAnswerStatus.rejected, (state, action) => {
+        setAnswerStatus(state, action.meta.arg, action.meta.arg.previous);
       })
       // FetchUnansweredWorkflows
       .addCase(FetchUnansweredWorkflows.pending, (state) => {

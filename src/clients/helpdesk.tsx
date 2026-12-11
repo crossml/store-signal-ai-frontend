@@ -643,6 +643,8 @@ function TicketListPanel({
         <button
           type="button"
           className="flex min-w-0 items-center gap-1.5 rounded-md text-left"
+          // Holds "Create Ticket" when the left panel is hidden (an iPad).
+          data-tour={withTags ? undefined : "helpdesk-views-menu"}
         >
           <span className="truncate text-xl font-semibold tracking-tight">
             {title}
@@ -1178,7 +1180,8 @@ function ConversationPanel({
           <div className="border-b px-3 py-2.5">
             <p className="text-sm font-semibold">Translate The Conversation</p>
             <p className="text-xs text-muted-foreground">
-              Shows the messages in another language. Uses 1 AI credit.
+              Shows the messages in another language. Charged from your AI
+              balance.
             </p>
           </div>
           <div className="max-h-64 overflow-y-auto p-1">
@@ -1225,7 +1228,7 @@ function ConversationPanel({
         className="h-9 min-w-0 px-3 @md/composer:px-3.5"
         onClick={() => onSend(noteMode ? "note" : effectiveSendMode)}
         disabled={composerDisabled || !canSend}
-        title={sendCostsCredit ? "Uses 1 AI credit" : undefined}
+        title={sendCostsCredit ? "Charged from your balance" : undefined}
       >
         {isSending ? (
           <Spinner className="size-4" />
@@ -1282,7 +1285,7 @@ function ConversationPanel({
                   <span className="block text-sm">{option.label}</span>
                   {option.credit ? (
                     <span className="block text-xs text-destructive">
-                      1 AI credit
+                      Uses Balance
                     </span>
                   ) : null}
                 </span>
@@ -1676,7 +1679,7 @@ function ConversationPanel({
                           : "Translate"}
                       </span>
                       <span className="hidden text-xs font-normal text-destructive @md/composer:inline">
-                        1 AI credit
+                        Uses Balance
                       </span>
                     </Button>,
                   )}
@@ -1866,6 +1869,9 @@ export default function HelpDesk() {
   // What the list was last filtered by, to tell a filter change from a plain
   // refetch (another page, a new sort, a different store).
   const lastFilterKeyRef = useRef<string | null>(null);
+  // The filters of the last list fetch, so a socket event can refresh the
+  // tabs' counts under the same filters.
+  const listFiltersRef = useRef<SupportTicketFilters | null>(null);
   const supportSocketRef = useRef<WebSocket | null>(null);
   const supportSocketReconnectTimerRef = useRef<number | null>(null);
 
@@ -2276,6 +2282,19 @@ export default function HelpDesk() {
         }
 
         dispatch(refreshFilterCounts());
+        // The tabs' counts too: the event may have added a ticket or moved
+        // one to another status (a customer reply reopening a closed ticket).
+        if (listFiltersRef.current) {
+          void dispatch(
+            FetchSupportTickets({
+              store_code: storeCode,
+              page: 1,
+              limit: 1,
+              filters: listFiltersRef.current,
+              statusCountsOnly: true,
+            }),
+          );
+        }
 
         if (payload.event === "ticket_created") {
           upsertSocketTicket(payload.ticket);
@@ -2357,11 +2376,17 @@ export default function HelpDesk() {
           if (currentActiveSupportTicketIdRef.current === incomingTicket.id) {
             appendSocketMessage(incomingTicket.id, incomingMessage);
             void handleSupportTicketMarkRead();
-            // The message may have started a new wait for a reply: the open
-            // ticket's header follows its list row.
+            // The message may have reopened the ticket (Resolved to Open,
+            // Closed to Reopen) and started a new wait for a reply: the open
+            // ticket's status and header follow its list row.
             setActiveSupportTicket((current) =>
               current && current.id === incomingTicket.id
-                ? { ...current, sla: incomingTicket.sla ?? null }
+                ? {
+                    ...current,
+                    status: incomingTicket.status,
+                    reopen_count: incomingTicket.reopen_count,
+                    sla: incomingTicket.sla ?? null,
+                  }
                 : current,
             );
           }
@@ -2418,7 +2443,7 @@ export default function HelpDesk() {
     if (!storeCode || !canAssign) return;
 
     dispatch(FetchStaff());
-    dispatch(FetchAssignableStaff());
+    dispatch(FetchAssignableStaff(storeCode));
   }, [dispatch, storeCode, canAssign]);
 
   useEffect(() => {
@@ -2447,6 +2472,7 @@ export default function HelpDesk() {
     // The sidebar view is the narrower of the two: it replaces, rather than
     // adds to, whatever the filter panel set for the same field.
     Object.assign(filters, helpdeskFilterToQuery(activeFilter));
+    listFiltersRef.current = filters;
 
     // Did this fetch come from changing what the list is filtered by? The
     // first fetch is not one: it must leave a deep-linked ticket alone.

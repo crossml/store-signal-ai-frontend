@@ -65,6 +65,7 @@ export function MobileTopBar({ pathname }: { pathname: string | null }) {
         variant="ghost"
         size="icon"
         aria-label="Open navigation menu"
+        data-tour="mobile-menu"
         onClick={() => setOpenMobile(true)}
       >
         <IconMenu2 className="size-5" />
