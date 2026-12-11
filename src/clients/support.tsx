@@ -1203,12 +1203,33 @@ export default function Support() {
   const [appliedThreadFilters, setAppliedThreadFilters] =
     useState<SupportThreadFilters>(() => ({
       ...EMPTY_SUPPORT_THREAD_FILTERS,
-      channels: searchParams?.get("channel")
-        ? [searchParams.get("channel") as string]
-        : [],
+      channels: searchParams?.get("channel")?.split(",").filter(Boolean) ?? [],
+      assignees:
+        searchParams?.get("assignee")?.split(",").filter(Boolean) ?? [],
     }));
   const [draftThreadFilters, setDraftThreadFilters] =
     useState<SupportThreadFilters>(EMPTY_SUPPORT_THREAD_FILTERS);
+
+  // Applied filters live in the URL too, so they survive a refresh.
+  const handleApplyThreadFilters = (filters: SupportThreadFilters) => {
+    const params = new URLSearchParams(searchParams?.toString() ?? "");
+    if (filters.channels.length) {
+      params.set("channel", filters.channels.join(","));
+    } else {
+      params.delete("channel");
+    }
+    if (filters.assignees.length) {
+      params.set("assignee", filters.assignees.join(","));
+    } else {
+      params.delete("assignee");
+    }
+    const query = params.toString();
+    const basePath = pathname ?? "";
+    router.replace(query ? `${basePath}?${query}` : basePath, {
+      scroll: false,
+    });
+    setAppliedThreadFilters(filters);
+  };
   const [replyWithAILoadingId, setReplyWithAILoadingId] = useState<
     string | number | null
   >(null);
@@ -2791,7 +2812,9 @@ export default function Support() {
                         size="sm"
                         onClick={() => {
                           setDraftThreadFilters(EMPTY_SUPPORT_THREAD_FILTERS);
-                          setAppliedThreadFilters(EMPTY_SUPPORT_THREAD_FILTERS);
+                          handleApplyThreadFilters(
+                            EMPTY_SUPPORT_THREAD_FILTERS,
+                          );
                           setHasManualTabSelection(false);
                           setIsThreadFilterOpen(false);
                         }}
@@ -2804,7 +2827,7 @@ export default function Support() {
                     <Button
                       size="sm"
                       onClick={() => {
-                        setAppliedThreadFilters({
+                        handleApplyThreadFilters({
                           channels: [...draftThreadFilters.channels],
                           assignees: [...draftThreadFilters.assignees],
                         });
