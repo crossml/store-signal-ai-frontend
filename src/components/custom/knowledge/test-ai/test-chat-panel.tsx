@@ -194,16 +194,24 @@ function AnswerMessage({ item }: { item: TestMessage }) {
   return (
     <AnswerBubble className={hasProducts ? "flex-1" : undefined}>
       {/* The AI writes Markdown: bold, lists and tables. The id gives it the
-          same list, heading and table styles as a customer chat. */}
+          same list, heading and table styles as a customer chat; a single
+          line break stays a line break, as in the chat widget. */}
       <div
         id="markdown-message-bubble"
-        className="min-w-0 leading-relaxed wrap-anywhere [&_p+p]:mt-2"
+        className="min-w-0 leading-relaxed wrap-anywhere [&_p+p]:mt-2 [&_p]:whitespace-pre-line"
       >
         <ReactMarkdown remarkPlugins={[remarkTables]}>
           {item.message}
         </ReactMarkdown>
       </div>
-      {hasProducts && <ProductCarousel products={item.products} alignStart />}
+      {hasProducts && (
+        <ProductCarousel
+          products={item.products}
+          comparisonBlock={item.comparisonBlock}
+          alignStart
+          twoPerRow
+        />
+      )}
       <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t pt-2.5">
         {/* Only a test question can be marked: it is the one that is saved. A
             question Test AI does not run has nothing to mark either. */}
