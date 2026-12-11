@@ -282,6 +282,15 @@ export function NewKnowledgePage() {
 
   const scopeErrors = validateScope(scope);
   const hasScopeError = Boolean(scopeErrors.aiScope || scopeErrors.selection);
+  // Every page, document and group of questions needs a category.
+  const hasMissingCategory =
+    source === "url"
+      ? selectedPageUrls.some((url) => (pageCategories[url] ?? []).length === 0)
+      : source === "file"
+        ? documents.some((row) => row.categories.length === 0)
+        : source === "faq"
+          ? readyCount > 0 && faqCategories.length === 0
+          : false;
   // A question or answer that is missing or fails its checks stops the add.
   const hasIncompleteFaq =
     source === "faq" &&
@@ -388,7 +397,21 @@ export function NewKnowledgePage() {
     setBanner(null);
     setBannerUrl(null);
     setServerErrors({});
-    if (readyCount === 0 || hasScopeError || hasIncompleteFaq) return false;
+    if (
+      readyCount === 0 ||
+      hasScopeError ||
+      hasIncompleteFaq ||
+      hasMissingCategory
+    ) {
+      // The problem may be off screen (a long list), so bring it into view
+      // once the page has drawn it.
+      setTimeout(() => {
+        document
+          .querySelector("[data-form-error]")
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 50);
+      return false;
+    }
 
     if (source === "file") return sendDocuments();
 
@@ -614,10 +637,13 @@ export function NewKnowledgePage() {
                 categoriesLoading={categoriesLoading}
                 siteCap={KNOWLEDGE_WEBSITE_URL_CAP}
                 pageCap={KNOWLEDGE_SPECIFIC_PAGE_CAP}
+                showErrors={showErrors}
                 error={
                   showErrors && readyCount === 0
                     ? "Enter a website to scan, or the page links to add, then select the pages"
-                    : undefined
+                    : showErrors && hasMissingCategory
+                      ? "Choose at least one category for every selected page"
+                      : undefined
                 }
               />
             )}
@@ -637,10 +663,13 @@ export function NewKnowledgePage() {
                 categoryOptions={categoryOptions}
                 categoriesLoading={categoriesLoading}
                 serverErrors={serverErrors}
+                showErrors={showErrors}
                 error={
                   showErrors && documents.length === 0
                     ? "Select at least one file"
-                    : undefined
+                    : showErrors && hasMissingCategory
+                      ? "Choose at least one category for every file"
+                      : undefined
                 }
               />
             )}
@@ -770,6 +799,7 @@ function WebsiteContent({
   categoriesLoading,
   siteCap,
   pageCap,
+  showErrors,
   error,
 }: {
   storeCode: string | null | undefined;
@@ -786,6 +816,8 @@ function WebsiteContent({
   siteCap: number;
   /** Most specific pages that can be listed in the field. */
   pageCap: number;
+  /** "Add" was pressed, so a ticked page without a category shows red. */
+  showErrors: boolean;
   error?: string;
 }) {
   const [text, setText] = useState("");
@@ -861,6 +893,12 @@ function WebsiteContent({
   const renderCategories = (page: DiscoveredPage) => (
     <KnowledgeCategoriesField
       compact
+      required
+      invalid={
+        showErrors &&
+        selectedPageUrls.includes(page.url) &&
+        (pageCategories[page.url] ?? []).length === 0
+      }
       options={categoryOptions}
       isLoading={categoriesLoading}
       value={pageCategories[page.url] ?? []}
@@ -978,10 +1016,15 @@ function WebsiteContent({
           onSelectedUrlsChange={onSelectedPageUrlsChange}
           maxSelection={scan.kind === "site" ? siteCap : pageCap}
           renderPageExtra={renderCategories}
+          listError={error}
         />
       )}
 
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && !(started && scan) && (
+        <p data-form-error className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -996,6 +1039,7 @@ function DocumentsContent({
   categoryOptions,
   categoriesLoading,
   serverErrors,
+  showErrors,
   error,
 }: {
   documents: DocumentRow[];
@@ -1007,11 +1051,18 @@ function DocumentsContent({
   categoryOptions: KnowledgeCategoryOption[];
   categoriesLoading: boolean;
   serverErrors: ServerErrors;
+  /** "Add" was pressed, so a file without a category shows red. */
+  showErrors: boolean;
   error?: string;
 }) {
   return (
     <div className="flex flex-col gap-2">
       {summary}
+      {error && (
+        <p data-form-error className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
       <MultiFileUploadDropzone
         rowStatus={rowStatus}
         files={documents.map((row) => row.file)}
@@ -1033,6 +1084,10 @@ function DocumentsContent({
         renderFileExtra={(_, index) => (
           <KnowledgeCategoriesField
             compact
+            required
+            invalid={
+              showErrors && (documents[index]?.categories ?? []).length === 0
+            }
             options={categoryOptions}
             isLoading={categoriesLoading}
             value={documents[index]?.categories ?? []}
@@ -1053,7 +1108,6 @@ function DocumentsContent({
         maxFiles={KNOWLEDGE_FILE_CAP}
         maxFileSizeBytes={KNOWLEDGE_FILE_MAX_SIZE_BYTES}
       />
-      {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
   );
 }
@@ -1132,6 +1186,12 @@ function FaqContent({
   return (
     <div className="flex flex-col gap-4">
       <KnowledgeCategoriesField
+        required
+        invalid={
+          showErrors &&
+          categories.length === 0 &&
+          rows.some((row) => row.question.trim() && row.answer.trim())
+        }
         options={categoryOptions}
         isLoading={categoriesLoading}
         value={categories}
@@ -1286,7 +1346,11 @@ function FaqContent({
         <IconPlus className="size-4" />
         Add Another Question
       </Button>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && (
+        <p data-form-error className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

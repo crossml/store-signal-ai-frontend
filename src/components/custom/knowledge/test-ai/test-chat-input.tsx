@@ -65,6 +65,9 @@ export function TestChatInput({
     length > 0 && !validation.success
       ? validation.error.issues[0]?.message
       : undefined;
+  // The box stops typing and pasting at the limit: the count turns red there.
+  const atLimit =
+    formik.values.question.length >= KNOWLEDGE_TEST_QUESTION_MAX_LENGTH;
   const canSend = validation.success && !isAsking;
 
   return (
@@ -140,7 +143,12 @@ export function TestChatInput({
             charged from your balance
           </Typography>
         )}
-        <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
+        <span
+          className={cn(
+            "ml-auto shrink-0 text-xs tabular-nums text-muted-foreground",
+            atLimit && "text-destructive",
+          )}
+        >
           {formik.values.question.length}/{KNOWLEDGE_TEST_QUESTION_MAX_LENGTH}
         </span>
       </div>

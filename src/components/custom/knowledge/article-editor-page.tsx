@@ -158,6 +158,9 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
   const isLocked = isLive && status !== "published";
   const scopeErrors = validateScope(scope);
   const hasScopeError = Boolean(scopeErrors.aiScope || scopeErrors.selection);
+  // A draft is saved without one, but an article can't be published without.
+  const hasCategoryError = knowledgeCategories.length === 0;
+  const hasSettingsError = hasScopeError || hasCategoryError;
   const words = useMemo(
     () => richTextToPlainText(html).split(/\s+/).filter(Boolean).length,
     [html],
@@ -373,8 +376,8 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
   // --- Publishing -----------------------------------------------------------
   const requestPublish = () => {
     setShowErrors(true);
-    if (hasScopeError) setSettingsOpen(true);
-    if (hasScopeError || overLimit || titleTooShort) return;
+    if (hasSettingsError) setSettingsOpen(true);
+    if (hasSettingsError || overLimit || titleTooShort) return;
     if (richTextToPlainText(html).length < MIN_PUBLISH_LENGTH) return;
     setPublishOpen(true);
   };
@@ -502,6 +505,8 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
   const settingsPanel = (
     <fieldset disabled={isBusy} className="contents">
       <KnowledgeCategoriesField
+        required
+        invalid={showErrors && hasCategoryError}
         options={categoryOptions}
         isLoading={categoriesLoading}
         value={knowledgeCategories}
@@ -594,7 +599,7 @@ export function ArticleEditorPage({ articleId }: { articleId?: string }) {
         <div className="ml-auto flex items-center gap-2">
           {belowLg && (
             <KnowledgeSettingsButton
-              invalid={showErrors && hasScopeError}
+              invalid={showErrors && hasSettingsError}
               disabled={isBusy}
               onClick={() => setSettingsOpen(true)}
             />
