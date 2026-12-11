@@ -1,4 +1,5 @@
 import { can, type SessionIdentity } from "@/lib/access-rules";
+import type { StorePlan } from "@/lib/tenant-types";
 import { visibleNavItems } from "@/lib/sidebar-navs";
 
 /**
@@ -37,11 +38,15 @@ export function pathOf(url: string) {
  * done — the tour opens it. Ordered for a new user: the plan that pays for
  * AI replies, what the AI answers from, then chats and tickets. A job is
  * left out when the role can't open its page, or its button isn't there
- * (no permission to create tickets, say).
+ * (no permission to create tickets, say), or the store's plan closes it: a
+ * paused store keeps only billing, and live chat needs its plan feature.
+ * An unknown plan leaves every job in.
  */
 export function buildPortalTourSteps(
   user: SessionIdentity | null | undefined,
+  plan?: StorePlan,
 ): PortalTourStep[] {
+  const paused = plan !== undefined && plan.plan_name === null;
   const nav = visibleNavItems(user);
   const navItem = (key: string) =>
     nav.find((item) => (item.subSidebarKey ?? item.url) === key);
@@ -66,7 +71,7 @@ export function buildPortalTourSteps(
       path: "/settings/billing",
     });
   }
-  if (knowledge) {
+  if (knowledge && !paused) {
     jobs.push({
       id: "add-knowledge",
       title: "Teach the AI",
@@ -79,7 +84,7 @@ export function buildPortalTourSteps(
       path: knowledge.url,
     });
   }
-  if (support) {
+  if (support && !paused && plan?.plan_features?.live_chat !== false) {
     jobs.push({
       id: "live-chat",
       title: "Reply to live chats",
@@ -95,7 +100,7 @@ export function buildPortalTourSteps(
       path: support.url,
     });
   }
-  if (helpdesk) {
+  if (helpdesk && !paused) {
     jobs.push({
       id: "create-ticket",
       title: "Create a ticket",
