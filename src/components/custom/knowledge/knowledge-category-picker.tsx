@@ -64,6 +64,7 @@ export function KnowledgeCategoryPicker({
   isLoading = false,
   disabled = false,
   placeholder = "Choose categories",
+  invalid = false,
 }: {
   options: KnowledgeCategoryOption[];
   value: number[];
@@ -71,6 +72,8 @@ export function KnowledgeCategoryPicker({
   isLoading?: boolean;
   disabled?: boolean;
   placeholder?: string;
+  /** Marks the field red: a category is needed and none is chosen. */
+  invalid?: boolean;
 }) {
   // A deactivated category stays on knowledge already filed under it, but
   // can't be given to anything else.
@@ -94,18 +97,26 @@ export function KnowledgeCategoryPicker({
       emptyMessage="No categories found."
       isLoading={isLoading}
       disabled={disabled}
+      className={invalid ? "border-destructive" : undefined}
     />
   );
 }
 
-/** A picker with its label, for a form: "Categories (optional)" by default. */
+/**
+ * A picker with its label, for a form: "Categories (optional)" by default, or
+ * "Categories *" when `required`. `invalid` turns it red (and says why, unless
+ * `compact`).
+ */
 export function KnowledgeCategoriesField({
   label = "Categories",
   hint,
   compact = false,
+  required = false,
   ...pickerProps
 }: Parameters<typeof KnowledgeCategoryPicker>[0] & {
   label?: string;
+  /** A category must be chosen; the label says so instead of "(optional)". */
+  required?: boolean;
   /** A line under the field, e.g. what the choice applies to. */
   hint?: string;
   /** For inside a table row: no label or hint above and below it (the label
@@ -118,7 +129,7 @@ export function KnowledgeCategoriesField({
     return (
       <div role="group" aria-label={label} className="min-w-0">
         <KnowledgeCategoryPicker
-          placeholder={`${label} (optional)`}
+          placeholder={`${label} (${required ? "required" : "optional"})`}
           {...pickerProps}
         />
       </div>
@@ -133,10 +144,22 @@ export function KnowledgeCategoriesField({
     >
       <span id={labelId} className="text-xs font-medium">
         {label}{" "}
-        <span className="font-normal text-muted-foreground">(optional)</span>
+        {required ? (
+          <span className="text-destructive" aria-hidden>
+            *
+          </span>
+        ) : (
+          <span className="font-normal text-muted-foreground">(optional)</span>
+        )}
       </span>
       <KnowledgeCategoryPicker {...pickerProps} />
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {pickerProps.invalid ? (
+        <p role="alert" data-form-error className="text-xs text-destructive">
+          Choose at least one category.
+        </p>
+      ) : (
+        hint && <p className="text-xs text-muted-foreground">{hint}</p>
+      )}
     </div>
   );
 }
