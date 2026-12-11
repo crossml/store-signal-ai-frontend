@@ -1356,13 +1356,17 @@ function ConversationPanel({
               {customerName}
             </p>
           </div>
-          <button
-            type="button"
+          {/* Same button as the tablet header, so Details looks alike on
+              every size. */}
+          <Button
+            variant="outline"
+            size="sm"
+            className="shrink-0"
             onClick={onShowDetails}
-            className="shrink-0 text-sm font-medium text-primary"
           >
+            <IconLayoutSidebarRight data-icon="inline-start" />
             Details
-          </button>
+          </Button>
         </div>
       </header>
 
