@@ -286,7 +286,7 @@ export function WhatsAppVariablePicker({
         <div className="border-b bg-muted/40 px-3 py-2">
           <p className="text-xs font-semibold">Insert A Variable</p>
           <p className="mt-0.5 text-[10px] leading-tight text-muted-foreground">
-            ↑↓ navigate · → open group · ← back · Tab to insert · Esc to close
+            Arrow keys to move · Tab to insert · Esc to close
           </p>
         </div>
 

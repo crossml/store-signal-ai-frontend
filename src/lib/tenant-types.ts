@@ -40,7 +40,11 @@ export type PlanFeature =
   | "live_chat"
   | "ai_copilot"
   | "sla_policies"
-  | "staff_roles";
+  | "staff_roles"
+  | "email_channel"
+  | "social_ai"
+  | "whatsapp"
+  | "pdp_questions";
 
 /** What the company's plan includes, as Django sent it (Django enforces it). */
 export type PlanFeatureMap = Partial<Record<PlanFeature, boolean>>;
@@ -48,9 +52,14 @@ export type PlanFeatureMap = Partial<Record<PlanFeature, boolean>>;
 /** For each feature, the smallest plan that has it (null: none on sale). */
 export type PlanUpgradeMap = Partial<Record<PlanFeature, string | null>>;
 
-/** One store's plan: its name (null with no plan) and what it includes. */
+/**
+ * One store's plan: its name (null with no plan: the store is paused) and
+ * what it includes. `locks_on` is the day a store whose renewal is unpaid
+ * pauses (it works as usual until then); null when nothing is unpaid.
+ */
 export type StorePlan = {
   plan_name: string | null;
+  locks_on?: string | null;
   plan_features: PlanFeatureMap;
 };
 

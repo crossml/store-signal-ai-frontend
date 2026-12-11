@@ -26,52 +26,45 @@ export const formatMoney = (amount: string | number, currency = "INR") =>
     minimumFractionDigits: Number.isInteger(Number(amount)) ? 0 : 2,
   }).format(Number(amount));
 
-/** What a payment was for, in words. */
-export function paymentLabel(payment: BillingPayment) {
-  if (payment.purpose === "top_up") {
-    return "AI balance top-up";
-  }
-  const cycle = payment.purpose === "yearly_plan" ? "yearly" : "monthly";
-  return `${payment.plan_name ?? "Plan"} plan, ${cycle}`;
-}
+/** The currency's sign for an amount field, e.g. "$" or "₹". */
+export const currencySymbol = (currency = "INR") =>
+  new Intl.NumberFormat("en-IN", { style: "currency", currency })
+    .formatToParts(0)
+    .find((part) => part.type === "currency")?.value ?? currency;
 
 export const PAYMENT_STATUS: Record<
   BillingPayment["status"],
   { label: string; tone: BadgeTone }
 > = {
-  created: { label: "Not paid", tone: "neutral" },
+  created: { label: "Not Paid", tone: "neutral" },
   paid: { label: "Paid", tone: "success" },
   failed: { label: "Failed", tone: "danger" },
-  needs_review: { label: "Under review", tone: "warning" },
+  needs_review: { label: "Under Review", tone: "warning" },
   refunded: { label: "Refunded", tone: "neutral" },
 };
 
 /**
- * The plan card's button text for each backend action. `changesCycle` is
- * true when the shown cycle differs from the one the store pays on now.
+ * The plan card's button text for each backend action. Only Active,
+ * Upgrade, Downgrade, Contact Us, Choose Plan and Currently Not Available
+ * are shown (user, 2026-12-10): the plan in force reads "Active" whether it
+ * renews or not ("Keep <plan>" on the plan card renews it), and moving to
+ * yearly on the same plan is an upgrade.
  */
-export function actionLabel(
-  action: PlanAction,
-  cycle: Cycle,
-  changesCycle: boolean,
-) {
+export function actionLabel(action: PlanAction) {
   switch (action) {
     case "current":
-      return "Current plan";
+    case "renew":
+      return "Active";
     case "subscribe":
-      return "Choose plan";
+      return "Choose Plan";
     case "upgrade":
+    case "switch":
       return "Upgrade";
     case "downgrade":
       return "Downgrade";
-    case "switch":
-      if (!changesCycle) return "Switch plan";
-      return cycle === "yearly" ? "Switch to yearly" : "Switch to monthly";
-    case "renew":
-      return "Renew";
     case "contact":
-      return "Contact us";
+      return "Contact Us";
     default:
-      return "Not available now";
+      return "Currently Not Available";
   }
 }

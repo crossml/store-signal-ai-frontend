@@ -6,6 +6,7 @@ import {
   IconBuildingStore,
   IconDotsVertical,
   IconCode,
+  IconMessageQuestion,
   // IconPlugOff,
   IconShieldLock,
 } from "@tabler/icons-react";
@@ -29,6 +30,7 @@ export type StoreRowActions = {
   selectedStore: string;
   onEditAllowedIps: (store: StoreListItem) => void;
   onGetWidgetScript: (store: StoreListItem) => void;
+  onPdpQuestions: (store: StoreListItem) => void;
   onSelect: (store: StoreListItem) => void;
   // Store deactivation is hidden until the product allows users to deactivate stores.
   // onDeactivate: (store: StoreListItem) => void;
@@ -38,6 +40,7 @@ export function getStoreColumns({
   selectedStore,
   onEditAllowedIps,
   onGetWidgetScript,
+  onPdpQuestions,
   onSelect,
   // onDeactivate,
 }: StoreRowActions): ColumnDef<StoreListItem>[] {
@@ -181,6 +184,10 @@ export function getStoreColumns({
                 <DropdownMenuItem onSelect={() => onGetWidgetScript(store)}>
                   <IconCode />
                   Install Widget
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onPdpQuestions(store)}>
+                  <IconMessageQuestion />
+                  PDP Questions
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   disabled={isSelected}

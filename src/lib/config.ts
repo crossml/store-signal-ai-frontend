@@ -192,15 +192,8 @@ export const ENDPOINTS = {
   fetchBillingPlans: () => "/billing/plans/",
   fetchTopUpPacks: () => "/billing/top-up-packs/",
   fetchBillingOverview: () => "/billing/payments/overview/",
-  fetchPaymentHistory: (
-    page: number,
-    pageSize: number,
-    status?: string,
-    search?: string,
-  ) =>
-    `/billing/payments/history/?page=${page}&page_size=${pageSize}${
-      status ? `&status=${status}` : ""
-    }${search ? `&search=${encodeURIComponent(search)}` : ""}`,
+  // Filters go as query params (see fetchPaymentHistory in billing-slice).
+  fetchPaymentHistory: () => "/billing/payments/history/",
   createBillingCheckout: () => "/billing/payments/checkout/",
   verifyBillingPayment: () => "/billing/payments/verify/",
   cancelAutoRenew: () => "/billing/payments/cancel-auto-renew/",
@@ -281,9 +274,8 @@ export const ENDPOINTS = {
   // How many of the test questions the store's AI answered (answered over the
   // ones asked), and how many were never asked. Django.
   fetchTestCoverage: () => `/knowledge/test-questions/coverage/`,
-  // PATCH a good/bad rating on the AI's latest answer to a test question.
-  testQuestionFeedback: (id: number) =>
-    `/knowledge/test-questions/${id}/feedback/`,
+  // PATCH the user's mark (answered or not) on the AI's latest answer to a test question.
+  testQuestionStatus: (id: number) => `/knowledge/test-questions/${id}/status/`,
   // How many customer questions the AI answered over a period, the change
   // since the period before, and the questions it couldn't answer most often. Django.
   fetchAnswerCoverage: () => `/chat/answer-coverage/`,
@@ -291,7 +283,9 @@ export const ENDPOINTS = {
   // The workflows that left customer questions unanswered, with how many each left.
   fetchUnansweredWorkflows: () => `/chat/unanswered-questions/workflows/`,
   // The Test AI chat: POST a question to have the AI answer it from the
-  // store's knowledge. Nothing is saved. Django.
+  // store's knowledge. Nothing is saved to the database; the chat is kept in
+  // Redis for a short while, and the id of a chat the tab left is sent along to
+  // clear it. Django.
   testAnswer: () => `/knowledge/test-answer/`,
   // Website URL discovery: POST a site URL, get back the pages found on it
   // (url, title, word count) so the user can pick which to index. Django.
@@ -659,18 +653,15 @@ export const WIDGET_API_BASE = createAPIUrl(undefined, "django");
 export const PRODUCT_FAQ_SNIPPET =
   '<div id="store-signal-pdp-questions"></div>';
 export const PRODUCT_FAQ_INSTALL_STEPS = [
-  "In your Shopify admin, open Online Store → Themes, then click Customize on your live theme.",
-  "Click the page name at the top (it says Home page) and choose Products → Default product.",
-  "In the left panel, open Product information → Details, click Add block and choose Custom Liquid.",
-  "Copy the snippet and paste it into the Liquid code box.",
-  "Drag the Custom Liquid block to just under Buy buttons, then click Save.",
-  "Open a product on your store. The questions show once the product has them.",
+  "In Shopify admin, open Online Store > Themes > Customize, then go to Products > Default product.",
+  "Under Product information, add a Custom Liquid block and paste the snippet below.",
+  "Move the block under Buy buttons and click Save.",
 ] as const;
-// Example questions for the Settings preview; real ones are written per product.
-export const PRODUCT_FAQ_PREVIEW_QUESTIONS = [
-  "What material is it made of?",
-  "How should I clean it?",
-  "What comes in the box?",
+// The same, when the Open Theme Editor button takes the merchant to the product page.
+export const PRODUCT_FAQ_EDITOR_INSTALL_STEPS = [
+  "Click Open Theme Editor. It opens your product page (Products > Default product).",
+  "Under Product information, add a Custom Liquid block and paste the snippet below.",
+  "Move the block under Buy buttons and click Save.",
 ] as const;
 
 export const DEFAULT_API_PAGE_SIZE = 15;
@@ -902,7 +893,7 @@ export const WIDGET_INSTALL_STEPS = {
   ],
   // Stores on their own custom Shopify app (connected before the public app).
   shopify: [
-    "In your Shopify admin, open Online Store → Themes.",
+    "In your Shopify admin, open Online Store > Themes.",
     "On your live theme, choose Edit code.",
     "Open layout/theme.liquid.",
     "Paste the snippet at the very end of the file, just before </body>, and save.",
@@ -1069,8 +1060,8 @@ export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Gmail's steps. A new mailbox provider adds its own list here.
 export const GMAIL_STEPS = [
-  'In Gmail open Settings → See all settings → "Forwarding and POP/IMAP".',
-  'Click "Add a forwarding address", paste the address above, then Next → Proceed → OK.',
+  'In Gmail open Settings > See all settings > "Forwarding and POP/IMAP".',
+  'Click "Add a forwarding address", paste the address above, then click Next, Proceed and OK.',
   "Google emails a confirmation to that address. It appears on this page within a minute.",
   'Confirm it in Gmail, then select "Forward a copy of incoming mail to" the new address and Save Changes.',
   "Come back here and send the test email.",
@@ -1124,9 +1115,12 @@ export const KNOWLEDGE_TEST_QUESTION_MAX_LENGTH = 100;
 // What a Test AI answer says its products came from. Shopify is the only
 // platform a store can be connected with today.
 export const KNOWLEDGE_TEST_PRODUCT_SOURCE_LABEL = "Shopify Products";
-// Said under the Test AI chat: it is never saved.
+// Said under the Test AI chat: how long it is kept.
 export const KNOWLEDGE_TEST_CHAT_NOTICE =
-  "This chat isn't saved. It will be cleared when you switch pages or reload.";
+  "The AI remembers this chat while you stay on this page. It is cleared when you reload or leave the page.";
+// Said in the chat when it had ended while the user was away.
+export const KNOWLEDGE_TEST_CHAT_ENDED_NOTICE =
+  "Your earlier chat ended after 30 minutes without use, so this is a new chat.";
 // Who wrote a Test AI chat message.
 // How the store's AI did on a test question, as the backend names it. A
 // question not asked yet has none; "not_asked" picks those in the status filter.

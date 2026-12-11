@@ -41,7 +41,6 @@ import {
   IconCreditCard,
   IconPackage,
   IconReceipt,
-  IconMessageQuestion,
 } from "@tabler/icons-react";
 
 import { CreateTicketAction } from "@/components/custom/helpdesk/create-ticket-action";
@@ -227,7 +226,7 @@ export const NAV_AREAS = {
       {
         href: "/settings/ai-usage",
         title: "AI Usage",
-        description: "AI balance left, your plan cycle, and where it went.",
+        description: "Balance left, your plan cycle, and where it went.",
         pageDescription: "AI usage cost for this store by day and capability.",
         icon: IconChartBar,
         ownerOnly: true,
@@ -239,7 +238,7 @@ export const NAV_AREAS = {
         // No payment provider named here: Shopify merchants must never see
         // another checkout (App Store rule 1.2.1); the dialogs name theirs.
         pageDescription:
-          "Your current plan, every plan you can move to, extra AI balance and past payments.",
+          "Your current plan, every plan you can move to, extra balance and past payments.",
         icon: IconCreditCard,
         ownerOnly: true,
       },
@@ -343,14 +342,6 @@ export const NAV_AREAS = {
         //       icon: IconPackageImport,
         //     },
         //   ],
-      },
-      {
-        href: "/settings/product-faq",
-        title: "PDP Questions",
-        description: "Questions shoppers can tap on your product detail pages.",
-        pageDescription:
-          "Show a few questions on each product detail page (PDP). When a shopper taps one, or types their own, the chat opens and the AI answers it about that product.",
-        icon: IconMessageQuestion,
       },
     ],
   },

@@ -11,7 +11,8 @@ import { withTenantRoute } from "@/lib/with-tenant-route";
  * query params as the thread list and counts against all of them except the
  * tag filter.
  */
-export default withTenantRoute(handler, "conversations");
+// Open to a paused store too (reads only): threads stay readable.
+export default withTenantRoute(handler, "conversations", true);
 
 async function handler(req: NextApiRequest, res: NextApiResponse<APIResponse>) {
   if (req.method !== "GET") {

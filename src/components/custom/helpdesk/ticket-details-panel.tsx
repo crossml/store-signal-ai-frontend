@@ -12,6 +12,7 @@ import {
   IconCircleCheck,
   IconClockHour4,
   IconCopy,
+  IconCrown,
   IconMail,
   IconMapPin,
   IconPencil,
@@ -417,16 +418,6 @@ function latestBreachedSlaRow(
 
 // --- Tags ---------------------------------------------------------------
 
-/** A colour for a tag created from the picker. */
-const NEW_TAG_COLORS = [
-  "#7c3aed",
-  "#2563eb",
-  "#059669",
-  "#d97706",
-  "#dc2626",
-  "#db2777",
-];
-
 function TagsSection({
   ticket,
   isClosed,
@@ -441,12 +432,8 @@ function TagsSection({
   onTagSearchChange,
   onAddTag,
   onRequestTagRemoval,
-  onCreateTag,
 }: TagProps & { ticket: SupportTicket; isClosed: boolean }) {
   const search = tagSearch.trim();
-  const exists = availableTags.some(
-    (tag) => tag.name.toLowerCase() === search.toLowerCase(),
-  );
   const assigned = (id?: number) => ticket.tags.some((tag) => tag.id === id);
   // Its cross takes a tag off, as does unticking it in Add Tag.
   const removable = !isClosed;
@@ -501,8 +488,8 @@ function TagsSection({
             <SearchInput
               value={tagSearch}
               onChange={onTagSearchChange}
-              placeholder="Search or create a tag"
-              label="Search or create a tag"
+              placeholder="Search tags"
+              label="Search tags"
             />
           </div>
           <div className="max-h-64 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1 pb-1">
@@ -544,24 +531,9 @@ function TagsSection({
                     </button>
                   );
                 })}
-                {search && !exists ? (
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-primary hover:bg-muted"
-                    onClick={() =>
-                      onCreateTag(
-                        search,
-                        NEW_TAG_COLORS[search.length % NEW_TAG_COLORS.length],
-                      )
-                    }
-                  >
-                    <IconPlus className="size-4" />
-                    Create &ldquo;{search}&rdquo;
-                  </button>
-                ) : null}
-                {availableTags.length === 0 && !search ? (
+                {availableTags.length === 0 ? (
                   <p className="px-2 py-4 text-center text-sm text-muted-foreground">
-                    No tags available.
+                    {search ? "No tags found." : "No tags available."}
                   </p>
                 ) : null}
                 {hasMoreTags ? (
@@ -835,7 +807,6 @@ type TagProps = {
   onAddTag: (tagId: number) => void;
   /** Asks first: taking a tag off can change the ticket's SLA. */
   onRequestTagRemoval: (tagId: number) => void;
-  onCreateTag: (name: string, color: string) => void;
 };
 
 export type TicketDetailsProps = TagProps & {
@@ -1645,9 +1616,10 @@ function PanelTabs({
   ...props
 }: TicketDetailsProps & { closeButton?: boolean; copilotMounted: boolean }) {
   const canUseCopilot = useCan("copilot");
-  // The Copilot tab needs the role and a plan with the AI copilot.
+  // The Copilot tab needs the role. Without the plan it still shows, with a
+  // crown and an upgrade card, so the merchant sees what the helpdesk can do.
   const copilotIncluded = usePlanFeature("ai_copilot");
-  const copilot = canUseCopilot && copilotIncluded ? props.copilot : undefined;
+  const copilot = canUseCopilot ? props.copilot : undefined;
   const phone = useContext(PhoneLayout);
 
   return (
@@ -1689,7 +1661,18 @@ function PanelTabs({
                 phone ? "flex-1" : "flex-none",
               )}
             >
-              {tab.value === "copilot" ? <IconSparkles /> : null}
+              {/* A crown in place of the sparkles when the plan lacks it, so
+                  the tab row stays as wide as before. */}
+              {tab.value === "copilot" ? (
+                copilotIncluded ? (
+                  <IconSparkles />
+                ) : (
+                  <IconCrown
+                    className="text-primary"
+                    aria-label="Needs a plan upgrade"
+                  />
+                )
+              ) : null}
               {tab.label}
               {tab.value === "activity" && props.activity.length > 0 ? (
                 <span className="rounded-full bg-primary/10 px-1.5 text-xs font-semibold text-primary">

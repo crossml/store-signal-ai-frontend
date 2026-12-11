@@ -27,7 +27,7 @@ import {
 } from "@/components/custom/store-access-field";
 import { ASSIGNABLE_ROLES, ROLE_LABELS } from "@/lib/staff-roles";
 import { useManagedRoles } from "@/hooks/use-managed-roles";
-import { usePlanFeature } from "@/hooks/use-plan-feature";
+import { staffRolesAllowed, useStorePaused } from "@/hooks/use-plan-feature";
 import type { StaffRole } from "@/lib/tenant-types";
 import { StaffDataTable } from "@/components/custom/staff-data-table";
 import {
@@ -60,6 +60,7 @@ export default function StaffManagement({
   contentClassName?: string;
 }) {
   const dispatch = useAppDispatch();
+  const paused = useStorePaused();
   const { staff, staffLoading } = useAppSelector(
     (state) => state.GetTenancyReducer,
   );
@@ -122,8 +123,6 @@ export default function StaffManagement({
 
   // A manager may change only agents and content managers (Django decides).
   const managedRoles = useManagedRoles();
-  // A plan without staff roles offers only the Manager role.
-  const staffRoles = usePlanFeature("staff_roles", true);
   // Someone limited to some stores can't touch an all-stores member's access.
   const { data: session } = useSession();
   const callerHasAllStores = Boolean(session?.user?.all_stores);
@@ -217,10 +216,16 @@ export default function StaffManagement({
           </Button>
         )}
 
-        <Button className="ml-auto" onClick={() => setFormOpen(true)}>
-          <IconPlus />
-          Add Staff
-        </Button>
+        {/* A paused store (no plan) has no staff seats to give. */}
+        <span
+          className="ml-auto"
+          title={paused ? "Choose a plan to add staff." : undefined}
+        >
+          <Button disabled={paused} onClick={() => setFormOpen(true)}>
+            <IconPlus />
+            Add Staff
+          </Button>
+        </span>
       </div>
 
       <div className={contentClassName}>
@@ -277,7 +282,15 @@ export default function StaffManagement({
                 {ASSIGNABLE_ROLES.filter(
                   (role) =>
                     managedRoles.includes(role.value) &&
-                    (staffRoles || role.value === "manager"),
+                    // A store whose plan has no staff roles takes only
+                    // Managers; the role they have stays listed.
+                    (role.value === "manager" ||
+                      role.value === roleTarget?.role ||
+                      (roleTarget !== null &&
+                        staffRolesAllowed(
+                          session?.user?.store_plans,
+                          roleTarget,
+                        ))),
                 ).map((role) => (
                   <SelectItem key={role.value} value={role.value}>
                     {ROLE_LABELS[role.value]}

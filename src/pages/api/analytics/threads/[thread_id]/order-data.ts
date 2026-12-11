@@ -8,7 +8,8 @@ import { withTenantRoute } from "@/lib/with-tenant-route";
  * GET /analytics/threads/{thread_id}/order-data/  ->  OrderDataAPIView.
  * "No order data found for this thread" and data [].
  */
-export default withTenantRoute(handler, "conversations");
+// Open to a paused store too (reads only): threads stay readable.
+export default withTenantRoute(handler, "conversations", true);
 
 async function handler(req: NextApiRequest, res: NextApiResponse<APIResponse>) {
   if (req.method !== "GET") {

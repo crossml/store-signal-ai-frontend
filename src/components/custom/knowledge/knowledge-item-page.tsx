@@ -353,7 +353,10 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
       item.source === "url" && (!url.trim() || !isValidWebsiteUrl(url));
     const scopeErrors = validateScope(scope);
     return Boolean(
-      (!failed && (scopeErrors.aiScope || scopeErrors.selection)) ||
+      (!failed &&
+        (scopeErrors.aiScope ||
+          scopeErrors.selection ||
+          knowledgeCategories.length === 0)) ||
       faqInvalid ||
       urlInvalid,
     );
@@ -549,6 +552,13 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
       ? `${saveHint}, or press Cancel to try again.`
       : `${saveHint}.`;
   const scopeErrors = showErrors ? validateScope(scope) : {};
+  // A category is needed to save (not on a failed item: its categories are not
+  // edited).
+  const categoryMissing =
+    showErrors && !failed && knowledgeCategories.length === 0;
+  const settingsInvalid = Boolean(
+    scopeErrors.aiScope || scopeErrors.selection || categoryMissing,
+  );
   const questionProblem = questionLimitHit
     ? limitReachedMessage(FAQ_QUESTION_MAX_LENGTH)
     : showErrors || questionTouched
@@ -570,6 +580,8 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
   const settingsPanel = (
     <fieldset disabled={isBusy} className="contents">
       <KnowledgeCategoriesField
+        required
+        invalid={categoryMissing}
         options={categoryOptions}
         isLoading={categoriesLoading}
         value={knowledgeCategories}
@@ -653,7 +665,7 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
         <div className="ml-auto flex items-center gap-2">
           {belowLg && (
             <KnowledgeSettingsButton
-              invalid={Boolean(scopeErrors.aiScope || scopeErrors.selection)}
+              invalid={settingsInvalid}
               disabled={isBusy}
               onClick={() => setSettingsOpen(true)}
             />
