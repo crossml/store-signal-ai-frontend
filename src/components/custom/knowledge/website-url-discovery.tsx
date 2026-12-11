@@ -82,6 +82,9 @@ type WebsiteUrlDiscoveryProps = {
   /** Something to show with each page that can be added, ticked or not, e.g. a
    * field of its own. */
   renderPageExtra?: (page: DiscoveredPage) => ReactNode;
+  /** A problem with the ticked pages, shown right above the list so it stays
+   * in view however far the list is scrolled. */
+  listError?: string;
 };
 
 export function WebsiteUrlDiscovery({
@@ -93,6 +96,7 @@ export function WebsiteUrlDiscovery({
   websiteUrl = "",
   pageUrls,
   renderPageExtra,
+  listError,
 }: WebsiteUrlDiscoveryProps) {
   const checkingPages = Boolean(pageUrls);
   const pagesKey = pageUrls?.join("\n") ?? "";
@@ -463,6 +467,16 @@ export function WebsiteUrlDiscovery({
               {selectedUrls.length} of {newPages} selected
             </span>
           </div>
+
+          {listError && (
+            <p
+              role="alert"
+              data-form-error
+              className="text-xs text-destructive"
+            >
+              {listError}
+            </p>
+          )}
 
           {/* One scroll area, so a long list never pushes the rest off screen. */}
           <ul className="max-h-[28rem] divide-y overflow-auto rounded-lg border">
