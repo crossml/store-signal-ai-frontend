@@ -18,9 +18,12 @@ const variantTitle = (v: ProductVariant) =>
 export function ProductCard({
   product,
   comparisonBlock,
+  wrapName = false,
 }: {
   product: ProductData;
   comparisonBlock?: ProductComparisonBlock;
+  /** Let a long name take two lines instead of one (Test AI's wider cards). */
+  wrapName?: boolean;
 }) {
   const variants = product.variants ?? [];
   // Same default as the widget: only a single in-stock variant is pre-selected.
@@ -66,7 +69,11 @@ export function ProductCard({
           href={product.product_url}
           target="_blank"
           rel="noopener noreferrer"
-          className="line-clamp-1 text-xs font-medium text-foreground hover:text-primary"
+          className={cn(
+            "text-xs font-medium text-foreground hover:text-primary",
+            // A comparison needs the whole name to tell the products apart.
+            wrapName && comparisonBlock ? "line-clamp-2" : "line-clamp-1",
+          )}
           title={product.name}
         >
           {product.name}
