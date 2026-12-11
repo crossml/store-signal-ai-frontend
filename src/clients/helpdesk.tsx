@@ -144,7 +144,6 @@ import {
   SupportTicketLanguageSentimentUpdate,
   SupportTicketMessagesTranslate,
   SupportTicketActivityFetch,
-  TicketTagCreate,
   type SupportTicket,
   type SupportTicketActivityItem,
   type SupportTicketCreatedBy,
@@ -3622,27 +3621,6 @@ export default function HelpDesk() {
     }
   };
 
-  // A tag typed into the picker that does not exist yet: create it, then put
-  // it on the ticket like any other.
-  const handleCreateTag = async (name: string, color: string) => {
-    if (!storeCode) return;
-    try {
-      const created = await dispatch(
-        TicketTagCreate({
-          storeCode,
-          payload: { name, color, description: "" },
-        }),
-      ).unwrap();
-      if (created?.id) {
-        setTagSearchInput("");
-        setTagPage(1);
-        await handleAddTag(created.id);
-      }
-    } catch {
-      // The thunk has already said why.
-    }
-  };
-
   /** Opens another of the customer's tickets, from the Customer tab. */
   const handleOpenOtherTicket = (ticketId: number) => {
     setIsDetailsOpen(false);
@@ -3882,7 +3860,6 @@ export default function HelpDesk() {
                 name: tag?.name ?? "this tag",
               });
             }}
-            onCreateTag={handleCreateTag}
             customer={ticketCustomer}
             customerName={customerLabel(activeSupportTicket.customer)}
             ordersLoading={FetchSupportTicketDetailsIsLoading}
