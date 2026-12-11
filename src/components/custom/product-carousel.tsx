@@ -18,11 +18,14 @@ export function ProductCarousel({
   products,
   comparisonBlock,
   alignStart = false,
+  twoPerRow = false,
 }: {
   products: ProductData[];
   comparisonBlock?: ProductComparisonBlock[] | null;
   /** Keep a few cards at the left edge; chat bubbles push them to the right. */
   alignStart?: boolean;
+  /** Show two cards at a time, wider, in a narrow chat bubble (Test AI). */
+  twoPerRow?: boolean;
 }) {
   const [api, setApi] = useState<CarouselApi>();
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -50,6 +53,10 @@ export function ProductCarousel({
 
   if (products.length === 0) return null;
 
+  // Two products side by side whenever there is room for them (judged by this
+  // block's own width, not the screen's); a narrower block shows one and swipes.
+  const pairs = twoPerRow;
+
   const snapCount = api?.scrollSnapList().length ?? 1;
   const canScrollPrev = selectedIndex > 0;
   const canScrollNext = selectedIndex < snapCount - 1;
@@ -58,7 +65,9 @@ export function ProductCarousel({
   const lastVisible = inView.length ? Math.max(...inView) + 1 : 1;
 
   return (
-    <div className="mt-2 w-full min-w-0 max-w-full">
+    <div
+      className={`mt-2 w-full min-w-0 max-w-full ${pairs ? "@container" : ""}`}
+    >
       <Carousel
         setApi={setApi}
         opts={{
@@ -75,10 +84,15 @@ export function ProductCarousel({
           {products.map((product) => (
             <CarouselItem
               key={product.id}
-              className="basis-full pl-2 min-[380px]:basis-1/2 sm:basis-1/3"
+              className={
+                pairs
+                  ? "basis-full pl-2 @xs:basis-1/2"
+                  : "basis-full pl-2 min-[380px]:basis-1/2 sm:basis-1/3"
+              }
             >
               <ProductCard
                 product={product}
+                wrapName={twoPerRow}
                 comparisonBlock={comparisonBlock?.find(
                   (b) => String(b.product_id) === String(product.id),
                 )}
