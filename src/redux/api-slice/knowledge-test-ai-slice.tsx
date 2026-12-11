@@ -16,7 +16,10 @@ import {
   saveTestChat,
 } from "@/lib/test-chat-session";
 import { axiosInstance } from "@/redux/axios-config";
-import type { ProductData } from "@/redux/api-slice/thread-slice";
+import type {
+  ProductComparisonBlock,
+  ProductData,
+} from "@/redux/api-slice/thread-slice";
 import type { RootState } from "@/redux/store";
 
 // The Test AI page: the sample questions a store owner can try, and the
@@ -181,6 +184,8 @@ export type TestMessage = {
   }[];
   /** AI messages only: the catalogue products the answer was based on, as the chat shows them. */
   products: ProductData[];
+  /** AI messages only: what a comparison says about each product, shown on its card. */
+  comparisonBlock: ProductComparisonBlock[];
   /**
    * AI messages only: how closely the best knowledge passage used matches the
    * question, 0 to 1. Null when no passage was used (nothing found, or an
@@ -211,6 +216,7 @@ type ApiTestAnswer = {
   answer: string;
   citations: TestMessage["citations"];
   products: ProductData[];
+  comparison_block?: ProductComparisonBlock[];
   confidence: number | null;
   test_question_id: number | null;
   /** The AI's own view; null when the question was blocked. */
@@ -567,6 +573,7 @@ export const AskTestQuestion = createAsyncThunk(
           message: question,
           citations: [],
           products: [],
+          comparisonBlock: [],
           confidence: null,
           testQuestionId: null,
           status: null,
@@ -578,6 +585,7 @@ export const AskTestQuestion = createAsyncThunk(
           message: answer.answer,
           citations: answer.citations ?? [],
           products: answer.products ?? [],
+          comparisonBlock: answer.comparison_block ?? [],
           confidence: answer.confidence ?? null,
           testQuestionId: answer.test_question_id ?? null,
           // Not judged yet: the user marks it.
