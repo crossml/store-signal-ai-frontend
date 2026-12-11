@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
+import { IconArrowRight } from "@tabler/icons-react";
 
 import CreditGroups from "@/components/custom/ai-usage/credit-bars";
 import ChartEmptyState from "@/components/custom/ai-usage/chart-empty-state";
 import CreditDailyChart from "@/components/custom/ai-usage/credit-daily-chart";
-import { formatCredits } from "@/components/custom/billing/billing-format";
+import { formatMoney } from "@/components/custom/billing/billing-format";
 import { FEATURE_GROUPS } from "@/components/custom/ai-usage/feature-groups";
 import {
   DEFAULT_DASHBOARD_FILTERS,
@@ -93,6 +94,9 @@ export default function AIUsage({
   // Share of the period's credits, e.g. "50.0%".
   const share = (part: number) =>
     used ? `${((part / used) * 100).toFixed(1)}%` : "–";
+  // Usage is charged in the plan currency; "–" until the balance has loaded.
+  const money = (value: number) =>
+    credits ? formatMoney(value, credits.currency) : "–";
   const daysLeft = credits?.end_date
     ? differenceInCalendarDays(parseISO(credits.end_date), new Date())
     : null;
@@ -127,37 +131,40 @@ export default function AIUsage({
 
   const metrics = [
     {
-      label: "Credits Left",
-      value: credits ? formatCredits(credits.balance) : "–",
-      // Empty until loaded, so it never flashes the out-of-credits warning.
+      label: "Balance Left",
+      value: credits ? formatMoney(credits.balance, credits.currency) : "–",
+      // Empty until loaded, so it never flashes a warning. With no plan the
+      // Plan Cycle card already says so; only a used-up balance is said here.
       note: !credits
         ? ""
         : credits.has_quota
           ? "AI is replying normally"
-          : "Out of credits: the AI has stopped replying",
-      danger: credits && !credits.has_quota,
+          : credits.plan
+            ? "Balance used up: your chat widget is offline"
+            : "",
+      danger: Boolean(credits && !credits.has_quota && credits.plan),
     },
     {
       label: "Plan Cycle",
-      value: credits?.plan?.name ?? "No active plan",
+      value: credits?.plan?.name ?? "No Active Plan",
       note:
         credits?.start_date && credits.end_date
           ? `${formatDate(credits.start_date)} – ${formatDate(credits.end_date)}${
               daysLeft !== null ? `, renews in ${daysLeft} days` : ""
             }`
           : "No plan month is running",
-      link: { href: "/settings/billing", label: "Manage plan" },
+      link: { href: "/settings/billing", label: "Manage Plan" },
     },
     {
       label: "Plan Allowance",
       value: credits?.monthly_credits
-        ? `${credits.monthly_credits.toLocaleString()} / month`
+        ? `${money(credits.monthly_credits)} / month`
         : "–",
-      note: "Credits added each plan month",
+      note: "Added to your balance each plan month",
     },
     {
-      label: "Credits Used",
-      value: used.toLocaleString(),
+      label: "Balance Used",
+      value: money(used),
       note: dashboardRangeLabel(filters),
     },
   ];
@@ -197,9 +204,9 @@ export default function AIUsage({
               {link && (
                 <Link
                   href={link.href}
-                  className="mt-2 inline-block text-xs font-medium text-primary hover:underline"
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                 >
-                  {link.label} →
+                  {link.label} <IconArrowRight className="size-3.5" />
                 </Link>
               )}
             </CardContent>
@@ -208,20 +215,22 @@ export default function AIUsage({
       </div>
 
       {/* A custom range waits for both ends, like the data above. */}
-      {from && to && <CreditDailyChart data={daily} from={from} to={to} />}
+      {from && to && (
+        <CreditDailyChart data={daily} from={from} to={to} money={money} />
+      )}
 
       <Card>
         <CardHeader>
-          <CardTitle>Where The Credits Went</CardTitle>
+          <CardTitle>Where The Balance Went</CardTitle>
           <CardDescription>
-            Credits by capability in this period, largest first. Open a group to
-            see its features. Each billed AI call is charged one credit; chat
-            analysis is free.
+            Cost by capability in this period, largest first. Open a group to
+            see its features. Billed AI calls are charged from your balance;
+            chat analysis is free.
           </CardDescription>
         </CardHeader>
         <CardContent>
           {featureGroups.length ? (
-            <CreditGroups groups={featureGroups} />
+            <CreditGroups groups={featureGroups} money={money} />
           ) : (
             <ChartEmptyState />
           )}

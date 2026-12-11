@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CreditLabel } from "@/components/custom/credit-label";
+import { UpgradeRequired } from "@/components/custom/plan-gate";
 import { BADGE_TONE_STYLES, type BadgeTone } from "@/lib/badge-tones";
 import {
   COPILOT_ACTION_OPTIONS,
@@ -72,11 +73,16 @@ function toneBadge(tone: BadgeTone) {
  * `refreshKey` changes when the ticket's status does, so the panel reloads
  * and shows or hides the resolved-ticket notice. The server decides whether
  * an action runs; the buttons are always available otherwise. Shown only on
- * a plan with the AI copilot.
+ * a plan with the AI copilot; other plans see an upgrade card, so the
+ * merchant knows the helpdesk has it.
  */
 export function TicketCopilotPanel(props: CopilotPanelProps) {
   const included = usePlanFeature("ai_copilot");
-  return included ? <CopilotPanel {...props} /> : null;
+  return included ? (
+    <CopilotPanel {...props} />
+  ) : (
+    <UpgradeRequired feature="ai_copilot" compact />
+  );
 }
 
 type CopilotPanelProps = {
@@ -471,7 +477,7 @@ function AnswerDetails({ message }: { message: CopilotMessage }) {
         </div>
       ) : null}
       <p className="text-muted-foreground">
-        {credit ? `${credit} AI credit used` : "No credit used"}
+        {credit ? "Charged from your balance" : "Not charged"}
       </p>
     </div>
   );

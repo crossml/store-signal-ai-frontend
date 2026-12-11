@@ -4,7 +4,7 @@
  * the NextAuth session, the route wrapper, and the access resolver agree.
  */
 
-/** A store in the user's company. A role applies to every store. */
+/** A store the user may open. Their role applies in each of these stores. */
 export type AccessibleStore = { code: string };
 
 /**
@@ -18,6 +18,7 @@ export type Permission =
   | "conversations"
   | "copilot"
   | "knowledge"
+  | "catalog_search"
   | "team_metrics"
   | "ticket_tags"
   | "reassignment"
@@ -39,13 +40,28 @@ export type PlanFeature =
   | "live_chat"
   | "ai_copilot"
   | "sla_policies"
-  | "staff_roles";
+  | "staff_roles"
+  | "email_channel"
+  | "social_ai"
+  | "whatsapp"
+  | "pdp_questions";
 
 /** What the company's plan includes, as Django sent it (Django enforces it). */
 export type PlanFeatureMap = Partial<Record<PlanFeature, boolean>>;
 
 /** For each feature, the smallest plan that has it (null: none on sale). */
 export type PlanUpgradeMap = Partial<Record<PlanFeature, string | null>>;
+
+/**
+ * One store's plan: its name (null with no plan: the store is paused) and
+ * what it includes. `locks_on` is the day a store whose renewal is unpaid
+ * pauses (it works as usual until then); null when nothing is unpaid.
+ */
+export type StorePlan = {
+  plan_name: string | null;
+  locks_on?: string | null;
+  plan_features: PlanFeatureMap;
+};
 
 /** The identity bundle the dashboard carries for tenant routing + access. */
 export type Identity = {
@@ -57,10 +73,8 @@ export type Identity = {
   role: StaffRole | null;
   /** What the role allows (see `can` in access-rules). */
   permissions: PermissionMap;
-  /** What the company's plan includes (see usePlanFeature). */
-  plan_features: PlanFeatureMap;
-  /** The plan in force; null with no plan (e.g. the trial ended). */
-  plan_name: string | null;
+  /** Each store's own plan, by store code (see usePlanFeature). */
+  store_plans: Record<string, StorePlan>;
   /** The plan to upgrade to for each feature (the upgrade page names it). */
   plan_upgrades: PlanUpgradeMap;
   /** The user's id; an agent sends it to take a ticket for themselves. */
@@ -69,7 +83,9 @@ export type Identity = {
   managed_roles: StaffRole[];
   /** Support agent: sees only their own chats and tickets plus the queue. */
   queue_only: boolean;
-  /** Every store in the company. */
+  /** Opens every store, also ones added later (may give "All stores"). */
+  all_stores: boolean;
+  /** The stores the user may open (every store for the owner). */
   accessible_stores: AccessibleStore[];
   /** Present when the profile endpoint reports onboarding (login always does). */
   onboarding_pending?: boolean;

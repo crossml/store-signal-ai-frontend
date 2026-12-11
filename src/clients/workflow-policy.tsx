@@ -1151,7 +1151,7 @@ function SuggestionCard({
                 key={step.step}
                 where={`Step ${step.step}`}
                 text={step.text}
-                after={`→ ${OUTCOMES[step.effect].title}`}
+                after={`Outcome: ${OUTCOMES[step.effect].title}`}
               />
             ))}
           </div>

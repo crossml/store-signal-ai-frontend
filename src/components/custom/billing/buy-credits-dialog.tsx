@@ -2,9 +2,12 @@
 
 import { useState } from "react";
 
-import { IconAlertTriangle, IconCoins, IconLock } from "@tabler/icons-react";
+import { IconAlertTriangle, IconLock } from "@tabler/icons-react";
 
-import { formatMoney } from "@/components/custom/billing/billing-format";
+import {
+  currencySymbol,
+  formatMoney,
+} from "@/components/custom/billing/billing-format";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -20,16 +23,15 @@ import { Typography } from "@/components/ui/typography";
 import { BADGE_TONE_STYLES } from "@/lib/badge-tones";
 import { cn } from "@/lib/utils";
 
-// Mirrors the backend (billing/constants.py): the owner enters any amount of at
-// least MIN_TOPUP_AMOUNT and gets CREDITS_PER_UNIT credits per currency unit.
-const MIN_TOPUP_AMOUNT = 10;
-const CREDITS_PER_UNIT = 2.5;
+// What the field accepts while typing: digits, then at most two decimals.
+const AMOUNT_PATTERN = /^\d*(\.\d{0,2})?$/;
 
-/** Buy AI credits: the owner types an amount and sees the credits it buys. */
+/** Add balance: the owner types an amount within the backend's range. */
 export default function BuyCreditsDialog({
   open,
   onOpenChange,
   currency,
+  limits,
   isBuying,
   canBuy,
   onShopify,
@@ -39,6 +41,8 @@ export default function BuyCreditsDialog({
   onOpenChange: (open: boolean) => void;
   /** Currency the top-up is charged in (from the active plan/packs). */
   currency: string;
+  /** The amount range the backend accepts; nothing can be bought without it. */
+  limits?: { min: number; max: number };
   /** Whether a top-up payment is in flight. */
   isBuying: boolean;
   /** Only a store on a paid plan can buy credits (existing rule). */
@@ -50,10 +54,11 @@ export default function BuyCreditsDialog({
   const [value, setValue] = useState("");
 
   const amount = Number(value);
-  const hasAmount = value.trim() !== "" && Number.isFinite(amount);
-  const belowMin = hasAmount && amount < MIN_TOPUP_AMOUNT;
-  const valid = hasAmount && amount >= MIN_TOPUP_AMOUNT;
-  const credits = valid ? Math.floor(amount * CREDITS_PER_UNIT) : 0;
+  const hasAmount = value !== "" && value !== "." && Number.isFinite(amount);
+  const inRange = Boolean(
+    limits && amount >= limits.min && amount <= limits.max,
+  );
+  const valid = hasAmount && inRange;
 
   return (
     <Dialog
@@ -66,10 +71,10 @@ export default function BuyCreditsDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Buy AI credits</DialogTitle>
+          <DialogTitle>Add Balance</DialogTitle>
           <DialogDescription>
-            Enter an amount — credits are added to your balance as soon as the
-            payment goes through, and they carry forward.
+            It is added to your balance as soon as the payment goes through.
+            Unused balance carries forward.
           </DialogDescription>
         </DialogHeader>
 
@@ -81,54 +86,45 @@ export default function BuyCreditsDialog({
             )}
           >
             <IconAlertTriangle className="mt-0.5 size-4 shrink-0" />
-            Credits can be bought on a paid plan. Choose a plan first.
+            You can add balance on a paid plan. Choose a plan first.
           </div>
         )}
 
         <div className="flex flex-col gap-2">
           <label htmlFor="topup-amount" className="text-sm font-medium">
-            Amount ({currency})
+            Amount To Add
           </label>
           <div className="relative">
-            <IconCoins className="absolute left-3 top-1/2 size-4.5 -translate-y-1/2 text-muted-foreground" />
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+              {currencySymbol(currency)}
+            </span>
             <Input
               id="topup-amount"
-              type="number"
+              type="text"
               inputMode="decimal"
-              min={MIN_TOPUP_AMOUNT}
-              step="1"
-              placeholder={`Minimum ${MIN_TOPUP_AMOUNT}`}
+              autoComplete="off"
+              placeholder={limits ? String(limits.min) : ""}
+              // No longer than the maximum plus ".99", so it can't overflow.
+              maxLength={limits ? String(limits.max).length + 3 : undefined}
               value={value}
-              disabled={!canBuy || isBuying}
-              onChange={(event) => setValue(event.target.value)}
-              className="pl-9 tabular-nums"
+              disabled={!canBuy || isBuying || !limits}
+              aria-invalid={hasAmount && !inRange}
+              onChange={(event) => {
+                const next = event.target.value.trim();
+                if (AMOUNT_PATTERN.test(next)) setValue(next);
+              }}
+              className="pl-8 tabular-nums"
             />
           </div>
 
-          {belowMin ? (
+          {limits && (
             <Typography
               variant="caption"
               as="span"
-              className="text-destructive"
+              className={cn(hasAmount && !inRange && "text-destructive")}
             >
-              The minimum top-up is {formatMoney(MIN_TOPUP_AMOUNT, currency)}.
-            </Typography>
-          ) : (
-            <Typography variant="caption" as="span">
-              {valid ? (
-                <>
-                  You&apos;ll get{" "}
-                  <span className="font-medium tabular-nums text-foreground">
-                    {credits.toLocaleString()} credits
-                  </span>{" "}
-                  ({formatMoney((1 / CREDITS_PER_UNIT).toFixed(2), currency)}{" "}
-                  per credit).
-                </>
-              ) : (
-                <>
-                  {CREDITS_PER_UNIT} credits per {formatMoney(1, currency)}.
-                </>
-              )}
+              Enter an amount between {formatMoney(limits.min, currency)} and{" "}
+              {formatMoney(limits.max, currency)}.
             </Typography>
           )}
         </div>
@@ -144,9 +140,9 @@ export default function BuyCreditsDialog({
           >
             {isBuying && <Spinner className="size-4" />}
             {!valid
-              ? "Enter an amount"
+              ? "Enter An Amount"
               : onShopify
-                ? `Continue to Shopify (${formatMoney(amount.toFixed(2), currency)})`
+                ? `Continue To Shopify (${formatMoney(amount.toFixed(2), currency)})`
                 : `Pay ${formatMoney(amount.toFixed(2), currency)}`}
           </Button>
         </DialogFooter>

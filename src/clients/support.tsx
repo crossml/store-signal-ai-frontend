@@ -1316,10 +1316,10 @@ export default function Support() {
   // source of truth. Keyed on the boolean, not the session object, so a session
   // refresh doesn't fetch it again.
   useEffect(() => {
-    if (!canReassign) return;
+    if (!canReassign || !storeCode) return;
     void dispatch(FetchStaff());
-    void dispatch(FetchAssignableStaff());
-  }, [canReassign, dispatch]);
+    void dispatch(FetchAssignableStaff(storeCode));
+  }, [canReassign, storeCode, dispatch]);
 
   const wsRef = useRef<WebSocket | null>(null);
   // Settles the close request in flight: "sent" once the server echoes it,
@@ -2909,6 +2909,7 @@ export default function Support() {
                   return (
                     <ConversationRow
                       key={thread.id}
+                      tourTarget="support-chat-row"
                       active={thread.id === activeThreadId}
                       activeClassName={
                         thread.need_escalation
@@ -3002,7 +3003,7 @@ export default function Support() {
                   </Typography>
                 </div>
               ) : (
-                <div className="p-4 text-center">
+                <div className="p-4 text-center" data-tour="support-empty">
                   <Typography variant="muted">
                     No active chats for this store yet.
                   </Typography>

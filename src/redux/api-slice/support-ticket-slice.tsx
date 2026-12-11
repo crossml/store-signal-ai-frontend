@@ -86,6 +86,7 @@ type GetSupportTicketsArgs = {
   page?: number;
   limit?: number;
   filters?: SupportTicketFilters;
+  statusCountsOnly?: boolean;
 };
 
 export type SupportTicketCustomer = {
@@ -359,6 +360,7 @@ export const FetchSupportTickets = createAsyncThunk<
       page = 1,
       limit = 15,
       filters = {},
+      statusCountsOnly = false,
     }: GetSupportTicketsArgs = {},
     thunkAPI,
   ) => {
@@ -379,9 +381,11 @@ export const FetchSupportTickets = createAsyncThunk<
       const response = isAxiosError(error) ? error.response : undefined;
       const data = response?.data;
 
-      toast.error("Couldn't fetch the support ticket.", {
-        description: data?.message || "Please try again later.",
-      });
+      if (!statusCountsOnly) {
+        toast.error("Couldn't fetch the support ticket.", {
+          description: data?.message || "Please try again later.",
+        });
+      }
 
       return thunkAPI.rejectWithValue(
         data || "Couldn't fetch the support ticket.",
@@ -1302,8 +1306,8 @@ export const CopilotActionRun = createAsyncThunk<
       // The refusal means the ticket moved on (resolved, already running).
       thunkAPI.dispatch(FetchCopilotConversation({ storeCode, ticketId }));
     } else if (response?.status === 429) {
-      toast.error("Out of AI credits", {
-        description: "Ask an admin to top up credits to use Copilot.",
+      toast.error("No balance left", {
+        description: "Ask an admin to add balance to use Copilot.",
       });
     } else {
       toast.error("Copilot couldn't finish.", {
@@ -1614,49 +1618,58 @@ const SupportTicketsSlice = createSlice({
         state.FetchSupportTicketFilterCountsState.FetchSupportTicketFilterCountsIsSuccess = false;
       })
       .addCase(FetchSupportTickets.pending, (state, action) => {
-        state.FetchSupportTicketsState.FetchSupportTicketsLoading = true;
-        state.FetchSupportTicketsState.FetchSupportTicketsIsError = null;
-        state.FetchSupportTicketsState.FetchSupportTicketsIsSuccess = false;
+        if (!action.meta.arg.statusCountsOnly) {
+          state.FetchSupportTicketsState.FetchSupportTicketsLoading = true;
+          state.FetchSupportTicketsState.FetchSupportTicketsIsError = null;
+          state.FetchSupportTicketsState.FetchSupportTicketsIsSuccess = false;
 
-        if (action.meta.arg.page === 1) {
-          state.FetchSupportTicketsState.FetchSupportTicketsListData = {
-            count: 0,
-            next: null,
-            previous: null,
-            results: [],
-            status_counts: {
-              open: 0,
-              snoozed: 0,
-              resolved: 0,
-              closed: 0,
-              reopen: 0,
-            },
-          };
+          if (action.meta.arg.page === 1) {
+            state.FetchSupportTicketsState.FetchSupportTicketsListData = {
+              count: 0,
+              next: null,
+              previous: null,
+              results: [],
+              status_counts: {
+                open: 0,
+                snoozed: 0,
+                resolved: 0,
+                closed: 0,
+                reopen: 0,
+              },
+            };
+          }
         }
       })
       .addCase(FetchSupportTickets.fulfilled, (state, action) => {
-        state.FetchSupportTicketsState.FetchSupportTicketsLoading = false;
-        state.FetchSupportTicketsState.FetchSupportTicketsIsSuccess = true;
-
-        if ((action.meta.arg.page ?? 1) > 1) {
-          state.FetchSupportTicketsState.FetchSupportTicketsListData = {
-            ...action.payload,
-            results: [
-              ...state.FetchSupportTicketsState.FetchSupportTicketsListData
-                .results,
-              ...action.payload.results,
-            ],
-          };
+        if (action.meta.arg.statusCountsOnly) {
+          state.FetchSupportTicketsState.FetchSupportTicketsListData.status_counts =
+            action.payload.status_counts;
         } else {
-          state.FetchSupportTicketsState.FetchSupportTicketsListData =
-            action.payload;
+          state.FetchSupportTicketsState.FetchSupportTicketsLoading = false;
+          state.FetchSupportTicketsState.FetchSupportTicketsIsSuccess = true;
+
+          if ((action.meta.arg.page ?? 1) > 1) {
+            state.FetchSupportTicketsState.FetchSupportTicketsListData = {
+              ...action.payload,
+              results: [
+                ...state.FetchSupportTicketsState.FetchSupportTicketsListData
+                  .results,
+                ...action.payload.results,
+              ],
+            };
+          } else {
+            state.FetchSupportTicketsState.FetchSupportTicketsListData =
+              action.payload;
+          }
         }
       })
       .addCase(FetchSupportTickets.rejected, (state, action) => {
-        state.FetchSupportTicketsState.FetchSupportTicketsLoading = false;
-        state.FetchSupportTicketsState.FetchSupportTicketsIsError =
-          action.payload;
-        state.FetchSupportTicketsState.FetchSupportTicketsIsSuccess = false;
+        if (!action.meta.arg.statusCountsOnly) {
+          state.FetchSupportTicketsState.FetchSupportTicketsLoading = false;
+          state.FetchSupportTicketsState.FetchSupportTicketsIsError =
+            action.payload;
+          state.FetchSupportTicketsState.FetchSupportTicketsIsSuccess = false;
+        }
       })
       .addCase(FetchSupportTicketDetails.pending, (state) => {
         state.FetchSupportTicketDetailsState.FetchSupportTicketDetailsIsLoading = true;

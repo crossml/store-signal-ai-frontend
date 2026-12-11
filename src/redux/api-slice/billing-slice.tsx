@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { ENDPOINTS } from "@/lib/config";
 import { axiosInstance } from "@/redux/axios-config";
+import type { RootState } from "@/redux/store";
 
 /** What choosing a plan would do now; decided by the backend. */
 export type PlanAction =
@@ -43,20 +44,22 @@ export type PlanChoice = {
 
 /** Something over a plan's limit, which the owner fixes before switching. */
 export type PlanBarrier = {
-  kind: "team_members" | "stores" | "channel" | "knowledge_storage";
+  kind: "team_members" | "channel" | "knowledge_storage";
   /** For a channel: email, whatsapp, facebook or instagram. */
   channel: string;
   message: string;
 };
 
-/** Knowledge-base tier a plan includes (SA-517). */
-export type KnowledgeBaseTier = "basic" | "full";
-/** Messaging channels a plan unlocks (SA-517). */
-export type ChannelTier = "website" | "website_whatsapp_email" | "all";
-/** Helpdesk tier a plan includes (SA-517). */
-export type HelpdeskTier = "basic" | "full" | "full_quality" | "full_custom";
-/** Reporting tier a plan includes (SA-517). */
-export type ReportingTier = "basic" | "advanced" | "custom";
+/**
+ * One row on a plan card, built by the backend. A yes/no row has an empty
+ * `value`; `included` says whether the plan has it.
+ */
+export type PlanCardRow = {
+  key: string;
+  name: string;
+  value: string;
+  included: boolean;
+};
 
 /** A plan the company can buy, priced monthly and (optionally) yearly. */
 export type BillingPlan = {
@@ -68,25 +71,8 @@ export type BillingPlan = {
   monthly_price: string;
   yearly_price: string | null;
   currency: string;
-  // Module entitlements (SA-517).
-  ai_sales_agent: boolean;
-  ai_support_agent: boolean;
-  workflow_customisation: boolean;
-  industry_workflows: boolean;
-  knowledge_base: KnowledgeBaseTier;
-  channels: ChannelTier;
-  live_chat: boolean;
-  ai_copilot: boolean;
-  helpdesk: HelpdeskTier;
-  help_center: boolean;
-  reporting: ReportingTier;
-  role_based_access: boolean;
-  sso_and_api: boolean;
-  audit_log: boolean;
-  /** null = unlimited. */
-  helpdesk_user_limit: number | null;
-  /** null = unlimited. */
-  store_limit: number | null;
+  /** The card's rows, in the price sheet's order. */
+  features: PlanCardRow[];
   choices: { monthly: PlanChoice | null; yearly: PlanChoice | null } | null;
 };
 
@@ -121,6 +107,8 @@ export type BillingPayment = {
   error_message: string;
   /** Set once paid, e.g. "SS/2026-27/00001". */
   invoice_number: string | null;
+  /** Shopify rows: the shop's Settings > Billing page, where Shopify's bill is. */
+  billing_url?: string;
   /** Whether a retry can be offered (a failed yearly plan or top-up). */
   can_retry: boolean;
   /** Short line when the gateway sent the money back (Razorpay rows). */
@@ -136,6 +124,21 @@ export type PaginatedPayments = {
   results: BillingPayment[];
   /** Where to get help if a failed payment's money left the account. */
   money_help?: string;
+};
+
+/** The payment history's filters; empty ones are left out of the request. */
+export type PaymentHistoryFilters = {
+  page: number;
+  pageSize?: number;
+  status?: string;
+  search?: string;
+  /** YYYY-MM-DD, both days included. */
+  dateFrom?: string;
+  dateTo?: string;
+  /** monthly_plan, yearly_plan or top_up. */
+  purpose?: string;
+  /** A plan code. */
+  plan?: string;
 };
 
 type PlanRef = { code: string; name: string };
@@ -171,13 +174,11 @@ export type BillingOverview = {
   } | null;
   paid_until: string | null;
   recent_payments: BillingPayment[];
-  /** Counted the way the plan limits count them (owner included). */
+  /** This store's staff seats taken (the owner takes none) and the plan's limit. */
   usage: {
     team_members: number;
-    stores: number;
-    /** The plan in force's limits; null = unlimited (or no plan). */
+    /** The store's plan limit; null = unlimited (or no plan). */
     team_limit: number | null;
-    store_limit: number | null;
   };
   /** How strongly the dashboard draws the owner's eye (backend decides). */
   attention: {
@@ -188,7 +189,39 @@ export type BillingOverview = {
     days_left: number | null;
     credits_left_percent: number | null;
   };
+  /** Smallest and largest top-up amount the backend accepts. */
+  top_up: { min: number; max: number };
+  /**
+   * The renewal is unpaid and the store pauses on `locks_on` (it keeps
+   * working until then). `pay_url` is Razorpay's page to pay a charge it is
+   * still retrying; empty otherwise.
+   */
+  grace: {
+    locks_on: string;
+    reason: "payment_failed" | "shopify_frozen" | "plan_ended";
+    pay_url: string;
+  } | null;
+  /** What cancelling the plan now means; null with no plan in force. */
+  cancel: {
+    /** The day the store pauses if cancelled now. */
+    ends_on: string;
+    /** What stops working, in plain sentences. */
+    stops: string[];
+    /** The plan's own features that stop. */
+    features: string[];
+    reasons: { value: CancelReason; label: string }[];
+  } | null;
 };
+
+/** Why the owner cancels (backend `CancelReason`). */
+export type CancelReason =
+  | "too_expensive"
+  | "missing_features"
+  | "not_using"
+  | "moving_tool"
+  | "technical_problems"
+  | "seasonal"
+  | "other";
 
 export type CheckoutPurpose = "monthly_plan" | "yearly_plan" | "top_up";
 
@@ -251,6 +284,12 @@ export type VerifyResult = {
   message: string;
 };
 
+/** Each store has its own plan and credits: billing calls name the picked store. */
+function storeParams(getState: () => unknown) {
+  const state = getState() as RootState;
+  return { store_code: state.GetStoresReducer.selectedStore };
+}
+
 /** The backend's message, or our fallback. */
 function errorMessage(error: unknown, fallback: string) {
   const data = isAxiosError(error) ? error.response?.data : undefined;
@@ -269,6 +308,7 @@ export const fetchBillingPlans = createAsyncThunk(
     try {
       const response = await axiosInstance.get(ENDPOINTS.fetchBillingPlans(), {
         useBackend: true,
+        params: storeParams(thunkAPI.getState),
       });
       return response.data.data as BillingPlan[];
     } catch (error) {
@@ -289,8 +329,8 @@ export const fetchTopUpPacks = createAsyncThunk(
       });
       return response.data.data as TopUpPack[];
     } catch (error) {
-      const message = errorMessage(error, "Couldn't fetch credit packs.");
-      toast.error("Couldn't fetch credit packs.", { description: message });
+      const message = errorMessage(error, "Couldn't fetch top-up options.");
+      toast.error("Couldn't fetch top-up options.", { description: message });
       return thunkAPI.rejectWithValue(message);
     }
   },
@@ -303,7 +343,7 @@ export const fetchBillingOverview = createAsyncThunk(
     try {
       const response = await axiosInstance.get(
         ENDPOINTS.fetchBillingOverview(),
-        { useBackend: true },
+        { useBackend: true, params: storeParams(thunkAPI.getState) },
       );
       return response.data.data as BillingOverview;
     } catch (error) {
@@ -323,13 +363,31 @@ export const fetchPaymentHistory = createAsyncThunk(
       pageSize = 15,
       status,
       search,
-    }: { page: number; pageSize?: number; status?: string; search?: string },
+      dateFrom,
+      dateTo,
+      purpose,
+      plan,
+    }: PaymentHistoryFilters,
     thunkAPI,
   ) => {
     try {
+      // Axios leaves out the params that are undefined.
       const response = await axiosInstance.get(
-        ENDPOINTS.fetchPaymentHistory(page, pageSize, status, search),
-        { useBackend: true },
+        ENDPOINTS.fetchPaymentHistory(),
+        {
+          useBackend: true,
+          params: {
+            ...storeParams(thunkAPI.getState),
+            page,
+            page_size: pageSize,
+            status: status || undefined,
+            search: search || undefined,
+            date_from: dateFrom || undefined,
+            date_to: dateTo || undefined,
+            purpose: purpose || undefined,
+            plan: plan || undefined,
+          },
+        },
       );
       return response.data.data as PaginatedPayments;
     } catch (error) {
@@ -371,6 +429,7 @@ export const createBillingCheckout = createAsyncThunk(
       const response = await axiosInstance.post(
         ENDPOINTS.createBillingCheckout(),
         body,
+        { params: storeParams(thunkAPI.getState) },
       );
       return response.data.data as CheckoutOptions | ShopifyCheckout;
     } catch (error) {
@@ -443,13 +502,18 @@ export const confirmShopifyReturn = createAsyncThunk(
 /** Turns off auto-renew for the monthly plan. */
 export const cancelAutoRenew = createAsyncThunk(
   "billing/cancelAutoRenew",
-  async (_: void, thunkAPI) => {
+  async (body: { reason: CancelReason; note: string }, thunkAPI) => {
     try {
-      const response = await axiosInstance.post(ENDPOINTS.cancelAutoRenew());
-      return response.data.message as string;
+      const response = await axiosInstance.post(
+        ENDPOINTS.cancelAutoRenew(),
+        body,
+        { params: storeParams(thunkAPI.getState) },
+      );
+      // The day the plan stops working.
+      return response.data.data?.ends_on as string;
     } catch (error) {
       return thunkAPI.rejectWithValue(
-        errorMessage(error, "Could not turn off auto-renew."),
+        errorMessage(error, "Could not cancel the plan."),
       );
     }
   },

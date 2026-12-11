@@ -87,8 +87,6 @@ export function AssigneeSelect({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(false);
 
-  if (agents.length === 0 && !currentAgent) return null;
-
   const currentAgentOption = agents.find(
     (agent) => agent.email === currentAgent,
   );
@@ -140,39 +138,47 @@ export function AssigneeSelect({
           {!currentAgent && <span className="text-primary">✓</span>}
         </CommandItem>
       </CommandGroup>
-      <CommandGroup heading="Team">
-        {agents.map((agent) => (
-          <CommandItem
-            key={agent.email}
-            value={`${agent.name} ${agent.email}`}
-            disabled={agent.disabled}
-            onSelect={() => selectAgent(agent.email)}
-            className="items-start gap-3 py-2"
-          >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-              {agent.name
-                .split(" ")
-                .map((part) => part[0])
-                .join("")
-                .slice(0, 2)
-                .toUpperCase()}
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col items-start leading-tight">
-              <span className="flex max-w-full min-w-0 items-center gap-1.5">
-                <span className="truncate">{agent.name}</span>
-                {agent.role && <StaffRoleBadge role={agent.role} />}
+      {/* The picker shows even with nobody to pick, so it says why. */}
+      {agents.length === 0 ? (
+        <p className="px-3 py-4 text-center text-sm text-muted-foreground">
+          No active staff for this store. Add staff or switch them on in Staff
+          Management.
+        </p>
+      ) : (
+        <CommandGroup heading="Team">
+          {agents.map((agent) => (
+            <CommandItem
+              key={agent.email}
+              value={`${agent.name} ${agent.email}`}
+              disabled={agent.disabled}
+              onSelect={() => selectAgent(agent.email)}
+              className="items-start gap-3 py-2"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                {agent.name
+                  .split(" ")
+                  .map((part) => part[0])
+                  .join("")
+                  .slice(0, 2)
+                  .toUpperCase()}
               </span>
-              <span className="max-w-full truncate text-xs text-muted-foreground">
-                {agent.email}
+              <span className="flex min-w-0 flex-1 flex-col items-start leading-tight">
+                <span className="flex max-w-full min-w-0 items-center gap-1.5">
+                  <span className="truncate">{agent.name}</span>
+                  {agent.role && <StaffRoleBadge role={agent.role} />}
+                </span>
+                <span className="max-w-full truncate text-xs text-muted-foreground">
+                  {agent.email}
+                </span>
               </span>
-            </span>
-            {agent.isAdmin && <AdminBadge />}
-            {agent.email === currentAgent && (
-              <span className="text-primary">✓</span>
-            )}
-          </CommandItem>
-        ))}
-      </CommandGroup>
+              {agent.isAdmin && <AdminBadge />}
+              {agent.email === currentAgent && (
+                <span className="text-primary">✓</span>
+              )}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      )}
     </>
   );
 

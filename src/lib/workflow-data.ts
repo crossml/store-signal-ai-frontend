@@ -409,7 +409,7 @@ const WORKFLOWS: Record<WorkflowId, Workflow> = {
               kind: "number",
               label: "Auto-handle differences up to",
               value: "2000",
-              suffix: "₹, above it → a teammate",
+              suffix: "₹, above it a teammate confirms",
             },
           },
         ],
@@ -551,7 +551,7 @@ const WORKFLOWS: Record<WorkflowId, Workflow> = {
               kind: "number",
               label: "Auto-approve refunds up to",
               value: "3000",
-              suffix: "₹, above it → human review",
+              suffix: "₹, above it a teammate reviews",
             },
           },
           {

@@ -3,7 +3,9 @@
 import { AppSidebar } from "@/components/custom/app-sidebar";
 import { MobileTopBar } from "@/components/custom/mobile-nav";
 import { OnboardingDrawer } from "@/components/custom/onboarding-drawer";
+import { PortalTour } from "@/components/custom/portal-tour";
 import { ShopifyOauthReturn } from "@/components/custom/shopify-oauth-return";
+import { StorePaused } from "@/components/custom/store-paused";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import {
   isAreaVisible,
@@ -14,6 +16,7 @@ import {
 import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { useSession } from "next-auth/react";
 import { useIsBelowLg, useIsBelowXl } from "@/hooks/use-narrow-viewport";
+import { useStorePaused } from "@/hooks/use-plan-feature";
 import { SubSidebarContext } from "@/hooks/use-sub-sidebar";
 import {
   Empty,
@@ -29,6 +32,21 @@ import { useAppSelector } from "@/redux/hooks";
 import { usePathname, useRouter } from "next/navigation";
 
 const noopSubscribe = () => () => {};
+
+// What a paused store (no plan) can still open, read-only (user,
+// 2026-12-10): the dashboard, threads, Catalog (customers and orders), the
+// stores list, company info, staff (no new staff), AI usage, plans and
+// payment history. Django refuses the rest.
+const OPEN_WHILE_PAUSED = [
+  "/",
+  "/threads",
+  "/crm",
+  "/settings/store",
+  "/settings/general",
+  "/settings/staff-management",
+  "/settings/ai-usage",
+  "/settings/billing",
+];
 
 function StoreLoading() {
   return (
@@ -93,10 +111,22 @@ export default function MainLayout({
     () => true,
     () => false,
   );
+  // A paused store shows its paused page instead of every other page.
+  const paused = useStorePaused();
+  const pausedPage =
+    hydrated &&
+    paused &&
+    !OPEN_WHILE_PAUSED.some(
+      // The page itself or a page under it ("/" is the dashboard only).
+      (path) => pathname === path || pathname?.startsWith(`${path}/`),
+    );
+  // The paused page gets no area menu (the help desk's would show its
+  // counts), except Settings: its menu leads to the pages still open.
   const subSidebarKey =
     routeSubSidebarKey &&
     hydrated &&
-    !isAreaVisible(routeSubSidebarKey, session?.user)
+    (!isAreaVisible(routeSubSidebarKey, session?.user) ||
+      (pausedPage && routeSubSidebarKey !== "settings"))
       ? null
       : routeSubSidebarKey;
 
@@ -185,6 +215,8 @@ export default function MainLayout({
           <ShopifyOauthReturn />
           <OnboardingDrawer />
         </Suspense>
+        {/* The first-visit guided tour, and its replay from the user menu. */}
+        <PortalTour />
         <div className="flex flex-1 flex-col">
           <div className="@container/main flex flex-1 flex-col gap-2">
             {/* No vertical padding here: each page owns its spacing with a
@@ -195,7 +227,13 @@ export default function MainLayout({
               <SubSidebarContext.Provider
                 value={{ hidden: subSidebarHidden, toggle: toggleSubSidebar }}
               >
-                {GetStoresIsLoading ? <StoreLoading /> : children}
+                {GetStoresIsLoading ? (
+                  <StoreLoading />
+                ) : pausedPage ? (
+                  <StorePaused />
+                ) : (
+                  children
+                )}
               </SubSidebarContext.Provider>
             </div>
           </div>

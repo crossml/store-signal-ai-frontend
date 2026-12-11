@@ -4,8 +4,8 @@ import Link from "next/link";
 import { IconArrowRight, IconSparkles } from "@tabler/icons-react";
 
 import {
-  formatCredits,
   formatDate,
+  formatMoney,
 } from "@/components/custom/billing/billing-format";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -211,15 +211,21 @@ export function PlanSummaryCard({
   const noPlan = !credits.plan;
   const onTrial = Boolean(credits.plan && credits.is_free);
   const renews = Boolean(autoRenew && !autoRenew.cancel_at_cycle_end);
-  const endsOn = renews ? autoRenew?.next_charge_on : credits.end_date;
+  // In its grace days the renewal day has passed unpaid; the grace banner
+  // above the page already says when the store pauses.
+  const endsOn = overview.grace
+    ? null
+    : renews
+      ? autoRenew?.next_charge_on
+      : credits.end_date;
   const monthly = credits.monthly_credits ?? 0;
   const balance = Number(credits.balance);
   const days = attention.days_left;
 
   const title = noPlan
-    ? "No active plan"
+    ? "No Active Plan"
     : onTrial
-      ? "Free trial"
+      ? "Free Trial"
       : credits.plan?.name;
   const cycle =
     noPlan || onTrial
@@ -233,25 +239,25 @@ export function PlanSummaryCard({
   const endDate = endsOn ? formatDate(endsOn) : null;
   const creditsText =
     monthly > 0
-      ? `${formatCredits(balance)} of ${formatCredits(monthly)}`
-      : formatCredits(balance);
+      ? `${formatMoney(balance, credits.currency)} of ${formatMoney(monthly, credits.currency)}`
+      : formatMoney(balance, credits.currency);
   let lead: string | null = null;
   let facts: (string | null)[];
   if (noPlan) {
-    lead = "Your AI is paused.";
-    facts = ["Choose a plan to start answering customers again."];
+    lead = "Your chat widget is offline.";
+    facts = ["Shoppers can't chat with your AI until you choose a plan."];
   } else if (attention.reason === "credits") {
-    lead = `Only ${attention.credits_left_percent}% of AI credits left`;
+    lead = `Only ${attention.credits_left_percent}% of balance left`;
     facts = [
       creditsText,
       endDate && `${renews ? "Renews" : "Ends"} ${endDate}`,
     ];
   } else if (days !== null && (onTrial || attention.reason === "expiry")) {
     lead = `${onTrial ? "Trial" : "Plan"} ends ${inDays(days)}${endDate ? `, ${endDate}` : ""}`;
-    facts = [`${creditsText} AI credits left`];
+    facts = [`${creditsText} balance left`];
   } else {
     facts = [
-      `${creditsText} AI credits left`,
+      `${creditsText} balance left`,
       endDate && `${renews ? "Renews" : "Ends"} ${endDate}`,
     ];
   }
@@ -265,14 +271,18 @@ export function PlanSummaryCard({
   // The one action, named for what fixes it.
   const action =
     noPlan || onTrial
-      ? "Choose a plan"
+      ? "Choose A Plan"
       : attention.reason === "credits"
-        ? "Buy credits"
+        ? "Add Balance"
         : attention.reason === "expiry"
-          ? "Renew plan"
-          : "Manage plan";
+          ? "Renew Plan"
+          : "Manage Plan";
+  // Level 1 is always the red outline (its red text needs a light button);
+  // a calm trial or no plan gets the solid brand button.
   const variant =
-    attention.level >= 2 || noPlan || onTrial ? "default" : "outline";
+    attention.level >= 2 || (attention.level === 0 && (noPlan || onTrial))
+      ? "default"
+      : "outline";
 
   return (
     <section

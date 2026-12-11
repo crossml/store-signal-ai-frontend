@@ -45,6 +45,10 @@ export const ENDPOINTS = {
   verifyToken: () => createAPIUrl("/auth/token/verify/", "django"),
   logout: () => createAPIUrl("/auth/logout/", "django"),
   profile: () => createAPIUrl("/auth/profile/", "django"),
+  // The caller's own portal tour outcome (Django, any role). GET (needs
+  // useBackend) says whether to start the tour on its own; PATCH records
+  // `status` ("completed" | "skipped" | "dismissed") and `last_step`.
+  portalTour: () => "/auth/tour/",
 
   // Password reset (Django, public). Called without the session token: a
   // revoked token on a public endpoint would fail authentication.
@@ -81,7 +85,8 @@ export const ENDPOINTS = {
   updateCompanyProfile: () => "/tenancy/company/",
   fetchStaff: () => "/tenancy/staff/",
   // Active support agents and store managers: who chats and tickets go to.
-  fetchAssignableStaff: () => "/tenancy/staff/?assignable=true",
+  fetchAssignableStaff: (storeCode: string) =>
+    `/tenancy/staff/?assignable=true&store_code=${encodeURIComponent(storeCode)}`,
   createStaff: () => "/tenancy/staff/",
   updateStaff: (id: number) => `/tenancy/staff/${id}/`,
   resetStaffPassword: (id: number) => `/tenancy/staff/${id}/reset-password/`,
@@ -109,6 +114,8 @@ export const ENDPOINTS = {
   // Shopify's install page for the public app, built by the backend from
   // the app's client id (so each environment uses its own app).
   shopifyInstallLink: () => "/store/shopify/install/link/",
+  // A custom (non-Shopify) store added by its website address.
+  createCustomStore: () => "/store/custom/",
   shopifyOauthStart: () => "/store/shopify/oauth/start/",
   shopifyOauthCallback: () => SHOPIFY_OAUTH_CALLBACK_PATH,
   // Install from Shopify with no StoreSignal session: public, absolute URLs.
@@ -127,6 +134,10 @@ export const ENDPOINTS = {
   // GET returns the settings, PATCH updates them.
   storeAllowedIPsSettings: () =>
     createAPIUrl("/store/settings/allowed-ips/", "django"),
+  // Per-store switch for the questions shown on product pages (Django).
+  // GET returns it with the store's platform, PATCH turns it on or off.
+  storeProductFaqSetting: () =>
+    createAPIUrl("/store/settings/product-faq/", "django"),
   // Workflows for a store (Django). GET lists every platform workflow with
   // the store's on/off state; POST turns one on or off.
   storeWorkflows: () => createAPIUrl("/chat/workflows/", "django"),
@@ -181,15 +192,8 @@ export const ENDPOINTS = {
   fetchBillingPlans: () => "/billing/plans/",
   fetchTopUpPacks: () => "/billing/top-up-packs/",
   fetchBillingOverview: () => "/billing/payments/overview/",
-  fetchPaymentHistory: (
-    page: number,
-    pageSize: number,
-    status?: string,
-    search?: string,
-  ) =>
-    `/billing/payments/history/?page=${page}&page_size=${pageSize}${
-      status ? `&status=${status}` : ""
-    }${search ? `&search=${encodeURIComponent(search)}` : ""}`,
+  // Filters go as query params (see fetchPaymentHistory in billing-slice).
+  fetchPaymentHistory: () => "/billing/payments/history/",
   createBillingCheckout: () => "/billing/payments/checkout/",
   verifyBillingPayment: () => "/billing/payments/verify/",
   cancelAutoRenew: () => "/billing/payments/cancel-auto-renew/",
@@ -270,9 +274,8 @@ export const ENDPOINTS = {
   // How many of the test questions the store's AI answered (answered over the
   // ones asked), and how many were never asked. Django.
   fetchTestCoverage: () => `/knowledge/test-questions/coverage/`,
-  // PATCH a good/bad rating on the AI's latest answer to a test question.
-  testQuestionFeedback: (id: number) =>
-    `/knowledge/test-questions/${id}/feedback/`,
+  // PATCH the user's mark (answered or not) on the AI's latest answer to a test question.
+  testQuestionStatus: (id: number) => `/knowledge/test-questions/${id}/status/`,
   // How many customer questions the AI answered over a period, the change
   // since the period before, and the questions it couldn't answer most often. Django.
   fetchAnswerCoverage: () => `/chat/answer-coverage/`,
@@ -280,7 +283,9 @@ export const ENDPOINTS = {
   // The workflows that left customer questions unanswered, with how many each left.
   fetchUnansweredWorkflows: () => `/chat/unanswered-questions/workflows/`,
   // The Test AI chat: POST a question to have the AI answer it from the
-  // store's knowledge. Nothing is saved. Django.
+  // store's knowledge. Nothing is saved to the database; the chat is kept in
+  // Redis for a short while, and the id of a chat the tab left is sent along to
+  // clear it. Django.
   testAnswer: () => `/knowledge/test-answer/`,
   // Website URL discovery: POST a site URL, get back the pages found on it
   // (url, title, word count) so the user can pick which to index. Django.
@@ -643,6 +648,22 @@ export const WIDGET_SCRIPT_SRC =
   process.env.NEXT_PUBLIC_WIDGET_SCRIPT_URL || "";
 export const WIDGET_API_BASE = createAPIUrl(undefined, "django");
 
+// Product-page questions block (Shopify only). The widget looks for a div
+// with this id on a product page and fills it with that product's questions.
+export const PRODUCT_FAQ_SNIPPET =
+  '<div id="store-signal-pdp-questions"></div>';
+export const PRODUCT_FAQ_INSTALL_STEPS = [
+  "In Shopify admin, open Online Store > Themes > Customize, then go to Products > Default product.",
+  "Under Product information, add a Custom Liquid block and paste the snippet below.",
+  "Move the block under Buy buttons and click Save.",
+] as const;
+// The same, when the Open Theme Editor button takes the merchant to the product page.
+export const PRODUCT_FAQ_EDITOR_INSTALL_STEPS = [
+  "Click Open Theme Editor. It opens your product page (Products > Default product).",
+  "Under Product information, add a Custom Liquid block and paste the snippet below.",
+  "Move the block under Buy buttons and click Save.",
+] as const;
+
 export const DEFAULT_API_PAGE_SIZE = 15;
 
 // Chatbot feedback rating choices, mirroring the backend RATING_CHOICES.
@@ -872,7 +893,7 @@ export const WIDGET_INSTALL_STEPS = {
   ],
   // Stores on their own custom Shopify app (connected before the public app).
   shopify: [
-    "In your Shopify admin, open Online Store → Themes.",
+    "In your Shopify admin, open Online Store > Themes.",
     "On your live theme, choose Edit code.",
     "Open layout/theme.liquid.",
     "Paste the snippet at the very end of the file, just before </body>, and save.",
@@ -891,6 +912,8 @@ export const SHOPIFY_CONNECT_STEPS = [
   "Done",
 ] as const;
 
+// The platforms a store can be connected from. `icon` is a /public image;
+// `comingSoon` shows in the picker but can't be chosen.
 export const STORE_PLATFORMS = [
   {
     value: "shopify",
@@ -898,15 +921,23 @@ export const STORE_PLATFORMS = [
     icon: "/shopify.svg",
     description:
       "Install the StoreSignal app on your Shopify store. You'll come back here when it's done.",
+    comingSoon: false,
   },
-  // Magento is commented out until its connect flow ships.
-  // {
-  //   value: "magento",
-  //   label: "Magento",
-  //   icon: "/magento-2.svg",
-  //   description:
-  //     "Connect with your store URL. We'll send you to Magento to authorize access.",
-  // },
+  {
+    value: "custom",
+    label: "Custom Store",
+    icon: "/custom-store.svg",
+    description:
+      "Any other website. Add it by its address; our team finishes the setup with you.",
+    comingSoon: false,
+  },
+  {
+    value: "magento",
+    label: "Magento",
+    icon: "/magento-2.svg",
+    description: "Connect your Magento store.",
+    comingSoon: true,
+  },
 ] as const;
 
 export type StorePlatform = (typeof STORE_PLATFORMS)[number]["value"];
@@ -1029,8 +1060,8 @@ export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Gmail's steps. A new mailbox provider adds its own list here.
 export const GMAIL_STEPS = [
-  'In Gmail open Settings → See all settings → "Forwarding and POP/IMAP".',
-  'Click "Add a forwarding address", paste the address above, then Next → Proceed → OK.',
+  'In Gmail open Settings > See all settings > "Forwarding and POP/IMAP".',
+  'Click "Add a forwarding address", paste the address above, then click Next, Proceed and OK.',
   "Google emails a confirmation to that address. It appears on this page within a minute.",
   'Confirm it in Gmail, then select "Forward a copy of incoming mail to" the new address and Save Changes.',
   "Come back here and send the test email.",
@@ -1084,11 +1115,12 @@ export const KNOWLEDGE_TEST_QUESTION_MAX_LENGTH = 100;
 // What a Test AI answer says its products came from. Shopify is the only
 // platform a store can be connected with today.
 export const KNOWLEDGE_TEST_PRODUCT_SOURCE_LABEL = "Shopify Products";
-// AI credits one Test AI answer costs when the AI model runs.
-export const KNOWLEDGE_TEST_ANSWER_CREDITS = 1;
-// Said under the Test AI chat: it is never saved.
+// Said under the Test AI chat: how long it is kept.
 export const KNOWLEDGE_TEST_CHAT_NOTICE =
-  "This chat isn't saved. It will be cleared when you switch pages or reload.";
+  "The AI remembers this chat while you stay on this page. It is cleared when you reload or leave the page.";
+// Said in the chat when it had ended while the user was away.
+export const KNOWLEDGE_TEST_CHAT_ENDED_NOTICE =
+  "Your earlier chat ended after 30 minutes without use, so this is a new chat.";
 // Who wrote a Test AI chat message.
 // How the store's AI did on a test question, as the backend names it. A
 // question not asked yet has none; "not_asked" picks those in the status filter.
@@ -1201,3 +1233,12 @@ export const LANGUAGE_DETECTED_NOTE =
 export const MAX_MESSAGE_LENGTH = 1000;
 export const MESSAGE_TOO_LONG_TEXT =
   "Your message is too long. Please shorten it and try again.";
+
+// Image types the chat button icon accepts, the same as the logo's
+// (store/constants.py LAUNCHER_ICON_ALLOWED_EXTENSIONS on the backend).
+export const LAUNCHER_ICON_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/svg+xml",
+  "image/webp",
+];

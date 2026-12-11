@@ -879,7 +879,7 @@ export default function Tags() {
                   </span>{" "}
                   is used by {pendingDeleteUsage}, so it can&apos;t be removed.
                   Take it off those first (delete its SLA policy under Settings
-                  → SLA Policies), or edit the tag instead.
+                  &gt; SLA Policies), or edit the tag instead.
                 </>
               ) : (
                 <>
