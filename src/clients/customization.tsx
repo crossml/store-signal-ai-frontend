@@ -179,7 +179,7 @@ const customizationErrorsFromZod = (values: CustomizationFormValues) => {
  *  allowed; the backend's messages (core/validators.py validate_text_list). */
 const textListError = (texts: string[], label: string, max: number) => {
   if (!texts.some((text) => text.trim())) {
-    return `Add at least one ${label} text.`;
+    return `${label.charAt(0).toUpperCase()}${label.slice(1)} text is required.`;
   }
   return texts.some((text) => text.trim().length > max)
     ? `Each ${label} text must be at most ${max} characters.`
