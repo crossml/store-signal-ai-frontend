@@ -453,14 +453,17 @@ export default function Customization() {
       setQuickLinks([]);
       setAiDisclaimer(null);
       setChatSuggestionsEnabled(true);
-      formik.setValues({
-        welcome_message: DEFAULT_WELCOME,
-        greeting_message: DEFAULT_GREETING,
-        ai_disclaimer_title: "",
-        ai_disclaimer_description: "",
-        quick_links: [],
-        quick_actions: [],
-      });
+      formik.setValues(
+        {
+          welcome_message: DEFAULT_WELCOME,
+          greeting_message: DEFAULT_GREETING,
+          ai_disclaimer_title: "",
+          ai_disclaimer_description: "",
+          quick_links: [],
+          quick_actions: [],
+        },
+        false,
+      );
       return;
     }
 
@@ -506,17 +509,20 @@ export default function Customization() {
         : null,
     );
     setChatSuggestionsEnabled(data.is_chat_suggestions_enabled ?? true);
-    formik.setValues({
-      welcome_message: nextWelcome,
-      greeting_message: nextGreeting,
-      ai_disclaimer_title: data.ai_disclaimer_title ?? "",
-      ai_disclaimer_description: data.ai_disclaimer_description ?? "",
-      quick_actions: nextActionButtons,
-      quick_links: nextQuickLinks.map((link) => ({
-        name: link.label,
-        url: link.url,
-      })),
-    });
+    formik.setValues(
+      {
+        welcome_message: nextWelcome,
+        greeting_message: nextGreeting,
+        ai_disclaimer_title: data.ai_disclaimer_title ?? "",
+        ai_disclaimer_description: data.ai_disclaimer_description ?? "",
+        quick_actions: nextActionButtons,
+        quick_links: nextQuickLinks.map((link) => ({
+          name: link.label,
+          url: link.url,
+        })),
+      },
+      false,
+    );
   };
 
   useEffect(() => {
@@ -737,12 +743,16 @@ export default function Customization() {
 
   const handleLauncherTextsChange = (texts: string[]) => {
     setLauncherTexts(texts);
-    clearFieldError("launcher_texts");
+    const error = textListError(texts, "button", LAUNCHER_TEXT_LIMITS.max);
+    if (error) formik.setFieldError("launcher_texts", error);
+    else clearFieldError("launcher_texts");
   };
 
   const handleThinkingTextsChange = (texts: string[]) => {
     setThinkingTexts(texts);
-    clearFieldError("thinking_texts");
+    const error = textListError(texts, "thinking", THINKING_TEXT_LIMITS.max);
+    if (error) formik.setFieldError("thinking_texts", error);
+    else clearFieldError("thinking_texts");
   };
 
   const previewProps = {
