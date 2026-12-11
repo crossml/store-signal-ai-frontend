@@ -74,6 +74,8 @@ type CustomizationFormValues = {
   ai_disclaimer_description: string;
   quick_links: { name: string; url: string }[];
   quick_actions: ActionButton[];
+  launcher_texts: string[];
+  thinking_texts: string[];
 };
 
 const customizationValidationSchema = z
@@ -177,7 +179,7 @@ const customizationErrorsFromZod = (values: CustomizationFormValues) => {
  *  allowed; the backend's messages (core/validators.py validate_text_list). */
 const textListError = (texts: string[], label: string, max: number) => {
   if (!texts.some((text) => text.trim())) {
-    return `Add at least one ${label} text.`;
+    return `${label.charAt(0).toUpperCase()}${label.slice(1)} text is required.`;
   }
   return texts.some((text) => text.trim().length > max)
     ? `Each ${label} text must be at most ${max} characters.`
@@ -226,14 +228,12 @@ export default function Customization() {
   );
   const [launcherMobileDisplay, setLauncherMobileDisplay] =
     useState<DisplayStyle>(DEFAULT_LAUNCHER_DISPLAY);
-  const [launcherTexts, setLauncherTexts] = useState<string[]>(toTextRows());
   const [launcherIconUrl, setLauncherIconUrl] = useState<string | null>(null);
   const [launcherIconFile, setLauncherIconFile] = useState<File | null>(null);
   const launcherIconObjectUrlRef = useRef<string | null>(null);
   const [thinkingDisplay, setThinkingDisplay] = useState<DisplayStyle>(
     DEFAULT_THINKING_DISPLAY,
   );
-  const [thinkingTexts, setThinkingTexts] = useState<string[]>(toTextRows());
 
   const [actionButtons, setActionButtons] = useState<ActionButton[]>([]);
   const [quickLinks, setQuickLinks] = useState<QuickLinkItem[]>([]);
@@ -242,31 +242,6 @@ export default function Customization() {
   const [hasQuickActionError, setHasQuickActionError] = useState(false);
   const [hasQuickActionChanges, setHasQuickActionChanges] = useState(false);
 
-  // Everything Save sends, to tell edits from what was loaded. Most of it
-  // lives outside formik, so formik's own `dirty` can't say.
-  const snapshot = JSON.stringify({
-    themeColor,
-    secondaryColor,
-    tertiaryColor,
-    welcomeMessage,
-    greetingMessage,
-    logoUrl,
-    launcherPosition,
-    launcherDisplay,
-    launcherMobileDisplay,
-    launcherTexts,
-    launcherIconUrl,
-    thinkingDisplay,
-    thinkingTexts,
-    actionButtons,
-    quickLinks,
-    aiDisclaimer,
-    chatSuggestionsEnabled,
-  });
-  // `populate` clears it; it is taken again once the loaded values render.
-  const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
-  if (savedSnapshot === null) setSavedSnapshot(snapshot);
-  const isDirty = savedSnapshot !== null && snapshot !== savedSnapshot;
   const formik = useFormik<CustomizationFormValues>({
     initialValues: {
       welcome_message: DEFAULT_WELCOME,
@@ -275,19 +250,21 @@ export default function Customization() {
       ai_disclaimer_description: "",
       quick_links: [],
       quick_actions: [],
+      launcher_texts: toTextRows(),
+      thinking_texts: toTextRows(),
     },
     validate: (values) => {
       const { errors, rowErrors } = customizationErrorsFromZod(values);
       setQuickLinkRowErrors(rowErrors);
-      // The texts live outside formik; an over-long one stops the save.
+      // An empty or over-long text list stops the save.
       const launcherTextsError = textListError(
-        launcherTexts,
+        values.launcher_texts,
         "button",
         LAUNCHER_TEXT_LIMITS.max,
       );
       if (launcherTextsError) errors.launcher_texts = launcherTextsError;
       const thinkingTextsError = textListError(
-        thinkingTexts,
+        values.thinking_texts,
         "thinking",
         THINKING_TEXT_LIMITS.max,
       );
@@ -329,11 +306,11 @@ export default function Customization() {
         launcher_position: launcherPosition,
         launcher_display: launcherDisplay,
         launcher_mobile_display: launcherMobileDisplay,
-        launcher_texts: launcherTexts
+        launcher_texts: values.launcher_texts
           .map((text) => text.trim())
           .filter(Boolean),
         thinking_display: thinkingDisplay,
-        thinking_texts: thinkingTexts
+        thinking_texts: values.thinking_texts
           .map((text) => text.trim())
           .filter(Boolean),
       };
@@ -391,6 +368,32 @@ export default function Customization() {
 
   const fieldErrors = formik.errors as Record<string, string>;
 
+  // Everything Save sends, to tell edits from what was loaded. Most of it
+  // lives outside formik, so formik's own `dirty` can't say.
+  const snapshot = JSON.stringify({
+    themeColor,
+    secondaryColor,
+    tertiaryColor,
+    welcomeMessage,
+    greetingMessage,
+    logoUrl,
+    launcherPosition,
+    launcherDisplay,
+    launcherMobileDisplay,
+    launcherTexts: formik.values.launcher_texts,
+    launcherIconUrl,
+    thinkingDisplay,
+    thinkingTexts: formik.values.thinking_texts,
+    actionButtons,
+    quickLinks,
+    aiDisclaimer,
+    chatSuggestionsEnabled,
+  });
+  // `populate` clears it; it is taken again once the loaded values render.
+  const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
+  if (savedSnapshot === null) setSavedSnapshot(snapshot);
+  const isDirty = savedSnapshot !== null && snapshot !== savedSnapshot;
+
   const applyColor = (which: ColorKey, value: string) => {
     const normalized = normalizeHex(value) ?? value;
     if (which === "primary") {
@@ -445,10 +448,8 @@ export default function Customization() {
       setLauncherPosition(DEFAULT_LAUNCHER_POSITION);
       setLauncherDisplay(DEFAULT_LAUNCHER_DISPLAY);
       setLauncherMobileDisplay(DEFAULT_LAUNCHER_DISPLAY);
-      setLauncherTexts(toTextRows());
       setLauncherIconUrl(null);
       setThinkingDisplay(DEFAULT_THINKING_DISPLAY);
-      setThinkingTexts(toTextRows());
       setActionButtons([]);
       setQuickLinks([]);
       setAiDisclaimer(null);
@@ -460,6 +461,8 @@ export default function Customization() {
         ai_disclaimer_description: "",
         quick_links: [],
         quick_actions: [],
+        launcher_texts: toTextRows(),
+        thinking_texts: toTextRows(),
       });
       return;
     }
@@ -491,10 +494,8 @@ export default function Customization() {
     setLauncherMobileDisplay(
       data.launcher_mobile_display ?? DEFAULT_LAUNCHER_DISPLAY,
     );
-    setLauncherTexts(toTextRows(data.launcher_texts));
     setLauncherIconUrl(data.launcher_icon?.trim() ? data.launcher_icon : null);
     setThinkingDisplay(data.thinking_display ?? DEFAULT_THINKING_DISPLAY);
-    setThinkingTexts(toTextRows(data.thinking_texts));
     setActionButtons(nextActionButtons);
     setQuickLinks(nextQuickLinks);
     setAiDisclaimer(
@@ -516,6 +517,8 @@ export default function Customization() {
         name: link.label,
         url: link.url,
       })),
+      launcher_texts: toTextRows(data.launcher_texts),
+      thinking_texts: toTextRows(data.thinking_texts),
     });
   };
 
@@ -736,13 +739,17 @@ export default function Customization() {
   };
 
   const handleLauncherTextsChange = (texts: string[]) => {
-    setLauncherTexts(texts);
-    clearFieldError("launcher_texts");
+    formik.setFieldValue("launcher_texts", texts, false);
+    const error = textListError(texts, "button", LAUNCHER_TEXT_LIMITS.max);
+    if (error) formik.setFieldError("launcher_texts", error);
+    else clearFieldError("launcher_texts");
   };
 
   const handleThinkingTextsChange = (texts: string[]) => {
-    setThinkingTexts(texts);
-    clearFieldError("thinking_texts");
+    formik.setFieldValue("thinking_texts", texts, false);
+    const error = textListError(texts, "thinking", THINKING_TEXT_LIMITS.max);
+    if (error) formik.setFieldError("thinking_texts", error);
+    else clearFieldError("thinking_texts");
   };
 
   const previewProps = {
@@ -822,7 +829,7 @@ export default function Customization() {
           position={launcherPosition}
           display={launcherDisplay}
           mobileDisplay={launcherMobileDisplay}
-          texts={launcherTexts}
+          texts={formik.values.launcher_texts}
           iconUrl={launcherIconUrl}
           themeColor={themeColor}
           onPositionChange={(value) => {
@@ -844,7 +851,7 @@ export default function Customization() {
         <CustomizationThinking
           fieldErrors={fieldErrors}
           display={thinkingDisplay}
-          texts={thinkingTexts}
+          texts={formik.values.thinking_texts}
           onDisplayChange={(value) => {
             setThinkingDisplay(value);
             clearFieldError("thinking_display");
