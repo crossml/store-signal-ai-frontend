@@ -26,13 +26,34 @@ import {
   UpdatePortalTour,
   type PortalTourStatus,
 } from "@/redux/api-slice/portal-tour-slice";
+import { API_TIMEOUT_MS } from "@/redux/axios-config";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 
 /** Room left around the highlighted element. */
 const SPOTLIGHT_PADDING = 6;
 /** How often, and for how long, a tour looks for elements still loading. */
 const RESOLVE_INTERVAL_MS = 250;
+/** Wait on the step's page, counted from arriving there. */
 const RESOLVE_PAGE_MS = 2500;
+/**
+ * Longest wait in all, from when the step comes up: covers opening the page
+ * and anything on it still loading. An API call gives up at its timeout, so
+ * a stuck request can't hold the tour past that.
+ */
+const RESOLVE_MAX_MS = API_TIMEOUT_MS;
+/** Marks a part of a page still loading what a step points at. */
+const PENDING_SELECTOR = "[data-tour-pending]";
+
+/** Whether a page is showing a loading marker (`data-tour-pending`). */
+function pagePending() {
+  for (const element of document.querySelectorAll<HTMLElement>(
+    PENDING_SELECTOR,
+  )) {
+    const rect = element.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) return true;
+  }
+  return false;
+}
 
 /**
  * Starts the portal tour the first time it applies, and renders it while
@@ -196,17 +217,32 @@ function PortalTourOverlay({ pathname }: { pathname: string | null }) {
     if (pathOf(step.path) !== pathname) router.push(step.path);
   }, [step, pathname, router]);
 
-  // Check the page's optional steps once it has had a moment to load.
+  // Check the page's optional steps once it has loaded. It waits while the
+  // page is still opening, and while the page shows a loading marker, then
+  // a moment more after arriving; all of it within RESOLVE_MAX_MS.
   useEffect(() => {
     if (checked.has(group)) return;
     const members = candidates.filter(
       (item) => item.optional && (item.path ?? "") === group,
     );
-    const deadline = Date.now() + RESOLVE_PAGE_MS;
+    const startedAt = Date.now();
+    let arrivedAt: number | null = null;
     const timer = window.setInterval(() => {
+      const now = Date.now();
       const onPage = !group || pathOf(group) === window.location.pathname;
+      if (onPage && arrivedAt === null) arrivedAt = now;
       const notFound = members.filter((item) => !findTourTarget(item));
-      if ((!onPage || notFound.length > 0) && Date.now() < deadline) return;
+      const waiting =
+        !onPage ||
+        now - (arrivedAt ?? now) < RESOLVE_PAGE_MS ||
+        pagePending();
+      if (
+        (!onPage || notFound.length > 0) &&
+        waiting &&
+        now - startedAt < RESOLVE_MAX_MS
+      ) {
+        return;
+      }
       window.clearInterval(timer);
       setMissing((current) =>
         notFound.length

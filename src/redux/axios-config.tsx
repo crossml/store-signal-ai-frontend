@@ -10,11 +10,14 @@ declare module "axios" {
   }
 }
 
+/** Longest an API call waits before it fails. */
+export const API_TIMEOUT_MS = 30000;
+
 const axiosInstance = axios.create({
   headers: {
     "Content-Type": "application/json",
   },
-  timeout: 30000,
+  timeout: API_TIMEOUT_MS,
 });
 
 axiosInstance.interceptors.request.use(
