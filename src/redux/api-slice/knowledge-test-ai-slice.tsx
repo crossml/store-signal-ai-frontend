@@ -549,7 +549,7 @@ export const AskTestQuestion = createAsyncThunk(
         },
       );
       const answer = response.data?.data as ApiTestAnswer;
-      // The try changed that question's status, so the coverage moves too.
+      // The try cleared that question's mark, so the coverage moves too.
       void thunkAPI.dispatch(FetchTestCoverage({ storeCode }));
 
       // This tab remembers its chat's id, so the next visit can clear it.
@@ -580,12 +580,8 @@ export const AskTestQuestion = createAsyncThunk(
           products: answer.products ?? [],
           confidence: answer.confidence ?? null,
           testQuestionId: answer.test_question_id ?? null,
-          status:
-            answer.answered === null || answer.answered === undefined
-              ? null
-              : answer.answered
-                ? "answered"
-                : "unanswered",
+          // Not judged yet: the user marks it.
+          status: null,
           blocked: Boolean(answer.blocked),
         },
       ] satisfies TestMessage[];
@@ -791,7 +787,7 @@ const KnowledgeTestAiSlice = createSlice({
               (item) => item.id === answer.testQuestionId,
             );
           if (row) {
-            row.status = answer.status;
+            row.status = null;
             row.confidence = answer.confidence;
             row.lastAskedAt = new Date().toISOString();
           }

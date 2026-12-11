@@ -111,9 +111,8 @@ function ConfidenceChip({ confidence }: { confidence: number }) {
 }
 
 /**
- * Whether the knowledge answered the question. It starts as the AI's own view
- * and the user can change it: pressing the other button marks the answer, and
- * the coverage counts it. Only for the store's test questions: a typed question
+ * Whether the knowledge answered the question. It starts unmarked: the user
+ * presses a button to mark the answer, and the coverage counts it. Only for the store's test questions: a typed question
  * is not saved, so it has no mark.
  */
 function StatusMark({ item }: { item: TestMessage }) {
