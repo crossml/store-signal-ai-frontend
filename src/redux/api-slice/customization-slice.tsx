@@ -23,13 +23,13 @@ export type AiDisclaimer = {
   description?: string | null;
 };
 
-/** Where the chat button sits along the bottom of the storefront. */
+/** Where the chat button sits on the storefront. */
 export type LauncherPosition =
   | "bottom_left"
-  | "bottom_center_left"
   | "bottom_center"
-  | "bottom_center_right"
-  | "bottom_right";
+  | "bottom_right"
+  | "center_left"
+  | "center_right";
 
 /** What a part of the widget shows: its icon, its text or both. */
 export type DisplayStyle = "icon_text" | "icon_only" | "text_only";
