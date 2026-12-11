@@ -73,6 +73,10 @@ export type BillingPlan = {
   currency: string;
   /** The card's rows, in the price sheet's order. */
   features: PlanCardRow[];
+  /** The plan before this one, for "All <plan> Features, Plus:"; null on the first card. */
+  previous_plan: string | null;
+  /** What the card lists: only what is new or better than `previous_plan`. */
+  added_features: PlanCardRow[];
   choices: { monthly: PlanChoice | null; yearly: PlanChoice | null } | null;
 };
 

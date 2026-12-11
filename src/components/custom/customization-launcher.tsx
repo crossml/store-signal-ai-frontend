@@ -54,16 +54,13 @@ export const DEFAULT_LAUNCHER_DISPLAY: DisplayStyle = "icon_text";
 /** How far across the page each position sits: 0 left edge, 1 right edge. */
 const POSITIONS: { value: LauncherPosition; label: string; x: number }[] = [
   { value: "bottom_left", label: "Bottom left", x: 0 },
-  { value: "bottom_center_left", label: "Center left", x: 0.25 },
   { value: "bottom_center", label: "Bottom center", x: 0.5 },
-  { value: "bottom_center_right", label: "Center right", x: 0.75 },
   { value: "bottom_right", label: "Bottom right", x: 1 },
 ];
 
 const DISPLAYS: { value: DisplayStyle; label: string }[] = [
   { value: "icon_text", label: "Icon and text" },
   { value: "icon_only", label: "Icon only" },
-  { value: "text_only", label: "Text only" },
 ];
 
 type PreviewDevice = "desktop" | "mobile";
@@ -138,7 +135,7 @@ export default function CustomizationLauncher({
             onValueChange={(value) =>
               onPositionChange(value as LauncherPosition)
             }
-            className="grid grid-cols-2 gap-3 sm:grid-cols-5"
+            className="grid grid-cols-2 gap-3 sm:grid-cols-3"
           >
             {POSITIONS.map((option) => (
               <FieldLabel
@@ -336,12 +333,23 @@ export function TextListField({
                   </Button>
                 )}
               </div>
-              <Typography
-                variant="caption"
-                className={length >= maxLength ? "text-destructive" : undefined}
-              >
-                {length}/{maxLength} characters
-              </Typography>
+              {/* The list's error under the last box, its count on the right. */}
+              <div className="flex items-start justify-between gap-3">
+                {index === texts.length - 1 && error ? (
+                  <FieldErrorText message={error} />
+                ) : (
+                  <span />
+                )}
+                <Typography
+                  variant="caption"
+                  className={cn(
+                    "shrink-0",
+                    length >= maxLength && "text-destructive",
+                  )}
+                >
+                  {length}/{maxLength} characters
+                </Typography>
+              </div>
             </div>
           );
         })}
@@ -361,7 +369,6 @@ export function TextListField({
           </Button>
         </div>
       )}
-      <FieldErrorText message={error} />
     </Field>
   );
 }
@@ -411,7 +418,7 @@ export function DisplayChoice({
       <RadioGroup
         value={value}
         onValueChange={(next) => onChange(next as DisplayStyle)}
-        className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2"
       >
         {DISPLAYS.map((option) => (
           <FieldLabel
