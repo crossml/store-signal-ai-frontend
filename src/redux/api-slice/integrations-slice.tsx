@@ -119,8 +119,40 @@ export const ConnectStoreIntegration = createAsyncThunk(
 export type ConnectedStoreIntegration = {
   id: number;
   integration: number;
-  attribute: StoreIntegrationAttribute[];
+  status: "connected" | "needs_reconnect" | "paused";
+  attributes: StoreIntegrationAttribute[];
 };
+
+// What the merchant needs to point their helpdesk's webhook at us. The
+// fields and guides come from the backend, so they fit any platform.
+export type IntegrationWebhookSetup = {
+  fields: { label: string; value: string }[];
+  guides: { title: string; steps: string[] }[];
+  last_event_at: string | null;
+};
+
+// No toast on failure: the setup panel polls this and shows its own error.
+export const FetchIntegrationWebhook = createAsyncThunk<
+  IntegrationWebhookSetup,
+  { store_code: string; id: number },
+  { rejectValue: string }
+>("fetchIntegrationWebhook", async ({ store_code, id }, thunkAPI) => {
+  try {
+    const response = await axiosInstance.get(
+      ENDPOINTS.storeIntegrationDetail(id),
+      { params: { store_code }, useBackend: true },
+    );
+
+    return response.data.data;
+  } catch (error) {
+    const data = isAxiosError(error) ? error.response?.data : undefined;
+    const message = [data?.data?.integration].flat()[0];
+
+    return thunkAPI.rejectWithValue(
+      message || "Couldn't load the webhook details. Please try again later.",
+    );
+  }
+});
 
 export const FetchStoreIntegrations = createAsyncThunk(
   "fetchStoreIntegrations",
@@ -179,6 +211,41 @@ export const DisconnectStoreIntegration = createAsyncThunk(
 
       return thunkAPI.rejectWithValue(
         data || "Couldn't disconnect the integration.",
+      );
+    }
+  },
+);
+
+// Off keeps the saved keys and webhook; disconnecting is the thunk above.
+export const SetStoreIntegrationEnabled = createAsyncThunk(
+  "setStoreIntegrationEnabled",
+  async (
+    {
+      store_code,
+      id,
+      enabled,
+    }: { store_code: string; id: number; enabled: boolean },
+    thunkAPI,
+  ) => {
+    try {
+      const response = await axiosInstance.patch(
+        ENDPOINTS.storeIntegrationDetail(id),
+        { enabled },
+        { params: { store_code } },
+      );
+
+      toast.success(response?.data?.message || "Integration updated.");
+
+      return response.data.data;
+    } catch (error) {
+      const data = isAxiosError(error) ? error.response?.data : undefined;
+
+      toast.error("Couldn't update the integration.", {
+        description: data?.message || "Please try again later.",
+      });
+
+      return thunkAPI.rejectWithValue(
+        data || "Couldn't update the integration.",
       );
     }
   },

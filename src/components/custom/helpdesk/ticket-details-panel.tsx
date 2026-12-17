@@ -101,6 +101,10 @@ export const STATUS_META: Record<
   open: { label: "Open", text: "text-blue-600" },
   reopen: { label: "Reopen", text: "text-pink-600" },
   snoozed: { label: "Snoozed", text: "text-amber-600" },
+  waiting_for_customer: {
+    label: "Waiting for Customer",
+    text: "text-violet-600",
+  },
   resolved: { label: "Resolved", text: "text-emerald-600" },
   closed: { label: "Closed", text: "text-zinc-500" },
 };
@@ -122,6 +126,7 @@ export const SENTIMENT_META: Record<TicketSentiment, { text: string }> = {
 const STATUS_MENU: SupportTicketStatus[] = [
   "open",
   "reopen",
+  "waiting_for_customer",
   "resolved",
   "closed",
 ];
@@ -1283,7 +1288,10 @@ function CustomerTab({
     0,
   );
   const otherOpen = otherTickets.filter(
-    (item) => item.status === "open" || item.status === "reopen",
+    (item) =>
+      item.status === "open" ||
+      item.status === "reopen" ||
+      item.status === "waiting_for_customer",
   ).length;
   const others = orders.filter((order) => order.id !== linked?.id);
   const shownOrders = others.slice(0, VISIBLE_OTHER_ORDERS);
@@ -1459,7 +1467,8 @@ function CustomerTab({
                   <span className="block truncate text-xs text-muted-foreground">
                     {ticketRef(item.ticket_id)} ·{" "}
                     {formatShortDate(item.created_at)} ·{" "}
-                    {capitalizeText(item.status)}
+                    {STATUS_META[item.status as SupportTicketStatus]?.label ??
+                      capitalizeText(item.status)}
                   </span>
                 </span>
                 <IconChevronRight className="size-4 shrink-0 text-muted-foreground" />
@@ -1490,6 +1499,7 @@ function ActivityPill({ status }: { status: string }) {
     open: "bg-blue-100 text-blue-700",
     reopen: "bg-pink-100 text-pink-700",
     snoozed: "bg-amber-100 text-amber-700",
+    waiting_for_customer: "bg-violet-100 text-violet-700",
     resolved: "bg-emerald-100 text-emerald-700",
     closed: "bg-zinc-100 text-zinc-600",
   };

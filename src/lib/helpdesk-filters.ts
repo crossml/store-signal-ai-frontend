@@ -34,6 +34,7 @@ import type {
 export const HELPDESK_ACTIVE_STATUSES: SupportTicketStatus[] = [
   "open",
   "reopen",
+  "waiting_for_customer",
 ];
 
 const FIXED_VIEWS: Record<

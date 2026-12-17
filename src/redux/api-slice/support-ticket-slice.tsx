@@ -23,6 +23,7 @@ import type {
 export type SupportTicketStatus =
   | "open"
   | "snoozed"
+  | "waiting_for_customer"
   | "resolved"
   | "closed"
   | "reopen";
@@ -57,7 +58,11 @@ export type SupportSocketPayload = {
     | "customer_message"
     | "ticket_updated"
     // Only the ticket's SLA changed (an agent replied, the status moved).
-    | "ticket_sla_updated";
+    | "ticket_sla_updated"
+    // A message already in the conversation changed (a reply's delivery).
+    | "message_updated"
+    // The status or priority was changed on the store's own helpdesk.
+    | "ticket_fields_updated";
   ticket?: SupportTicket;
   message?: SupportTicketMessage;
 };
@@ -227,6 +232,12 @@ export type SupportTicketMessage = {
       language_name: string;
       language_code: string;
     };
+    // Set on replies to a ticket that came from the store's own helpdesk.
+    helpdesk_delivery?: {
+      status: "sending" | "sent" | "failed";
+      platform: string;
+      error: string;
+    };
   };
   attachments: SupportTicketMessageAttachments[];
   pendingFiles?: File[];
@@ -243,9 +254,13 @@ export type SupportTicketDraftMessage = {
 /** Who or what opened a ticket. */
 export type SupportTicketCreatedBy = "agent" | "ai" | "email";
 
+export type HelpdeskPlatform = "freshdesk" | "zendesk" | "gorgias" | "intercom";
+
 export type SupportTicket = {
   id: number;
   ticket_id: string;
+  /** The store's own helpdesk the ticket came from; null if raised here. */
+  helpdesk_platform?: HelpdeskPlatform | null;
   created_by_type?: SupportTicketCreatedBy;
   /** The agent who raised it; null when the AI or a rule did. */
   created_by?: SupportTicketAssignee | null;
@@ -309,6 +324,7 @@ export type SupportTicketStatusCounts = {
   reopen: number;
   resolved: number;
   snoozed: number;
+  waiting_for_customer: number;
 };
 
 /** One channel in use, with how many tickets came through it. */
@@ -1415,6 +1431,7 @@ const SupportTicketsSlice = createSlice({
           all: 0,
           open: 0,
           snoozed: 0,
+          waiting_for_customer: 0,
           resolved: 0,
           closed: 0,
           reopen: 0,

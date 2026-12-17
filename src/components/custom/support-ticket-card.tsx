@@ -36,12 +36,18 @@ export const TICKET_STATUS_TONES: Record<string, BadgeTone> = {
   open: "danger",
   reopen: "danger",
   snoozed: "warning",
+  waiting_for_customer: "warning",
   resolved: "success",
   closed: "neutral",
 };
 
 /** Still needing attention — these get the actions, and lead the list. */
-export const LIVE_TICKET_STATUSES = ["open", "reopen", "snoozed"];
+export const LIVE_TICKET_STATUSES = [
+  "open",
+  "reopen",
+  "snoozed",
+  "waiting_for_customer",
+];
 
 function StatusBadge({ status }: { status: string }) {
   return (
@@ -52,7 +58,7 @@ function StatusBadge({ status }: { status: string }) {
         BADGE_TONE_STYLES[TICKET_STATUS_TONES[status] ?? "neutral"],
       )}
     >
-      {status}
+      {status.replace(/_/g, " ")}
     </Badge>
   );
 }
