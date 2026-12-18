@@ -1267,3 +1267,6 @@ export const DEFAULT_SECONDARY = "#f3f4f6";
 export const DEFAULT_TERTIARY = "#dfe6e9";
 export const DEFAULT_WELCOME = "What are you shopping for today?";
 export const DEFAULT_GREETING = "Hi there! How can I help you today?";
+
+/** What one billed AI call takes from the store's AI balance. */
+export const AI_CALL_COST_LABEL = "$ 0.10";

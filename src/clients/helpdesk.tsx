@@ -173,7 +173,7 @@ import {
   startOfDay,
 } from "@/lib/helpers";
 
-import { AI_CALL_COST_LABEL } from "@/components/custom/credit-label";
+import { AI_CALL_COST_LABEL } from "@/lib/config";
 
 const RichTextArea = dynamic(
   () => import("@/components/custom/rich-text-area"),

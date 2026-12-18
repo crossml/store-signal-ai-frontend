@@ -2,8 +2,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-/** What one billed AI call takes from the store's AI balance. */
-export const AI_CALL_COST_LABEL = "$ 0.10";
+import { AI_CALL_COST_LABEL } from "@/lib/config";
 /**
  * An AI action's label with its cost on the next line, so the staff member
  * sees it before clicking. Every billed AI call costs one credit
