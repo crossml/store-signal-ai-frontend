@@ -55,7 +55,7 @@ export function useHelpdeskSidebar(
         // "all" sends no status, so every status is counted.
         status:
           statusParam === "all"
-            ? undefined
+            ? []
             : [
                 ...HELPDESK_ACTIVE_STATUSES,
                 ...FILTER_STATUSES.filter((status) => picked.includes(status)),
