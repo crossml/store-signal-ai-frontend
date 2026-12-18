@@ -195,9 +195,7 @@ export function PlanSummaryCard({
   credits: CreditStatus | null;
   overview: BillingOverview | null;
 }) {
-  if (!credits || !overview) {
-    return <Skeleton className="h-[72px] rounded-2xl" />;
-  }
+  if (!credits || !overview) return null;
 
   const autoRenew = overview.auto_renew;
   const scheduled = overview.scheduled_change;

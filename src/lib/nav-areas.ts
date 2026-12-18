@@ -398,6 +398,15 @@ export const NAV_AREAS = {
       //   icon: IconBan,
       // },
       {
+        href: "/brand-voice/ai-disclaimer",
+        title: "AI Disclaimer",
+        description:
+          "Manage the transparency notice shown to shoppers when they interact with your AI assistant.",
+        pageDescription:
+          "Manage the notice that lets shoppers know they're interacting with an AI assistant.",
+        icon: IconShield,
+      },
+      {
         href: "/brand-voice/customisation",
         title: "Widget Customisation",
         description:

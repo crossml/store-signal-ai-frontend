@@ -173,6 +173,8 @@ import {
   startOfDay,
 } from "@/lib/helpers";
 
+import { AI_CALL_COST_LABEL } from "@/lib/config";
+
 const RichTextArea = dynamic(
   () => import("@/components/custom/rich-text-area"),
   {
@@ -1236,7 +1238,7 @@ function ConversationPanel({
           : "Translate"}
       </span>
       <span className="hidden text-xs font-normal text-destructive xl:inline">
-        Uses Balance
+        {AI_CALL_COST_LABEL}
       </span>
     </Button>,
   );
@@ -1324,7 +1326,7 @@ function ConversationPanel({
                   <span className="block text-sm">{option.label}</span>
                   {option.credit ? (
                     <span className="block text-xs text-destructive">
-                      Uses Balance
+                      {AI_CALL_COST_LABEL}
                     </span>
                   ) : null}
                 </span>
