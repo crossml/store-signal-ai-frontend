@@ -3466,16 +3466,11 @@ export default function HelpDesk() {
         SupportTicketOrderUpdate({ storeCode, ticketId, order: orderId }),
       ).unwrap();
 
-      // The list row shows the order's total too; it is on the customer's
-      // orders the sidebar already holds.
-      const linked = updated.order
-        ? ticketCustomer?.orders?.find((order) => order.id === updated.order)
-        : null;
       applyTicketRowUpdate(ticketId, {
         order: updated.order,
         order_id: updated.order_id,
-        order_total: linked?.total_price ?? null,
-        order_currency: linked?.currency ?? null,
+        order_total: updated.order_total,
+        order_currency: updated.order_currency,
       });
       // The change is now part of the ticket's history.
       if (currentActiveSupportTicketIdRef.current === ticketId) {
