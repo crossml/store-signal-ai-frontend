@@ -28,25 +28,13 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 
-// Bundled logos, keyed by slug. A logo uploaded in the admin takes precedence.
-export const PLATFORM_LOGOS: Record<string, string> = {
-  freshdesk: "/integrations/freshdesk.png",
-  gorgias: "/integrations/gorgias.png",
-  intercom: "/integrations/intercom.png",
-  zendesk: "/integrations/zendesk.jpg",
-};
-
-// Integrations merchants can see. Add a platform's slug here once its ticket
-// sync is ready.
-const RELEASED_INTEGRATIONS = new Set(["freshdesk"]);
-
-/** Whether an integration is listed and has a page. */
-export function isIntegrationVisible(integration: Integration) {
-  return (
-    integration.is_active &&
-    RELEASED_INTEGRATIONS.has(integrationSlug(integration))
-  );
-}
+// Slugs of the helpdesks a store can connect. A store uses one at a time.
+export const HELPDESK_SLUGS = new Set([
+  "freshdesk",
+  "zendesk",
+  "gorgias",
+  "intercom",
+]);
 
 /** The integration's segment in its page URL, e.g. "Zoho Desk" -> "zoho-desk". */
 export function integrationSlug(integration: Integration) {
@@ -60,7 +48,8 @@ export function IntegrationLogo({
   integration: Integration;
   className?: string;
 }) {
-  const src = integration.logo || PLATFORM_LOGOS[integrationSlug(integration)];
+  // The logo is the one uploaded for the integration in the admin.
+  const src = integration.logo;
 
   return (
     <span
@@ -75,6 +64,9 @@ export function IntegrationLogo({
           alt=""
           width={128}
           height={128}
+          // A presigned link, different on every load, so there is nothing for
+          // the image optimizer to cache; the browser reads it from S3.
+          unoptimized
           className="size-3/4 rounded-md object-contain"
         />
       ) : (
@@ -166,7 +158,8 @@ export default function StoreIntegrationsTabContent() {
     return <LoadingState className="w-full" />;
   }
 
-  const integrations = FetchIntegrationsListData.filter(isIntegrationVisible);
+  // The API lists the active integrations only; the page trusts it.
+  const integrations = FetchIntegrationsListData;
 
   if (integrations.length === 0) {
     return (

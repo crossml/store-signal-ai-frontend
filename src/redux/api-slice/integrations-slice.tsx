@@ -37,9 +37,9 @@ export const FetchIntegrations = createAsyncThunk(
   "fetchIntegrations",
   async (_, thunkAPI) => {
     try {
-      const response = await axiosInstance.get(
-        `${ENDPOINTS.fetchIntegrations()}`,
-      );
+      const response = await axiosInstance.get(ENDPOINTS.fetchIntegrations(), {
+        useBackend: true,
+      });
       const data = response.data.data;
 
       return data;

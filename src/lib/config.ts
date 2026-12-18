@@ -307,7 +307,8 @@ export const ENDPOINTS = {
   searchCollections: () => `/products/collections/search/`,
 
   // Integrations
-  fetchIntegrations: () => `/integrations`,
+  // The catalogue of active integrations (Django; GET needs useBackend).
+  fetchIntegrations: () => `/core/integrations/`,
   // Write — connecting a store to an integration stays on the Django backend.
   // NOTE: endpoint is still being finalised by the backend dev; adjust the path
   // here once it's confirmed.

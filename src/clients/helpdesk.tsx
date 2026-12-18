@@ -11,7 +11,6 @@ import {
   type ChangeEvent,
 } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { toast } from "sonner";
@@ -86,7 +85,6 @@ import {
 } from "@/components/custom/customer-avatar";
 import { CustomerSegmentBadge } from "@/components/custom/customer-segment-badge";
 import { MessageAttachments } from "@/components/custom/helpdesk/message-attachments";
-import { PLATFORM_LOGOS } from "@/components/custom/store-integrations-tab-content";
 import { HiddenTagsBadge, tint } from "@/components/custom/helpdesk/tag-badge";
 import { TicketSlaIndicator } from "@/components/custom/helpdesk/ticket-sla";
 import { CreateTicketAction } from "@/components/custom/helpdesk/create-ticket-action";
@@ -294,13 +292,6 @@ function HelpdeskPlatformBadge({
       title={`From ${name}`}
       className="inline-flex h-4 shrink-0 items-center gap-1 rounded border bg-background px-1 text-[11px] leading-4 font-medium text-foreground/80"
     >
-      <Image
-        src={PLATFORM_LOGOS[platform]}
-        alt=""
-        width={24}
-        height={24}
-        className="size-3 rounded-sm bg-white object-contain"
-      />
       {name}
     </span>
   );

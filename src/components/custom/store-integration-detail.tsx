@@ -35,11 +35,10 @@ import {
   SyncSettingsSection,
 } from "@/components/custom/store-integration-settings";
 import {
-  PLATFORM_LOGOS,
+  HELPDESK_SLUGS,
   IntegrationLogo,
   StatusBadge,
   integrationSlug,
-  isIntegrationVisible,
 } from "@/components/custom/store-integrations-tab-content";
 import {
   AlertDialog,
@@ -750,7 +749,7 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
   }
 
   const integration = integrations.find(
-    (item) => isIntegrationVisible(item) && integrationSlug(item) === slug,
+    (item) => integrationSlug(item) === slug,
   );
 
   if (!integration) {
@@ -780,7 +779,7 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
   const otherHelpdesk = integrations.find(
     (item) =>
       item.id !== integration.id &&
-      integrationSlug(item) in PLATFORM_LOGOS &&
+      HELPDESK_SLUGS.has(integrationSlug(item)) &&
       connections.some((c) => c.integration === item.id),
   );
   const storeName =
