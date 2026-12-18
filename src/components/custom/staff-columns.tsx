@@ -45,7 +45,7 @@ export const fullName = (s: StaffMember) =>
 /** The role's name as a plain pill: no icon, no tint. */
 export function StaffRoleBadge({ role }: { role: StaffRole }) {
   return (
-    <Badge variant="outline" className="rounded-full font-normal">
+    <Badge variant="outline" className="font-normal">
       {ROLE_LABELS[role] ?? role}
     </Badge>
   );
@@ -57,7 +57,7 @@ export function StaffStatusBadge({ active }: { active: boolean }) {
     <Badge
       variant="outline"
       className={cn(
-        "gap-1.5 rounded-full font-normal",
+        "gap-1.5 font-normal",
         BADGE_TONE_STYLES[active ? "success" : "danger"],
       )}
     >
@@ -77,7 +77,7 @@ export function StaffStoresBadge({ staff }: { staff: StaffMember }) {
   );
   if (staff.all_stores) {
     return (
-      <Badge variant="outline" className="rounded-full font-normal">
+      <Badge variant="outline" className="font-normal">
         All Stores
       </Badge>
     );

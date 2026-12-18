@@ -187,7 +187,7 @@ function TagChipFilter({
             title={tag.description || undefined}
             onClick={() => toggle(tag.name)}
             className={cn(
-              "inline-flex max-w-full cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors",
+              "inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md border px-2.5 py-0.5 text-xs font-medium transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
               !tag.color &&
                 (selected

@@ -124,6 +124,7 @@ import { useSession } from "next-auth/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { toast } from "sonner";
+import { extractErrorMessage } from "@/lib/form-errors";
 import {
   ACTIVE_FILTER_STYLE,
   ENDPOINTS,
@@ -1143,6 +1144,12 @@ export default function Support() {
     "idle" | "taking_over" | "returning_to_ai"
   >("idle");
   const [composerMessage, setComposerMessage] = useState("");
+  // The server's refusal of a note, kept with the chat and text it refused.
+  const [noteError, setNoteError] = useState<{
+    threadId: string;
+    text: string;
+    message: string;
+  } | null>(null);
   const [isCustomerTyping, setIsCustomerTyping] = useState(false);
   const [attachments, setAttachments] = useState<AttachmentUpload[]>([]);
   const [attachedProducts, setAttachedProducts] = useState<ProductData[]>([]);
@@ -1940,6 +1947,7 @@ export default function Support() {
   const handleSendInternalNote = useCallback(async () => {
     const message = composerMessage.trim();
     if (!message || !activeThreadId) return;
+    setNoteError(null);
     try {
       const note = await dispatch(
         CreateInternalNote({ threadId: activeThreadId, message }),
@@ -1947,7 +1955,16 @@ export default function Support() {
 
       handleThreadMessageAdded(note);
       setComposerMessage("");
-    } catch {
+    } catch (error) {
+      const data = (error as { data?: { message?: unknown } } | null)?.data;
+      const fieldMessage = extractErrorMessage(data?.message);
+      if (fieldMessage) {
+        setNoteError({
+          threadId: activeThreadId,
+          text: message,
+          message: fieldMessage,
+        });
+      }
       // The thunk displays the API error and keeps the note available to retry.
     }
   }, [activeThreadId, dispatch, handleThreadMessageAdded, composerMessage]);
@@ -3329,6 +3346,15 @@ export default function Support() {
                         setAttachedProducts={setAttachedProducts}
                         storeCode={storeCode ?? ""}
                       />
+                    ) : null}
+                    {noteError?.threadId === activeThreadId &&
+                    noteError?.text === composerMessage.trim() ? (
+                      <p
+                        role="alert"
+                        className="px-4 pb-2 text-xs text-destructive"
+                      >
+                        {noteError.message}
+                      </p>
                     ) : null}
                   </div>
                 )}

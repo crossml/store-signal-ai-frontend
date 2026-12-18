@@ -512,7 +512,7 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
     id: number;
     nonce: number;
   } | null>(null);
-  // Phones show one tab at a time: picking an issue in AI Review opens Chat,
+  // Phones show one tab at a time: picking an issue in AI Insights opens Chat,
   // where its messages are marked.
   const [mobileTab, setMobileTab] = useState("chat");
   // Opens an issue and makes its messages glow (the glow fades on its own).
@@ -699,7 +699,12 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
   const feedbackComment = feedback?.feedback_message?.trim();
   const improvements = FetchAIInsightData?.underperforming_cases ?? [];
   const successes = FetchAIInsightData?.overperforming_cases ?? [];
-  const actions = FetchAIInsightData?.next_actionable_items ?? [];
+  // The AI insights prompt makes every item start with "User:" (shopper) or
+  // "Support Team:". Show only the team's, without the now-redundant label.
+  const teamLabel = "Support Team:";
+  const actions = (FetchAIInsightData?.next_actionable_items ?? [])
+    .filter((action) => action.startsWith(teamLabel))
+    .map((action) => action.slice(teamLabel.length).trim());
   // The endpoint answers `{}` until the insights are generated.
   const hasInsights = Object.keys(FetchAIInsightData ?? {}).length > 0;
   const selectedIndex = resolutions.findIndex(
@@ -751,8 +756,8 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
   const handledBy = !details
     ? "—"
     : handlerNames.length
-      ? `AI + ${handlerNames.join(", ")}`
-      : "AI Only";
+      ? `AI Agent + ${handlerNames.join(", ")}`
+      : "AI Agent Only";
 
   const transcript = (
     <ConversationTranscript
@@ -777,11 +782,15 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
         <div className="flex items-center gap-4 border-b px-5 py-5">
           {hasInsights && <ResolutionRing value={resolutionRate} />}
           <div>
-            <h2 className="text-lg font-semibold">AI Review</h2>
+            <div className="flex items-center gap-1.5">
+              <h2 className="text-lg font-semibold">AI Insights</h2>
+              {hasInsights && FetchAIInsightData?.reason_for_score && (
+                <InfoIcon text={FetchAIInsightData.reason_for_score} />
+              )}
+            </div>
             {hasInsights && (
               <p className="text-sm text-muted-foreground">
-                {FetchAIInsightData?.reason_for_score ||
-                  "Conversation quality and resolution analysis."}
+                Conversation quality and resolution analysis.
               </p>
             )}
           </div>
@@ -875,6 +884,37 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
           )}
         </div>
       </ThreadCard>
+      {hasInsights && (
+        <ThreadCard
+          title={
+            <div className="flex items-center justify-between">
+              <span>Suggested Actions</span>
+              {actions.length > 0 && (
+                <span className="text-sm font-normal text-muted-foreground">
+                  {actions.length} {actions.length === 1 ? "Action" : "Actions"}
+                </span>
+              )}
+            </div>
+          }
+        >
+          {actions.length > 0 ? (
+            <div>
+              {actions.map((action, index) => (
+                <div
+                  key={index}
+                  className="border-b px-5 py-5 text-sm leading-5 text-muted-foreground last:border-b-0"
+                >
+                  {action}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="px-5 py-5 text-sm text-muted-foreground">
+              No actions for your team on this conversation.
+            </p>
+          )}
+        </ThreadCard>
+      )}
       <ThreadResolutionsCard
         resolutions={resolutions}
         loading={resolutionsLoading}
@@ -883,29 +923,6 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
         selectedId={selectedResolution?.id ?? null}
         onSelect={(id) => selectResolution(id, true)}
       />
-      {actions.length > 0 && (
-        <ThreadCard
-          title={
-            <div className="flex items-center justify-between">
-              <span>Suggested Actions</span>
-              <span className="text-sm font-normal text-muted-foreground">
-                {actions.length} Actions
-              </span>
-            </div>
-          }
-        >
-          <div>
-            {actions.map((action, index) => (
-              <div
-                key={index}
-                className="border-b p-5 text-sm font-semibold last:border-b-0"
-              >
-                {action}
-              </div>
-            ))}
-          </div>
-        </ThreadCard>
-      )}
     </div>
   );
   const customer = (
@@ -1166,9 +1183,9 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
               value="review"
               className="text-base data-active:after:bg-primary"
             >
-              AI Review{" "}
+              AI Insights{" "}
               {improvements.length ? (
-                <span className="rounded-full bg-red-100 px-1.5 text-xs text-red-700">
+                <span className="rounded-md bg-red-100 px-1.5 text-xs text-red-700">
                   {improvements.length}
                 </span>
               ) : null}

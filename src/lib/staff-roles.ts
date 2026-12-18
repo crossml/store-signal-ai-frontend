@@ -25,7 +25,7 @@ export const ASSIGNABLE_ROLES: {
   {
     value: "agent",
     description:
-      "Live chats and help desk tickets assigned to them or not assigned yet, plus copilot.",
+      "Live chats and helpdesk tickets assigned to them or not assigned yet, plus copilot.",
   },
   {
     value: "content_manager",

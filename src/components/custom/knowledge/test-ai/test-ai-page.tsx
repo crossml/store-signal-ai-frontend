@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { IconArrowLeft, IconListSearch } from "@tabler/icons-react";
 
+import { LoadingState } from "@/components/custom/loading-state";
 import { PageHeading } from "@/components/custom/page-heading";
+import { TestAiEmptyState } from "@/components/custom/knowledge/test-ai/test-ai-empty-state";
 import { QuestionsPanel } from "@/components/custom/knowledge/test-ai/questions-panel";
 import { TestChatPanel } from "@/components/custom/knowledge/test-ai/test-chat-panel";
 import { Button } from "@/components/ui/button";
@@ -15,8 +17,10 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { useCan } from "@/hooks/use-can";
 import { useIsBelowLg } from "@/hooks/use-narrow-viewport";
 import { KNOWLEDGE_TEST_AI_TABS, type KnowledgeTestAiTab } from "@/lib/config";
+import { FetchKnowledgeStats } from "@/redux/api-slice/knowledge-rag-slice";
 import {
   AskTestQuestion,
   ResetTestChat,
@@ -39,6 +43,14 @@ export function TestAiPage() {
   );
   const { TestChatPendingQuestion: pendingQuestion, TestChatError: error } =
     useAppSelector((state) => state.GetKnowledgeTestAiReducer.TestChatState);
+  const canEditKnowledge = useCan("knowledge", { write: true });
+  const { FetchKnowledgeStatsData: stats } = useAppSelector(
+    (state) => state.GetKnowledgeRagReducer.FetchKnowledgeStatsState,
+  );
+  // The store whose counts were last fetched here. The page can be opened
+  // straight from a link, so it checks for itself that there is something to
+  // test instead of relying on the Knowledge screen having loaded the counts.
+  const [checkedStore, setCheckedStore] = useState<string | null>(null);
   const [tab, setTab] = useState<KnowledgeTestAiTab>(
     KNOWLEDGE_TEST_AI_TABS.questions,
   );
@@ -58,6 +70,25 @@ export function TestAiPage() {
       dispatch(ResetTestChat());
     };
   }, [dispatch, storeCode]);
+
+  useEffect(() => {
+    if (!storeCode) return;
+    let current = true;
+    dispatch(FetchKnowledgeStats({ storeCode })).finally(() => {
+      if (current) setCheckedStore(storeCode);
+    });
+    return () => {
+      current = false;
+    };
+  }, [dispatch, storeCode]);
+
+  // Nothing to test with no products and no knowledge. If the counts could not
+  // be loaded the page stays usable rather than blocking the user.
+  const isChecking = stats === null && checkedStore !== storeCode;
+  const hasNothingToTest =
+    stats !== null &&
+    stats.counts.knowledge_items === 0 &&
+    stats.counts.products === 0;
 
   const handleAsk = (question: string) => {
     if (!storeCode || isAsking) return;
@@ -102,33 +133,41 @@ export function TestAiPage() {
         />
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 sm:gap-4 desktop:grid desktop:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] desktop:grid-rows-[minmax(0,1fr)]">
-        {!isBelowLg && (
-          <QuestionsPanel
-            {...panelProps}
-            // Hidden below the desktop layout until the viewport check below
-            // takes it out, so it never flashes on a phone.
-            className="hidden rounded-xl border desktop:flex desktop:h-full desktop:min-h-0"
-          />
-        )}
+      {isChecking ? (
+        <LoadingState />
+      ) : hasNothingToTest ? (
+        <TestAiEmptyState canAdd={canEditKnowledge} />
+      ) : (
+        <>
+          <div className="flex min-h-0 flex-1 flex-col gap-3 sm:gap-4 desktop:grid desktop:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] desktop:grid-rows-[minmax(0,1fr)]">
+            {!isBelowLg && (
+              <QuestionsPanel
+                {...panelProps}
+                // Hidden below the desktop layout until the viewport check below
+                // takes it out, so it never flashes on a phone.
+                className="hidden rounded-xl border desktop:flex desktop:h-full desktop:min-h-0"
+              />
+            )}
 
-        <div className="min-h-0 min-w-0 flex-1 desktop:h-full desktop:flex-none">
-          <TestChatPanel onAsk={handleAsk} isAsking={isAsking} />
-        </div>
-      </div>
+            <div className="min-h-0 min-w-0 flex-1 desktop:h-full desktop:flex-none">
+              <TestChatPanel onAsk={handleAsk} isAsking={isAsking} />
+            </div>
+          </div>
 
-      <Sheet open={isBelowLg && drawerOpen} onOpenChange={setDrawerOpen}>
-        <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
-          <SheetHeader className="border-b pr-14">
-            <SheetTitle>Questions</SheetTitle>
-            <SheetDescription>
-              Pick one to ask your AI, or see what customers asked that it
-              couldn&apos;t answer.
-            </SheetDescription>
-          </SheetHeader>
-          <QuestionsPanel {...panelProps} className="min-h-0 flex-1" />
-        </SheetContent>
-      </Sheet>
+          <Sheet open={isBelowLg && drawerOpen} onOpenChange={setDrawerOpen}>
+            <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
+              <SheetHeader className="border-b pr-14">
+                <SheetTitle>Questions</SheetTitle>
+                <SheetDescription>
+                  Pick one to ask your AI, or see what customers asked that it
+                  couldn&apos;t answer.
+                </SheetDescription>
+              </SheetHeader>
+              <QuestionsPanel {...panelProps} className="min-h-0 flex-1" />
+            </SheetContent>
+          </Sheet>
+        </>
+      )}
     </div>
   );
 }

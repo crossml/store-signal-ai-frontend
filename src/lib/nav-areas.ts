@@ -34,6 +34,7 @@ import {
   IconUserOff,
   IconMailOpened,
   IconUsersGroup,
+  IconUserQuestion,
   IconShoppingBag,
   IconVolume,
   type Icon,
@@ -105,6 +106,15 @@ export const NAV_AREAS = {
         icon: IconUsersGroup,
       },
       {
+        href: "/crm/guests",
+        title: "Guests",
+        description:
+          "Shoppers who browsed without signing in, and what they did.",
+        pageDescription:
+          "Every shopper who browsed without signing in: how often they came back, what they looked at and whether they chatted. Once a guest logs in or gives their email in a chat, they move to Customers.",
+        icon: IconUserQuestion,
+      },
+      {
         href: "/crm/orders",
         title: "Orders",
         description: "Every order placed, with payment and delivery state.",
@@ -117,7 +127,7 @@ export const NAV_AREAS = {
 
   helpdesk: {
     href: "/helpdesk",
-    title: "Help Desk",
+    title: "Helpdesk",
     description: "Customer tickets, grouped by what needs doing next.",
     icon: IconHeadset,
     action: CreateTicketAction,
@@ -195,7 +205,7 @@ export const NAV_AREAS = {
       },
       {
         href: "/settings/tags",
-        title: "Help Desk Tags",
+        title: "Helpdesk Tags",
         description: "The labels used to sort tickets.",
         pageDescription:
           "Label support tickets so they can be grouped, filtered and found quickly.",
@@ -387,6 +397,15 @@ export const NAV_AREAS = {
       //     "Language guardrails — the phrases, claims, and behaviors the AI avoids in conversation.",
       //   icon: IconBan,
       // },
+      {
+        href: "/brand-voice/ai-disclaimer",
+        title: "AI Disclaimer",
+        description:
+          "Manage the transparency notice shown to shoppers when they interact with your AI assistant.",
+        pageDescription:
+          "Manage the notice that lets shoppers know they're interacting with an AI assistant.",
+        icon: IconShield,
+      },
       {
         href: "/brand-voice/customisation",
         title: "Widget Customisation",

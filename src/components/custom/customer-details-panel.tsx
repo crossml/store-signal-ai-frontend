@@ -1,7 +1,12 @@
 "use client";
 
 import { useState, type PointerEvent } from "react";
-import { IconId, IconSparkles } from "@tabler/icons-react";
+import {
+  IconClockHour4,
+  IconId,
+  IconMapPin,
+  IconSparkles,
+} from "@tabler/icons-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -139,29 +144,48 @@ export function CustomerDetailsPanel({
   const showCopilot = Boolean(copilot) && canUseCopilot;
   const customerSince = formatCustomerSince(customerData?.registered_at);
 
+  // Rows styled like Help Desk's customer card. No customer addresses
+  // reach this pane, so the place is the newest order's.
+  const latestShipping = orders?.[0]?.shipping_address;
+  const place = [latestShipping?.city, latestShipping?.country]
+    .filter(Boolean)
+    .join(", ");
+  const overviewRows = [
+    place ? { icon: IconMapPin, text: place } : null,
+    customerSince !== "—"
+      ? { icon: IconClockHour4, text: `Customer since ${customerSince}` }
+      : null,
+  ].filter((row) => row !== null);
+
   const details = (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex min-h-14 shrink-0 items-center justify-between border-b bg-background px-4 py-3 sm:px-5">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="min-w-0 truncate text-base font-semibold tracking-tight sm:text-lg">
-              Customer Overview
-            </h2>
-            {customerData?.id ? (
-              <span className="shrink-0 text-xs text-muted-foreground sm:text-sm">
-                Since {customerSince}
-              </span>
-            ) : null}
-          </div>
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+        <section className="border-b p-4 sm:p-5">
+          <h2 className="truncate text-base font-semibold tracking-tight sm:text-lg">
+            Customer Overview
+          </h2>
+
+          {overviewRows.length ? (
+            <div className="mt-3 divide-y rounded-lg border text-sm">
+              {overviewRows.map((row) => (
+                <div
+                  key={row.text}
+                  className="flex items-center gap-3 px-3 py-2.5"
+                >
+                  <row.icon className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate">{row.text}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
           <OrdersSummary
             orders={orders}
             customerData={customerData}
             loading={ordersLoading}
             className="mt-3"
           />
-        </div>
-      </div>
-      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+        </section>
         <OrdersCard
           orders={orders}
           loading={ordersLoading}

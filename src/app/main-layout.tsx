@@ -39,12 +39,9 @@ const noopSubscribe = () => () => {};
 // payment history. Django refuses the rest.
 const OPEN_WHILE_PAUSED = [
   "/",
-  "/threads",
-  "/crm",
-  "/settings/store",
   "/settings/general",
+  "/settings/store",
   "/settings/staff-management",
-  "/settings/ai-usage",
   "/settings/billing",
 ];
 

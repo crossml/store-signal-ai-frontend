@@ -6,7 +6,7 @@ import { axiosInstance } from "@/redux/axios-config";
 import { ENDPOINTS } from "@/lib/config";
 import { toPaginatedList } from "@/lib/helpers";
 import { bestErrorMessage } from "@/lib/api-errors";
-import { firstMessage } from "@/lib/form-errors";
+import { extractErrorMessage, serverFieldErrors } from "@/lib/form-errors";
 import {
   uploadInGroups,
   type BatchedUploadResult,
@@ -812,7 +812,7 @@ export const UploadKnowledgeDocuments = createAsyncThunk(
         if (response?.status === 400 && Array.isArray(body?.data)) {
           const errors: Record<number, string> = {};
           (body.data as unknown[]).forEach((entry, at) => {
-            const message = firstMessage(entry);
+            const message = extractErrorMessage(entry);
             if (message && positions[at] !== undefined) {
               errors[positions[at]] = message;
             }
@@ -825,7 +825,7 @@ export const UploadKnowledgeDocuments = createAsyncThunk(
         return {
           kind: "failed",
           message:
-            firstMessage(body?.data) ||
+            extractErrorMessage(body?.data) ||
             body?.message ||
             (timedOut
               ? "The upload took too long."
@@ -883,9 +883,9 @@ function discoveryErrorMessage(payload: unknown): string | undefined {
     | undefined;
   const data = body?.data;
   return (
-    firstMessage(data?.url) ||
-    firstMessage(data?.urls) ||
-    firstMessage(data) ||
+    extractErrorMessage(data?.url) ||
+    extractErrorMessage(data?.urls) ||
+    extractErrorMessage(data) ||
     body?.message ||
     undefined
   );
@@ -953,7 +953,10 @@ export const DiscoverWebsiteUrls = createAsyncThunk(
       // toasted a second time; anything else (a server error) still is.
       const fields = (data as { data?: { url?: unknown; urls?: unknown } })
         ?.data;
-      if (!firstMessage(fields?.url) && !firstMessage(fields?.urls)) {
+      if (
+        !extractErrorMessage(fields?.url) &&
+        !extractErrorMessage(fields?.urls)
+      ) {
         toast.error("Couldn't scan the website.", {
           description: discoveryErrorMessage(data) || "Please try again later.",
         });
@@ -1032,12 +1035,16 @@ export const UpdateKnowledgeItem = createAsyncThunk(
       storeCode,
       patch,
       silent = false,
+      inlineErrorFields = [],
     }: {
       id: string;
       storeCode: string;
       patch: KnowledgeItemWritableInput;
       /** Skip the success toast, e.g. for an autosave. */
       silent?: boolean;
+      /** Fields the caller shows an error for under the field itself; a refusal
+       * that names one of them gets no toast, so it is not shown twice. */
+      inlineErrorFields?: string[];
     },
     thunkAPI,
   ) => {
@@ -1059,9 +1066,14 @@ export const UpdateKnowledgeItem = createAsyncThunk(
     } catch (error) {
       const response = isAxiosError(error) ? error.response : undefined;
       const data = response?.data;
-      toast.error("Couldn't update knowledge.", {
-        description: bestErrorMessage(data, "Please try again later."),
-      });
+      const shownInline = Object.keys(serverFieldErrors(data)).some((field) =>
+        inlineErrorFields.includes(field),
+      );
+      if (!shownInline) {
+        toast.error("Couldn't update knowledge.", {
+          description: bestErrorMessage(data, "Please try again later."),
+        });
+      }
       return thunkAPI.rejectWithValue(data || "Couldn't update knowledge.");
     }
   },

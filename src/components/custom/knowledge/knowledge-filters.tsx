@@ -185,7 +185,7 @@ export function KnowledgeFilterPopover({
           <IconFilter className="size-4" />
           Filter
           {activeCount > 0 && (
-            <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">
+            <span className="rounded-md bg-primary px-1.5 text-xs text-primary-foreground">
               {activeCount}
             </span>
           )}

@@ -89,10 +89,6 @@ export default function CustomizationAiInfo({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-1.5">
-          AI Disclaimer
-          <InfoIcon text="The popup opened from the AI disclaimer line under the chat input. Both fields are required." />
-        </CardTitle>
         <CardDescription>
           Change the title and description of the &quot;About this AI
           Chatbot&quot; popup shown in your widget.
@@ -100,7 +96,7 @@ export default function CustomizationAiInfo({
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         <Field className="gap-2">
-          <FieldLabel htmlFor="ai-title">Popup Title</FieldLabel>
+          <FieldLabel htmlFor="ai-title">Title</FieldLabel>
           <Input
             id="ai-title"
             value={state.title}
@@ -111,17 +107,21 @@ export default function CustomizationAiInfo({
             }
             onBlur={() => update({ ...state, title: state.title.trim() })}
           />
-          <Typography
-            variant="caption"
-            className={
-              outOfRange(titleLength, AI_TITLE_LIMITS)
-                ? "text-destructive"
-                : undefined
-            }
-          >
-            {titleLength}/{AI_TITLE_LIMITS.max} characters (minimum{" "}
-            {AI_TITLE_LIMITS.min})
-          </Typography>
+          <div className="flex items-center justify-between gap-2">
+            <Typography variant="caption" className="text-muted-foreground">
+              Minimum {AI_TITLE_LIMITS.min} characters
+            </Typography>
+            <Typography
+              variant="caption"
+              className={
+                outOfRange(titleLength, AI_TITLE_LIMITS)
+                  ? "text-destructive"
+                  : undefined
+              }
+            >
+              {titleLength}/{AI_TITLE_LIMITS.max}
+            </Typography>
+          </div>
           {fieldErrors?.ai_disclaimer_title &&
           !outOfRange(titleLength, AI_TITLE_LIMITS) ? (
             <Typography variant="caption" className="text-destructive">
@@ -141,17 +141,21 @@ export default function CustomizationAiInfo({
               update({ ...state, description: trimRichText(state.description) })
             }
           />
-          <Typography
-            variant="caption"
-            className={
-              outOfRange(descriptionLength, AI_DESCRIPTION_LIMITS)
-                ? "text-destructive"
-                : undefined
-            }
-          >
-            {descriptionLength}/{AI_DESCRIPTION_LIMITS.max} characters (minimum{" "}
-            {AI_DESCRIPTION_LIMITS.min})
-          </Typography>
+          <div className="flex items-center justify-between gap-2">
+            <Typography variant="caption" className="text-muted-foreground">
+              Minimum {AI_DESCRIPTION_LIMITS.min} characters
+            </Typography>
+            <Typography
+              variant="caption"
+              className={
+                outOfRange(descriptionLength, AI_DESCRIPTION_LIMITS)
+                  ? "text-destructive"
+                  : undefined
+              }
+            >
+              {descriptionLength}/{AI_DESCRIPTION_LIMITS.max}
+            </Typography>
+          </div>
           {fieldErrors?.ai_disclaimer_description &&
           !outOfRange(descriptionLength, AI_DESCRIPTION_LIMITS) ? (
             <Typography variant="caption" className="text-destructive">

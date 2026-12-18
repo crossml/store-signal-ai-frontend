@@ -140,7 +140,7 @@ export function HelpdeskNavPanel({
       {onCollapse ? (
         <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
           <IconHeadset className="size-5" />
-          <h2 className="text-lg font-semibold tracking-tight">Help Desk</h2>
+          <h2 className="text-lg font-semibold tracking-tight">Helpdesk</h2>
         </header>
       ) : null}
 
@@ -152,10 +152,7 @@ export function HelpdeskNavPanel({
       >
         <CreateTicketAction variant="panel" />
 
-        <nav
-          aria-label="Help desk views"
-          className="mt-4 flex flex-col gap-0.5"
-        >
+        <nav aria-label="Helpdesk views" className="mt-4 flex flex-col gap-0.5">
           {HELPDESK_VIEWS.map((view) => (
             <PanelRow
               key={view.filter}

@@ -623,7 +623,7 @@ export default function KnowledgeLibraryTabContent({
                 >
                   {label}
                   {stats && (
-                    <span className="rounded-full bg-muted px-1.5 text-xs font-medium text-muted-foreground group-data-active/tab:bg-primary/10 group-data-active/tab:text-primary">
+                    <span className="rounded-md bg-muted px-1.5 text-xs font-medium text-muted-foreground group-data-active/tab:bg-primary/10 group-data-active/tab:text-primary">
                       {stats.counts[countKey]}
                     </span>
                   )}

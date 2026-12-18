@@ -6,6 +6,7 @@ import { IconCheck, IconLogout } from "@tabler/icons-react";
 import { ONBOARDING_STEPS } from "@/lib/config";
 import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/redux/hooks";
+import Billing from "@/clients/billing";
 import { GoLiveCard } from "@/components/custom/go-live-card";
 import { OnboardingBrandVoiceCard } from "@/components/custom/onboarding-brand-voice-card";
 import { StoreSetupForm } from "@/components/custom/store-setup-form";
@@ -79,7 +80,11 @@ export function OnboardingDrawer() {
   const finishing = StartShopifyOauthIsLoading || CompleteShopifyOauthIsLoading;
 
   return (
-    <Drawer open dismissible={false} repositionInputs={false}>
+    // Not modal: a modal drawer blocks clicks and typing in the Razorpay
+    // checkout of the plan step, which opens outside it. It fills the
+    // screen, so nothing behind it can be clicked anyway. (The prop must not
+    // change while open: vaul then breaks React's hook order.)
+    <Drawer open dismissible={false} repositionInputs={false} modal={false}>
       <DrawerContent
         className={cn(
           "h-svh rounded-none border-0",
@@ -97,7 +102,13 @@ export function OnboardingDrawer() {
           Log Out
         </Button>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6 md:p-10">
+          <div
+            className={cn(
+              "mx-auto flex w-full flex-col gap-6 p-6 md:p-10",
+              // The plan cards need the room.
+              current === "plan" ? "max-w-6xl" : "max-w-3xl",
+            )}
+          >
             <DrawerHeader className="p-0">
               <DrawerTitle>
                 <Typography variant="h1" as="span">
@@ -164,6 +175,12 @@ export function OnboardingDrawer() {
                   <StoreSetupForm />
                 </CardContent>
               </Card>
+            ) : current === "plan" ? (
+              <Billing
+                title="Choose Your Plan"
+                description="Your first plan starts with a free trial. Cancel before it ends and you pay nothing."
+                onboarding
+              />
             ) : current === "brand_voice" ? (
               <OnboardingBrandVoiceCard />
             ) : (

@@ -51,7 +51,7 @@ export default function PersonaIdentityLivePreview({
           Persona Summary
           <InfoIcon text="How your settings resolve for the assistant. Updates as you type — nothing is saved until you hit Save Changes." />
         </CardTitle>
-        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+        <span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
           Updates As You Type
         </span>
       </CardHeader>

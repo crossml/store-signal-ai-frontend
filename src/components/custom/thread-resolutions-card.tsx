@@ -86,12 +86,12 @@ export function ThreadResolutionsCard({
                   {/* pl-9 lines every row up with the question, right of
                       the number. */}
                   <span className="flex flex-wrap items-center gap-1.5 pl-9">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-px text-xs font-semibold text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-px text-xs font-semibold text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">
                       <IconCircleCheckFilled className="size-3.5" />
                       Resolved
                     </span>
                     {resolution.workflow_name ? (
-                      <span className="rounded-full border px-2 py-px text-xs font-medium text-muted-foreground">
+                      <span className="rounded-md border px-2 py-px text-xs font-medium text-muted-foreground">
                         {resolution.workflow_name}
                       </span>
                     ) : null}
@@ -107,7 +107,7 @@ export function ThreadResolutionsCard({
                   <span className="pl-9 text-xs text-muted-foreground">
                     {byAgent
                       ? `By agent ${resolution.resolved_by_name || ""}`.trim()
-                      : "By AI"}
+                      : "By AI Agent"}
                     {time ? ` · ${time}` : ""}
                   </span>
                   {/* Why: shown for the selected issue. */}

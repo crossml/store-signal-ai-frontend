@@ -446,7 +446,7 @@ export default function SlaPolicies() {
             label="Search SLA policies by tag"
             className="w-full max-w-xs"
           />
-          <Button onClick={openCreateDialog}>
+          <Button onClick={openCreateDialog} data-tour="sla-add">
             <IconPlus className="size-4" />
             Add SLA Policy
           </Button>

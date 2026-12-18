@@ -134,7 +134,7 @@ export function CheckboxMultiSelect({
                 : placeholder}
           </span>
           {!allOption?.checked && selected.length > SHOWN_LABELS && (
-            <span className="shrink-0 rounded-full bg-primary/10 px-1.5 text-xs font-medium text-primary">
+            <span className="shrink-0 rounded-md bg-primary/10 px-1.5 text-xs font-medium text-primary">
               +{selected.length - SHOWN_LABELS}
             </span>
           )}

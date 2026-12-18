@@ -3,7 +3,7 @@ import { axiosInstance } from "@/redux/axios-config";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { ENDPOINTS } from "@/lib/config";
-import { firstMessage } from "@/lib/form-errors";
+import { extractErrorMessage } from "@/lib/form-errors";
 import type { StaffRole } from "@/lib/tenant-types";
 
 /**
@@ -270,7 +270,7 @@ export const UpdateStaff = createAsyncThunk(
     } catch (error) {
       // These dialogs have no fields to show it under: the toast says why.
       const fieldError = isAxiosError(error)
-        ? firstMessage(error.response?.data?.data)
+        ? extractErrorMessage(error.response?.data?.data)
         : null;
       toast.error("Couldn't update staff user.", {
         description:

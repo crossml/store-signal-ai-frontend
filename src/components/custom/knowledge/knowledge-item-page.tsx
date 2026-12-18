@@ -46,6 +46,7 @@ import {
   faqAnswerProblem,
   faqQuestionProblem,
 } from "@/lib/faq-validation";
+import { serverFieldErrors } from "@/lib/form-errors";
 import { isValidWebsiteUrl, normalizeUrl } from "@/lib/url";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import {
@@ -210,6 +211,9 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
   const [questionLimitHit, setQuestionLimitHit] = useState(false);
   const [answerLimitHit, setAnswerLimitHit] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  // What the server refused in the question or the answer, shown under that
+  // field until it is edited.
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
 
   const [publishOpen, setPublishOpen] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
@@ -302,6 +306,7 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
     setShowErrors(false);
     setQuestionTouched(false);
     setAnswerTouched(false);
+    setServerErrors({});
     setEditing(false);
   };
 
@@ -382,11 +387,14 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
       return true;
     }
 
+    setServerErrors({});
     setIsSaving(true);
     const result = await dispatch(
       UpdateKnowledgeItem({
         id: item.id,
         storeCode,
+        // The question's and the answer's problems show under their fields.
+        inlineErrorFields: item.source === "faq" ? ["question", "answer"] : [],
         patch: {
           source: item.source,
           ...(failed
@@ -414,6 +422,17 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
     );
     setIsSaving(false);
     if (!UpdateKnowledgeItem.fulfilled.match(result)) {
+      // A refusal that names the question or the answer stays on the form, with
+      // what was typed, so the message sits under the field to fix. Reading the
+      // item again would put the saved text back.
+      const fieldErrors = serverFieldErrors(result.payload);
+      if (
+        item.source === "faq" &&
+        (fieldErrors.question || fieldErrors.answer)
+      ) {
+        setServerErrors(fieldErrors);
+        return false;
+      }
       reload();
       return false;
     }
@@ -561,14 +580,13 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
   );
   const questionProblem = questionLimitHit
     ? limitReachedMessage(FAQ_QUESTION_MAX_LENGTH)
-    : showErrors || questionTouched
-      ? faqQuestionProblem(question)
-      : undefined;
+    : ((showErrors || questionTouched
+        ? faqQuestionProblem(question)
+        : undefined) ?? serverErrors.question);
   const answerProblem = answerLimitHit
     ? limitReachedMessage(FAQ_ANSWER_MAX_LENGTH)
-    : showErrors || answerTouched
-      ? faqAnswerProblem(answer)
-      : undefined;
+    : ((showErrors || answerTouched ? faqAnswerProblem(answer) : undefined) ??
+      serverErrors.answer);
 
   // While a save or publish is on its way nothing on the page can be changed.
   const isBusy = isSaving || isPublishing || isReprocessing || isDeleting;
@@ -882,6 +900,10 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
                         onChange={(event) => {
                           setQuestion(event.target.value);
                           setQuestionLimitHit(false);
+                          setServerErrors((current) => ({
+                            ...current,
+                            question: "",
+                          }));
                         }}
                         {...limitAttemptHandlers<HTMLInputElement>(
                           FAQ_QUESTION_MAX_LENGTH,
@@ -928,6 +950,10 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
                         onChange={(event) => {
                           setAnswer(event.target.value);
                           setAnswerLimitHit(false);
+                          setServerErrors((current) => ({
+                            ...current,
+                            answer: "",
+                          }));
                         }}
                         {...limitAttemptHandlers<HTMLTextAreaElement>(
                           FAQ_ANSWER_MAX_LENGTH,

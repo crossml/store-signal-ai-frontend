@@ -59,6 +59,7 @@ export type PlanTarget = {
 
 const TITLES: Partial<Record<PlanChoice["action"], string>> = {
   subscribe: "Start The {plan} Plan",
+  activate: "Activate {plan} Now",
   upgrade: "Upgrade To {plan}",
   downgrade: "Downgrade To {plan}",
   switch: "Switch To {plan}",
@@ -99,12 +100,17 @@ export default function ChangePlanDialog({
     : choice.starts_on
       ? formatDate(choice.starts_on)
       : "–";
+  // The free trial: a first plan starts it, a plan changed in it carries on.
+  const trialStart = choice.free_trial && choice.trial_days > 0;
+  const activate = choice.action === "activate";
   const title = target.keep
     ? `Keep ${plan.name} (${cycle})`
-    : (TITLES[choice.action] ?? "Change To {plan}").replace(
-        "{plan}",
-        `${plan.name}${choice.action === "switch" || choice.action === "renew" ? ` (${cycle})` : ""}`,
-      );
+    : trialStart
+      ? `Start Your ${choice.trial_days}-Day Free Trial`
+      : (TITLES[choice.action] ?? "Change To {plan}").replace(
+          "{plan}",
+          `${plan.name}${choice.action === "switch" || choice.action === "renew" ? ` (${cycle})` : ""}`,
+        );
 
   // What happens around the change, in plain words.
   const notes: { text: string; warn?: boolean }[] = [];
@@ -118,15 +124,34 @@ export default function ChangePlanDialog({
       text: `Your yearly ${currentPlanName} plan ends today, even though it is paid until ${formatDate(choice.yearly_stops_on)}. We don't refund the months left.`,
     });
   }
-  if (choice.free_credits_end) {
+  if (choice.free_trial) {
+    notes.push({
+      text: trialStart
+        ? `Free for ${choice.trial_days} days with a ${formatMoney(choice.trial_credits, currency)} balance. The plan balance and first payment start after that. Cancel before then and you pay nothing.`
+        : `Your free trial goes on with ${plan.name}. The first payment is when the trial ends.`,
+    });
+    notes.push({
+      text: onShopify
+        ? "Approve it on Shopify. Shopify shows the free trial days and bills nothing before they end."
+        : "Razorpay may take a small amount to check your card and gives it back.",
+    });
+  } else if (activate) {
+    notes.push({
+      text: "Your free trial ends now and this plan starts today. The free trial balance left is removed and you get the full plan balance.",
+    });
+  } else if (choice.free_credits_end) {
     notes.push({ text: "Your free trial ends when this plan starts." });
   }
-  if (!onShopify && !yearly && payToday === 0) {
+  if (choice.free_trial) {
+    // Said above, with the trial.
+  } else if (!onShopify && payToday === 0) {
     notes.push({
       text: `You pay nothing today. Your first payment of ${formatMoney(choice.amount, currency)} is on ${startsWhen}. Razorpay may take a small amount to set up auto-pay and gives it back.`,
     });
   }
-  if (onShopify && !choice.starts_today) {
+  if (choice.free_trial) {
+    // Said above, with the trial.
+  } else if (onShopify && !choice.starts_today) {
     // A downgrade (or keeping the plan): approved now, billed when it starts.
     notes.push({
       text: `You pay nothing today. From ${startsWhen}, Shopify adds ${formatMoney(choice.amount, currency)} to your Shopify bill and we add your balance.`,
@@ -143,10 +168,8 @@ export default function ChangePlanDialog({
   choice.warnings.forEach((text) => notes.push({ warn: true, text }));
   notes.push({
     text: yearly
-      ? onShopify
-        ? "Renews every year. We add your balance every month."
-        : "You pay once for the whole year. We add your balance every month and email you before the year ends."
-      : "Renews every month. You can cancel any time.",
+      ? "Renews every year until you cancel. We add your balance every month."
+      : "Renews every month until you cancel.",
   });
 
   return (
@@ -188,7 +211,7 @@ export default function ChangePlanDialog({
             <dt className="text-muted-foreground">Price</dt>
             <dd className="text-right tabular-nums">
               {formatMoney(choice.amount, currency)}{" "}
-              {yearly ? "once for the year" : "every month"}
+              {yearly ? "every year" : "every month"}
             </dd>
           </dl>
           {!onShopify && (

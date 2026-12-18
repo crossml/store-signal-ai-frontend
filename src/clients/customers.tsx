@@ -201,7 +201,7 @@ export default function Customers() {
             onChange={(event) => setSearchInput(event.target.value)}
             placeholder="Search name or email"
             aria-label="Search customers"
-            className={cn("h-8 pl-9", searchInput && ACTIVE_FILTER_STYLE)}
+            className="h-8 pl-9"
           />
           {searchInput ? (
             <button
@@ -242,7 +242,10 @@ export default function Customers() {
           {/* Phones keep the default sort, as in the mobile design. */}
           <SelectTrigger
             size="sm"
-            className="w-auto max-sm:hidden"
+            className={cn(
+              "w-auto max-sm:hidden",
+              ordering !== "-lifetime_value" && ACTIVE_FILTER_STYLE,
+            )}
             aria-label="Sort customers"
           >
             <IconArrowsSort className="text-muted-foreground" />

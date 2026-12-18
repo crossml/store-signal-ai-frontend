@@ -17,11 +17,11 @@ const NON_FIELD_KEYS = new Set([
 ]);
 
 /** The first usable message out of whatever the server put under a key. */
-export function firstMessage(value: unknown): string | null {
+export function extractErrorMessage(value: unknown): string | null {
   if (typeof value === "string") return value.trim() || null;
   if (Array.isArray(value)) {
     for (const entry of value) {
-      const message = firstMessage(entry);
+      const message = extractErrorMessage(entry);
       if (message) return message;
     }
     return null;
@@ -30,7 +30,7 @@ export function firstMessage(value: unknown): string | null {
   // rather than rendering "[object Object]" under the field.
   if (value && typeof value === "object") {
     for (const entry of Object.values(value as Record<string, unknown>)) {
-      const message = firstMessage(entry);
+      const message = extractErrorMessage(entry);
       if (message) return message;
     }
   }
@@ -65,12 +65,12 @@ export function serverFieldErrors(payload: unknown): Record<string, string> {
         for (const [field, fieldValue] of Object.entries(
           item as Record<string, unknown>,
         )) {
-          const fieldMessage = firstMessage(fieldValue);
+          const fieldMessage = extractErrorMessage(fieldValue);
           if (fieldMessage) errors[`${key}.${index}.${field}`] = fieldMessage;
         }
       });
     }
-    const message = firstMessage(value);
+    const message = extractErrorMessage(value);
     if (message) errors[key] = message;
   }
   return errors;

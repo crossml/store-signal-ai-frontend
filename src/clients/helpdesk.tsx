@@ -99,6 +99,7 @@ import {
 import { LoadingState } from "@/components/custom/loading-state";
 import { SearchInput } from "@/components/custom/search-input";
 
+import { extractErrorMessage } from "@/lib/form-errors";
 import {
   ACTIVE_FILTER_STYLE,
   DEFAULT_HELPDESK_QUEUE,
@@ -171,6 +172,8 @@ import {
   formatRelativeDateTime,
   startOfDay,
 } from "@/lib/helpers";
+
+import { AI_CALL_COST_LABEL } from "@/lib/config";
 
 const RichTextArea = dynamic(
   () => import("@/components/custom/rich-text-area"),
@@ -514,7 +517,7 @@ const pickParam = <T extends string>(param: string, known: readonly T[]) =>
 
 /** Who opened a ticket, as the conversation's opening card says it. */
 const CREATED_BY_LABEL: Record<SupportTicketCreatedBy, string> = {
-  ai: "AI",
+  ai: "AI Agent",
   agent: "an agent",
   email: "an email",
 };
@@ -726,7 +729,7 @@ function TicketListPanel({
                     })
                   }
                   className={cn(
-                    "h-8 rounded-full border px-3 text-sm transition-colors",
+                    "h-8 rounded-md border px-3 text-sm transition-colors",
                     active
                       ? "border-primary bg-primary/10 font-medium text-primary"
                       : "bg-background text-foreground hover:bg-muted",
@@ -765,7 +768,7 @@ function TicketListPanel({
                     })
                   }
                   className={cn(
-                    "h-8 rounded-full border px-3 text-sm transition-colors",
+                    "h-8 rounded-md border px-3 text-sm transition-colors",
                     active
                       ? "border-primary bg-primary/10 font-medium text-primary"
                       : "bg-background text-foreground hover:bg-muted",
@@ -943,7 +946,7 @@ function TicketListPanel({
                 aria-pressed={active}
                 onClick={() => !active && onQueueChange(queue.key)}
                 className={cn(
-                  "flex h-9 min-w-0 flex-auto items-center justify-center gap-1 rounded-full border px-2 text-[13px] whitespace-nowrap",
+                  "flex h-9 min-w-0 flex-auto items-center justify-center gap-1 rounded-md border px-2 text-[13px] whitespace-nowrap",
                   active
                     ? "border-primary bg-primary font-medium text-primary-foreground"
                     : "bg-background text-foreground",
@@ -1035,6 +1038,7 @@ function ConversationPanel({
   staff,
   currentUser,
   reply,
+  replyError,
   attachments,
   onAttachmentsChange,
   isSending,
@@ -1060,6 +1064,7 @@ function ConversationPanel({
   staff: StaffMember[];
   currentUser: { name?: string | null; email?: string | null };
   reply: string;
+  replyError?: string | null;
   attachments: File[];
   onAttachmentsChange: (files: File[]) => void;
   isSending: boolean;
@@ -1149,7 +1154,7 @@ function ConversationPanel({
   const sendLabel = noteMode
     ? "Add Note"
     : effectiveSendMode === "customer_language"
-      ? "Send Translated"
+      ? "Send In Customer's Language"
       : effectiveSendMode === "reply_and_resolve"
         ? "Send & Resolve"
         : "Send";
@@ -1175,7 +1180,7 @@ function ConversationPanel({
         <DropdownMenuTrigger asChild disabled={isClosed || isTranslating}>
           {trigger}
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-72 p-0">
+        <DropdownMenuContent align="end" className="w-72 p-0">
           <div className="border-b px-3 py-2.5">
             <p className="text-sm font-semibold">Translate The Conversation</p>
             <p className="text-xs text-muted-foreground">
@@ -1204,6 +1209,39 @@ function ConversationPanel({
         </DropdownMenuContent>
       </DropdownMenu>
     );
+
+  // In the ticket header, beside Details: it translates the conversation,
+  // so it sits with the ticket rather than in the reply box, where it read
+  // as translating the reply being typed.
+  const translateButton = translateMenu(
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="shrink-0"
+      aria-label="Translate the conversation"
+      title={
+        translatedLanguage
+          ? `Translated To ${translatedLanguage.name}`
+          : "Translate The Conversation"
+      }
+    >
+      {isTranslating ? (
+        <Spinner className="size-4" />
+      ) : (
+        <IconLanguage className="size-4" />
+      )}
+      {/* Icon only where the header is narrow, so the subject keeps room. */}
+      <span className="hidden lg:inline">
+        {translatedLanguage
+          ? `Translated To ${translatedLanguage.name}`
+          : "Translate"}
+      </span>
+      <span className="hidden text-xs font-normal text-destructive xl:inline">
+        {AI_CALL_COST_LABEL}
+      </span>
+    </Button>,
+  );
 
   const attachButton = (
     <Button
@@ -1276,7 +1314,11 @@ function ConversationPanel({
             ).map((option) => (
               <DropdownMenuItem
                 key={option.mode}
-                onSelect={() => setSelectedSendMode(option.mode)}
+                onSelect={() => {
+                  // The main button now shows this option, and it sends at once.
+                  setSelectedSendMode(option.mode);
+                  onSend(option.mode);
+                }}
                 className="items-start gap-3 py-2.5"
               >
                 <option.icon className="mt-0.5 size-4" />
@@ -1284,7 +1326,7 @@ function ConversationPanel({
                   <span className="block text-sm">{option.label}</span>
                   {option.credit ? (
                     <span className="block text-xs text-destructive">
-                      Uses Balance
+                      {AI_CALL_COST_LABEL}
                     </span>
                   ) : null}
                 </span>
@@ -1321,6 +1363,7 @@ function ConversationPanel({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          {translateButton}
           <Button
             variant="outline"
             size="sm"
@@ -1355,6 +1398,7 @@ function ConversationPanel({
               {customerName}
             </p>
           </div>
+          {translateButton}
           {/* Same button as the tablet header, so Details looks alike on
               every size. */}
           <Button
@@ -1450,12 +1494,12 @@ function ConversationPanel({
               if (isSystem && index === 0) {
                 const creator = ticket.created_by_type
                   ? CREATED_BY_LABEL[ticket.created_by_type]
-                  : "AI";
+                  : "AI Agent";
                 const source =
                   ticket.channel === "web"
                     ? ticket.thread
                       ? "a chat"
-                      : "Help Desk"
+                      : "Helpdesk"
                     : channelLabel(ticket.channel);
                 return (
                   <div
@@ -1564,7 +1608,7 @@ function ConversationPanel({
                       </span>{" "}
                       · {time}
                       {isSystem
-                        ? " · summarised by AI"
+                        ? " · summarised by AI Agent"
                         : ticket.channel !== "web"
                           ? ` · by ${channelLabel(ticket.channel).toLowerCase()}`
                           : ""}
@@ -1653,41 +1697,7 @@ function ConversationPanel({
               onLengthChange={setReplyLength}
               useMarkdown
               toolbar="compact"
-              toolbarEnd={
-                <>
-                  {attachButton}
-                  {translateMenu(
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="gap-1.5 px-2"
-                      aria-label="Translate the conversation"
-                      title={
-                        translatedLanguage
-                          ? `Translated To ${translatedLanguage.name}`
-                          : undefined
-                      }
-                    >
-                      {isTranslating ? (
-                        <Spinner className="size-4" />
-                      ) : (
-                        <IconLanguage className="size-4" />
-                      )}
-                      {/* Icon only in a narrow composer, so the formatting
-                          buttons and this fit on one row. */}
-                      <span className="hidden @md/composer:inline">
-                        {translatedLanguage
-                          ? `Translated To ${translatedLanguage.name}`
-                          : "Translate"}
-                      </span>
-                      <span className="hidden text-xs font-normal text-destructive @md/composer:inline">
-                        Uses Balance
-                      </span>
-                    </Button>,
-                  )}
-                </>
-              }
+              toolbarEnd={attachButton}
               disabled={composerDisabled}
               placeholder={
                 noteMode
@@ -1759,6 +1769,16 @@ function ConversationPanel({
               </div>
             </div>
           </div>
+          {replyError ? (
+            <Typography
+              variant="caption"
+              as="p"
+              role="alert"
+              className="mt-1.5 px-1 text-destructive"
+            >
+              {replyError}
+            </Typography>
+          ) : null}
         </div>
       )}
     </main>
@@ -1889,6 +1909,11 @@ export default function HelpDesk() {
   const pendingConfirmation = pendingStatus
     ? STATUS_CONFIRMATIONS[pendingStatus]
     : null;
+  // Changing the customer's language decides the language of every reply, so
+  // it waits for a yes too.
+  const [pendingLanguage, setPendingLanguage] = useState<TicketLanguage | null>(
+    null,
+  );
   // Taking a tag off changes the ticket's SLA, so it waits for a yes too.
   const [pendingTagRemoval, setPendingTagRemoval] = useState<{
     id: number;
@@ -1918,6 +1943,21 @@ export default function HelpDesk() {
   } | null>(null);
 
   const [reply, setReply] = useState("");
+  const [fieldError, setFieldError] = useState<{
+    ticketId: number | null;
+    message: string | null;
+  } | null>(null);
+  const replyError =
+    fieldError?.ticketId === activeTicketId ? fieldError.message : null;
+
+  /** Keeps the server's error for `message`, to show below the reply box. */
+  const showReplyError = (error: unknown) => {
+    const data = (error as { data?: { message?: unknown } } | null)?.data;
+    setFieldError({
+      ticketId: activeTicketId,
+      message: extractErrorMessage(data?.message),
+    });
+  };
   const [attachmentSelection, setAttachmentSelection] = useState<{
     ticketId: number | null;
     files: File[];
@@ -1980,6 +2020,12 @@ export default function HelpDesk() {
         : [activeQueue],
     [appliedFilters.statuses, activeQueue],
   );
+  // The socket reads them from here: reconnecting it on every tab switch
+  // dropped the events sent while it was down.
+  const listStatusesRef = useRef(listStatuses);
+  useEffect(() => {
+    listStatusesRef.current = listStatuses;
+  }, [listStatuses]);
   // On a reload or shared link with `?status=`, open that status's tab.
   useEffect(() => {
     if (appliedStatuses.length) setActiveQueue(appliedStatuses[0]);
@@ -2096,7 +2142,7 @@ export default function HelpDesk() {
 
           // A status that changed on its own (a customer reply reopening a
           // closed ticket) takes the ticket out of the queue being viewed.
-          if (!listStatuses.includes(updatedTicket.status)) {
+          if (!listStatusesRef.current.includes(updatedTicket.status)) {
             return currentRows.filter((row) => row.id !== incomingTicket.id);
           }
 
@@ -2105,7 +2151,7 @@ export default function HelpDesk() {
           );
         }
 
-        if (!listStatuses.includes(incomingTicket.status)) {
+        if (!listStatusesRef.current.includes(incomingTicket.status)) {
           return currentRows;
         }
 
@@ -2145,7 +2191,9 @@ export default function HelpDesk() {
         };
       });
     },
-    [listStatuses],
+    // The ref, not the statuses: a new callback per tab would reconnect
+    // the socket.
+    [listStatusesRef],
   );
 
   const appendSocketMessage = useCallback(
@@ -2342,7 +2390,7 @@ export default function HelpDesk() {
 
               // The reply may have reopened the ticket, moving it to
               // another queue.
-              if (!listStatuses.includes(updatedTicket.status)) {
+              if (!listStatusesRef.current.includes(updatedTicket.status)) {
                 return rowsWithoutTicket;
               }
 
@@ -2355,7 +2403,7 @@ export default function HelpDesk() {
               return [updatedTicket, ...rowsWithoutTicket];
             }
 
-            if (!listStatuses.includes(incomingTicket.status)) {
+            if (!listStatusesRef.current.includes(incomingTicket.status)) {
               return currentRows;
             }
 
@@ -2430,9 +2478,9 @@ export default function HelpDesk() {
     };
     // Reopening the socket on mark-read handler changes would churn the
     // connection; the handler is invoked with fresh state via refs.
+    // Not on a tab switch either: the tab's statuses come from a ref too.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    activeQueue,
     appendSocketMessage,
     session?.user?.access_token,
     storeCode,
@@ -2658,7 +2706,16 @@ export default function HelpDesk() {
   }, [dispatch, storeCode, activeTicketId]);
 
   useEffect(() => {
-    if (!FetchSupportTicketDetailsData) return;
+    // Only the open ticket's details: an answer that lands after a store
+    // switch (or after another ticket was opened) must not bring the old
+    // ticket back into the list, conversation and sidebar.
+    if (
+      !FetchSupportTicketDetailsData ||
+      FetchSupportTicketDetailsData.id !==
+        currentActiveSupportTicketIdRef.current
+    ) {
+      return;
+    }
 
     startTransition(() => {
       setActiveSupportTicket(FetchSupportTicketDetailsData);
@@ -3080,8 +3137,8 @@ export default function HelpDesk() {
         (member) => member.id === staffId,
       );
       // An agent taking a ticket has no staff list; they are the assignee.
-      const me = session?.user;
-      const tookIt = staffId !== null && staffId === me?.user_id;
+      const currentUser = session?.user;
+      const tookIt = staffId !== null && staffId === currentUser?.user_id;
 
       applyTicketRowUpdate(ticketId, {
         internal_assignee: assignedStaff
@@ -3093,8 +3150,8 @@ export default function HelpDesk() {
           : tookIt
             ? {
                 id: staffId,
-                name: me?.name ?? me?.email ?? "",
-                email: me?.email ?? "",
+                name: currentUser?.name ?? currentUser?.email ?? "",
+                email: currentUser?.email ?? "",
               }
             : null,
       });
@@ -3125,6 +3182,8 @@ export default function HelpDesk() {
       return;
     }
 
+    setFieldError(null);
+
     try {
       const payload = {
         message: trimmedReply,
@@ -3149,8 +3208,8 @@ export default function HelpDesk() {
       toast.success("Draft saved", {
         description: "Your reply has been saved as a draft.",
       });
-    } catch {
-      //
+    } catch (error) {
+      showReplyError(error);
     }
   };
 
@@ -3196,6 +3255,7 @@ export default function HelpDesk() {
       created_at: new Date().toISOString(),
     };
     setSupportTicketMessages((current) => [...current, optimisticMessage]);
+    setFieldError(null);
     setReply("");
     setAttachmentSelection({ ticketId: null, files: [] });
 
@@ -3248,8 +3308,28 @@ export default function HelpDesk() {
       });
 
       toast.success(mode === "note" ? "Internal note added" : "Reply sent");
-    } catch {
+
+      // The server assigns an unassigned ticket to the agent who replies.
+      const currentUser = session?.user;
+      if (
+        mode !== "note" &&
+        currentUser?.user_id &&
+        activeSupportTicket?.id === ticketId &&
+        !activeSupportTicket.internal_assignee
+      ) {
+        applyTicketRowUpdate(ticketId, {
+          internal_assignee: {
+            id: currentUser?.user_id,
+            name: currentUser?.name ?? currentUser?.email ?? "",
+            email: currentUser?.email ?? "",
+          },
+        });
+        dispatch(refreshFilterCounts());
+        loadActivity(ticketId);
+      }
+    } catch (error) {
       if (currentActiveSupportTicketIdRef.current !== ticketId) return;
+      showReplyError(error);
       setSupportTicketMessages((current) =>
         current.filter((message) => message.id !== tempId),
       );
@@ -3791,12 +3871,16 @@ export default function HelpDesk() {
               email: session?.user?.email,
             }}
             reply={reply}
+            replyError={replyError}
             attachments={attachments}
             onAttachmentsChange={(files) =>
               setAttachmentSelection({ ticketId: activeTicketId, files })
             }
             isSending={SupportTicketMessageSendIsLoading}
-            onReplyChange={setReply}
+            onReplyChange={(value) => {
+              setReply(value);
+              setFieldError(null);
+            }}
             onSend={handleSend}
             onSaveDraft={handleSaveDraft}
             isClosed={ticketIsClosed}
@@ -3836,8 +3920,10 @@ export default function HelpDesk() {
             staff={assignableStaff}
             canAssign={canAssign}
             onAssign={handleStaffAssign}
-            onLanguageSentimentChange={
-              handleSupportTicketLanguageSentimentUpdate
+            onLanguageSentimentChange={(payload) =>
+              payload.language
+                ? setPendingLanguage(payload.language)
+                : handleSupportTicketLanguageSentimentUpdate(payload)
             }
             availableTags={ticketTags ?? []}
             isTagPickerOpen={showTagPicker}
@@ -3920,6 +4006,44 @@ export default function HelpDesk() {
               }}
             >
               {pendingConfirmation?.action}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={pendingLanguage !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingLanguage(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Change Customer&apos;s Language?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              The customer&apos;s language will change to{" "}
+              <span className="font-semibold text-foreground">
+                {SUPPORTED_LANGUAGES.find(
+                  (language) => language.code === pendingLanguage,
+                )?.name ?? pendingLanguage}
+              </span>
+              . Replies sent in the customer&apos;s language will go out in this
+              language.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (pendingLanguage)
+                  handleSupportTicketLanguageSentimentUpdate({
+                    language: pendingLanguage,
+                  });
+              }}
+            >
+              Change Language
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -7,17 +7,17 @@ import {
   IconArrowRight,
   IconPencil,
   IconPlus,
-  IconTrash,
   IconWorldSearch,
 } from "@tabler/icons-react";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Typography } from "@/components/ui/typography";
 import { BADGE_TONE_STYLES } from "@/lib/badge-tones";
 import {
   KNOWLEDGE_FAQ_CAP,
+  KNOWLEDGE_FAQ_REQUEST_CAP,
   KNOWLEDGE_FILE_CAP,
   KNOWLEDGE_FILE_MAX_SIZE_BYTES,
   KNOWLEDGE_SPECIFIC_PAGE_CAP,
@@ -34,7 +34,7 @@ import {
   stripUrlSpaces,
   urlListProblem,
 } from "@/lib/url";
-import { cn, randomId } from "@/lib/utils";
+import { randomId } from "@/lib/utils";
 
 import {
   AddKnowledgeStepper,
@@ -54,6 +54,15 @@ import {
 } from "@/components/custom/knowledge/document-upload-results";
 import { MultiFileUploadDropzone } from "@/components/custom/knowledge/file-upload-dropzone";
 import {
+  emptyFaqRow,
+  FaqImportStart,
+  FaqTable,
+  isBlankFaqRow,
+  repeatedQuestionOf,
+  type FaqImportOutcome,
+  type FaqRow,
+} from "@/components/custom/knowledge/faq-import";
+import {
   KnowledgeCategoriesField,
   useKnowledgeCategoryOptions,
   type KnowledgeCategoryOption,
@@ -66,12 +75,9 @@ import {
   validateScope,
   type KnowledgeScope,
 } from "@/components/custom/knowledge/knowledge-scope";
-import { FAQ_ANSWER_MAX_LENGTH } from "@/components/custom/knowledge/knowledge-meta";
-import { limitAttemptHandlers, limitReachedMessage } from "@/lib/input-limit";
 import { describeRow, type RowStatus } from "@/lib/knowledge-upload";
 import {
   dropStaleDuplicateErrors,
-  FAQ_QUESTION_MAX_LENGTH,
   faqAnswerProblem,
   faqQuestionProblem,
 } from "@/lib/faq-validation";
@@ -90,18 +96,11 @@ import {
   type DiscoveredPage,
 } from "@/redux/api-slice/knowledge-rag-slice";
 
-type FaqRow = { localId: string; question: string; answer: string };
 /** A chosen document with the knowledge categories it is filed under. */
 type DocumentRow = { localId: string; file: File; categories: number[] };
 
 /** Server errors for the last submit, by the id of the row each belongs to. */
 type ServerErrors = Record<string, Record<string, unknown>>;
-
-const emptyFaqRow = (): FaqRow => ({
-  localId: randomId(),
-  question: "",
-  answer: "",
-});
 
 /** The first message in whatever shape a server error came back as: a plain
  * string, an array of strings, or a nested object (DRF field-error style). */
@@ -176,6 +175,9 @@ export function NewKnowledgePage() {
   >({});
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
   const [faqRows, setFaqRows] = useState<FaqRow[]>([emptyFaqRow()]);
+  // Questions that earlier groups of this add already saved, so the last screen
+  // counts every one.
+  const faqSaved = useRef({ count: 0, sent: 0 });
   // One set of categories for every question added together.
   const [faqCategories, setFaqCategories] = useState<number[]>([]);
 
@@ -260,6 +262,9 @@ export function NewKnowledgePage() {
     uploadOutcomes.length === documents.length;
   const outcomeCounts = countOutcomes(uploadOutcomes ?? []);
   const unsentCount = uploadStarted ? outcomeCounts.notSent : 0;
+  // The group being sent right now still counts as unsent until the server
+  // answers, so the button counts it as taken in hand and "To Go" leaves it out.
+  const activeCount = isUploading ? uploadActive.length : 0;
   const rowStatus: (RowStatus | undefined)[] = documents.map((_, index) => {
     const outcome = uploadOutcomes?.[index];
     return outcome
@@ -289,13 +294,23 @@ export function NewKnowledgePage() {
       : source === "file"
         ? documents.some((row) => row.categories.length === 0)
         : source === "faq"
-          ? readyCount > 0 && faqCategories.length === 0
+          ? completeFaqs.some(
+              (row) =>
+                row.categories.length === 0 && faqCategories.length === 0,
+            )
           : false;
-  // A question or answer that is missing or fails its checks stops the add.
+  // A question or answer that is missing, fails its checks or repeats an
+  // earlier question stops the add.
+  const repeatedFaqs = repeatedQuestionOf(filledFaqs);
   const hasIncompleteFaq =
     source === "faq" &&
     filledFaqs.some(
-      (row) => faqQuestionProblem(row.question) || faqAnswerProblem(row.answer),
+      (row, index) =>
+        faqQuestionProblem(row.question) ||
+        faqAnswerProblem(row.answer) ||
+        repeatedFaqs[index] !== undefined ||
+        // A category an imported file named that doesn't exist.
+        (row.unknownCategory !== null && row.categories.length === 0),
     );
   // A scanned page brings its own title when it could be read; without one the
   // backend titles the page by its address.
@@ -313,6 +328,7 @@ export function NewKnowledgePage() {
     setPageCategories({});
     setDocuments([]);
     setFaqRows([emptyFaqRow()]);
+    faqSaved.current = { count: 0, sent: 0 };
     setFaqCategories([]);
     setShowErrors(false);
     setBanner(null);
@@ -389,6 +405,93 @@ export function NewKnowledgePage() {
     dispatch(ResetDocumentUpload());
   };
 
+  /** Sends the questions in groups, as one request takes only so many. A group
+   * that was added leaves the list; one the server refuses stays there, marked,
+   * with the groups after it unsent. Resolves true when every one is in. */
+  const sendFaqs = async () => {
+    if (!storeCode) return false;
+    const groups: FaqRow[][] = [];
+    for (let i = 0; i < completeFaqs.length; i += KNOWLEDGE_FAQ_REQUEST_CAP) {
+      groups.push(completeFaqs.slice(i, i + KNOWLEDGE_FAQ_REQUEST_CAP));
+    }
+
+    let handled = 0;
+    for (const group of groups) {
+      const result = await dispatch(
+        CreateKnowledgeItemsBulk({
+          storeCode,
+          source: "faq",
+          ...scopeToPayload(scope),
+          publish: true,
+          knowledgeCategoryIds: faqCategories,
+          // A question with its own categories replaces the default ones.
+          items: group.map((row) => ({
+            question: row.question.trim(),
+            answer: row.answer.trim(),
+            ...(row.categories.length > 0
+              ? { knowledge_categories: row.categories }
+              : {}),
+          })),
+        }),
+      );
+
+      if (!CreateKnowledgeItemsBulk.fulfilled.match(result)) {
+        const payload = result.payload as
+          | { data?: unknown; message?: string }
+          | undefined;
+        const saved = faqSaved.current.count;
+        const savedNote =
+          saved > 0
+            ? `${plural(saved, "question was", "questions were")} added. `
+            : "";
+        if (Array.isArray(payload?.data)) {
+          const errors = payload.data as Record<string, unknown>[];
+          const byId: ServerErrors = {};
+          errors.forEach((entry, index) => {
+            const id = group[index]?.localId;
+            if (id && entry && Object.keys(entry).length > 0) byId[id] = entry;
+          });
+          setServerErrors(byId);
+          if (savedNote) {
+            setBanner(
+              `${savedNote}Fix the marked questions, then add the rest.`,
+            );
+          }
+        } else {
+          setBanner(
+            `${savedNote}${
+              firstErrorMessage(payload?.data) ||
+              payload?.message ||
+              "We couldn't save your knowledge. Please check your entries and try again."
+            }`,
+          );
+        }
+        return false;
+      }
+
+      handled += group.length;
+      faqSaved.current.count += result.payload.length;
+      faqSaved.current.sent += group.length;
+      const sentIds = new Set(group.map((row) => row.localId));
+      setFaqRows((current) => {
+        const left = current.filter((row) => !sentIds.has(row.localId));
+        return left.length > 0 ? left : [emptyFaqRow()];
+      });
+      // Storage ran out part-way, so the groups after it would be declined too.
+      if (result.payload.length < group.length) {
+        faqSaved.current.sent += completeFaqs.length - handled;
+        break;
+      }
+    }
+
+    const { count, sent } = faqSaved.current;
+    faqSaved.current = { count: 0, sent: 0 };
+    setAdded({ count, sent, label: plural(count, "Question") });
+    setStep("done");
+    dispatch(FetchKnowledgeStats({ storeCode }));
+    return true;
+  };
+
   /** Adds what is ready; resolves true once it was added. */
   const handleSubmit = async () => {
     if (!storeCode || !source || source === "article") return false;
@@ -414,6 +517,7 @@ export function NewKnowledgePage() {
     }
 
     if (source === "file") return sendDocuments();
+    if (source === "faq") return sendFaqs();
 
     // Which row of the form each submitted item came from, so a server error
     // for item N can be shown on the right row.
@@ -434,12 +538,6 @@ export function NewKnowledgePage() {
         };
       });
       itemIds = selectedPageUrls;
-    } else if (source === "faq") {
-      items = completeFaqs.map((row) => ({
-        question: row.question.trim(),
-        answer: row.answer.trim(),
-      }));
-      itemIds = completeFaqs.map((row) => row.localId);
     }
 
     // Everything but an article goes live as soon as it is added.
@@ -449,7 +547,6 @@ export function NewKnowledgePage() {
         source,
         ...scopeToPayload(scope),
         publish: true,
-        ...(source === "faq" ? { knowledgeCategoryIds: faqCategories } : {}),
         items,
       }),
     );
@@ -519,19 +616,19 @@ export function NewKnowledgePage() {
       ? `Add ${plural(readyCount, "Page")}`
       : source === "file"
         ? isUploading
-          ? `Adding ${documents.length - unsentCount} of ${documents.length}…`
+          ? `Adding ${documents.length - unsentCount + activeCount} of ${documents.length}…`
           : uploadStarted
             ? unsentCount > 0
               ? `Send The ${unsentCount} Remaining`
               : "Add New Documents"
             : `Add ${plural(readyCount, "Document")}`
         : `Add ${plural(readyCount, "Question")}`;
+  const toGoCount = outcomeCounts.notSent - activeCount;
   const uploadMessage = [
     outcomeCounts.added > 0 && `${outcomeCounts.added} Added`,
     outcomeCounts.failed > 0 && `${outcomeCounts.failed} Failed`,
     outcomeCounts.skipped > 0 && `${outcomeCounts.skipped} Skipped`,
-    outcomeCounts.notSent > 0 &&
-      `${outcomeCounts.notSent} ${isUploading ? "To Go" : "Not Sent"}`,
+    toGoCount > 0 && `${toGoCount} ${isUploading ? "To Go" : "Not Sent"}`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -721,7 +818,7 @@ export function NewKnowledgePage() {
               disabled={
                 uploadStarted
                   ? unsentCount > 0 && isStorageFull
-                  : readyCount === 0 || isStorageFull
+                  : readyCount === 0 || isStorageFull || hasIncompleteFaq
               }
               onClick={() => {
                 if (!uploadStarted) void handleSubmit();
@@ -1112,7 +1209,8 @@ function DocumentsContent({
   );
 }
 
-/** The questions step: one card per question and answer. */
+/** The questions step: one table of questions and answers, typed in or
+ * imported from a CSV file. */
 function FaqContent({
   rows,
   onRowsChange,
@@ -1127,7 +1225,7 @@ function FaqContent({
 }: {
   rows: FaqRow[];
   onRowsChange: (next: FaqRow[]) => void;
-  /** The categories every question added here is filed under. */
+  /** The categories a question without its own is filed under. */
   categories: number[];
   onCategoriesChange: (next: number[]) => void;
   categoryOptions: KnowledgeCategoryOption[];
@@ -1137,21 +1235,17 @@ function FaqContent({
   onServerErrorsChange: (next: ServerErrors) => void;
   error?: string;
 }) {
-  // Rows whose field was left, so their problems show before "Add" is pressed.
+  const [view, setView] = useState<"write" | "import">("write");
+  // What the last import said, e.g. that a category wasn't found.
+  const [importNote, setImportNote] = useState<string | null>(null);
+  // Rows whose field was left or that were imported, so their problems show
+  // before "Add" is pressed.
   const [touched, setTouched] = useState<Set<string>>(new Set());
-  const markTouched = (localId: string) =>
-    setTouched((current) => new Set(current).add(localId));
-  // Fields (`<row>:question` / `<row>:answer`) someone tried to type past the
-  // limit in; shown as an error until they edit or leave the field.
-  const [limitHits, setLimitHits] = useState<Set<string>>(new Set());
-  const setLimitHit = (key: string, hit: boolean) =>
-    setLimitHits((current) => {
-      if (current.has(key) === hit) return current;
-      const next = new Set(current);
-      if (hit) next.add(key);
-      else next.delete(key);
-      return next;
-    });
+  const touch = (...localIds: string[]) =>
+    setTouched((current) => new Set([...current, ...localIds]));
+
+  const filled = rows.filter((row) => !isBlankFaqRow(row));
+  const room = Math.max(0, KNOWLEDGE_FAQ_CAP - filled.length);
 
   const update = (localId: string, patch: Partial<FaqRow>) => {
     const next = rows.map((row) =>
@@ -1183,169 +1277,118 @@ function FaqContent({
     onServerErrorsChange(dropStaleDuplicateErrors(kept, stillThere));
   };
 
+  // What was read goes after the questions already there; a lone empty row
+  // makes way for it.
+  const handleImported = (outcome: FaqImportOutcome, fileName: string) => {
+    onRowsChange([...filled, ...outcome.rows]);
+    touch(...outcome.rows.map((row) => row.localId));
+    const unknown = outcome.rows.filter((row) => row.unknownCategory).length;
+    setImportNote(
+      [
+        `${plural(outcome.rows.length, "question")} read from ${fileName}.`,
+        unknown > 0
+          ? `${plural(unknown, "question has", "questions have")} a category we don't have. Pick one for each.`
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+  };
+
+  // Each tab starts clean: what was typed or imported in one is cleared when
+  // the other is opened.
+  const switchView = (next: "write" | "import") => {
+    if (next === view) return;
+    setView(next);
+    onRowsChange([emptyFaqRow()]);
+    onServerErrorsChange({});
+    setTouched(new Set());
+    setImportNote(null);
+  };
+
+  const needsDefaultCategory = rows.some(
+    (row) =>
+      row.question.trim() && row.answer.trim() && row.categories.length === 0,
+  );
+  const showTable = view === "write" || filled.length > 0;
+
   return (
     <div className="flex flex-col gap-4">
+      <Tabs
+        value={view}
+        onValueChange={(next) => switchView(next as "write" | "import")}
+      >
+        <TabsList>
+          <TabsTrigger value="write">Write Them</TabsTrigger>
+          <TabsTrigger value="import">Import CSV</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
       <KnowledgeCategoriesField
         required
-        invalid={
-          showErrors &&
-          categories.length === 0 &&
-          rows.some((row) => row.question.trim() && row.answer.trim())
-        }
+        label="Default Category"
+        invalid={showErrors && categories.length === 0 && needsDefaultCategory}
         options={categoryOptions}
         isLoading={categoriesLoading}
         value={categories}
         onChange={onCategoriesChange}
-        hint="Applies to all the questions below."
+        hint="Used for every question below that doesn't have its own category."
       />
-      {rows.map((row, index) => {
-        const isFilled = Boolean(row.question.trim() || row.answer.trim());
-        const serverError = serverErrors[row.localId] ?? null;
-        const showRowErrors =
-          isFilled && (showErrors || touched.has(row.localId));
-        const questionLimitHit = limitHits.has(`${row.localId}:question`);
-        const answerLimitHit = limitHits.has(`${row.localId}:answer`);
-        const questionError =
-          (questionLimitHit
-            ? limitReachedMessage(FAQ_QUESTION_MAX_LENGTH)
-            : undefined) ??
-          (showRowErrors ? faqQuestionProblem(row.question) : undefined) ??
-          firstErrorMessage(
-            (serverError as Record<string, unknown> | null)?.question,
-          );
-        const answerError =
-          (answerLimitHit
-            ? limitReachedMessage(FAQ_ANSWER_MAX_LENGTH)
-            : undefined) ??
-          (showRowErrors ? faqAnswerProblem(row.answer) : undefined) ??
-          firstErrorMessage(
-            (serverError as Record<string, unknown> | null)?.answer,
-          );
 
-        return (
-          <div
-            key={row.localId}
-            className="flex flex-col gap-3 rounded-lg border p-3"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">
-                Question {index + 1}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Remove question ${index + 1}`}
-                onClick={() => remove(row.localId)}
-              >
-                <IconTrash className="size-4" />
-              </Button>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor={`faq-question-${row.localId}`}
-                className="text-xs font-medium"
-              >
-                Customer Asks
-              </label>
-              <Input
-                id={`faq-question-${row.localId}`}
-                placeholder="e.g. Can I exchange a size after delivery?"
-                autoComplete="off"
-                value={row.question}
-                onChange={(event) => {
-                  update(row.localId, { question: event.target.value });
-                  setLimitHit(`${row.localId}:question`, false);
-                }}
-                maxLength={FAQ_QUESTION_MAX_LENGTH}
-                {...limitAttemptHandlers<HTMLInputElement>(
-                  FAQ_QUESTION_MAX_LENGTH,
-                  () => setLimitHit(`${row.localId}:question`, true),
-                )}
-                onBlur={() => {
-                  markTouched(row.localId);
-                  setLimitHit(`${row.localId}:question`, false);
-                }}
-                aria-invalid={Boolean(questionError)}
-              />
-              <div className="flex items-center justify-between gap-2">
-                {questionError ? (
-                  <p className="text-xs text-destructive">{questionError}</p>
-                ) : (
-                  <span />
-                )}
-                <span
-                  className={cn(
-                    "text-xs text-muted-foreground",
-                    row.question.length >= FAQ_QUESTION_MAX_LENGTH &&
-                      "text-destructive",
-                  )}
-                >
-                  {row.question.length.toLocaleString()} /{" "}
-                  {FAQ_QUESTION_MAX_LENGTH.toLocaleString()}
-                </span>
-              </div>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor={`faq-answer-${row.localId}`}
-                className="text-xs font-medium"
-              >
-                Your Answer
-              </label>
-              <Textarea
-                id={`faq-answer-${row.localId}`}
-                className="max-h-96 min-h-20 resize-y"
-                placeholder="Write it the way you'd reply to a customer."
-                maxLength={FAQ_ANSWER_MAX_LENGTH}
-                value={row.answer}
-                onChange={(event) => {
-                  update(row.localId, { answer: event.target.value });
-                  setLimitHit(`${row.localId}:answer`, false);
-                }}
-                {...limitAttemptHandlers<HTMLTextAreaElement>(
-                  FAQ_ANSWER_MAX_LENGTH,
-                  () => setLimitHit(`${row.localId}:answer`, true),
-                )}
-                onBlur={() => {
-                  markTouched(row.localId);
-                  setLimitHit(`${row.localId}:answer`, false);
-                }}
-                aria-invalid={Boolean(answerError)}
-              />
-              <div className="flex items-center justify-between gap-2">
-                {answerError ? (
-                  <p className="text-xs text-destructive">{answerError}</p>
-                ) : (
-                  <span />
-                )}
-                <span
-                  className={cn(
-                    "text-xs text-muted-foreground",
-                    row.answer.length >= FAQ_ANSWER_MAX_LENGTH &&
-                      "text-destructive",
-                  )}
-                >
-                  {row.answer.length.toLocaleString()} /{" "}
-                  {FAQ_ANSWER_MAX_LENGTH.toLocaleString()}
-                </span>
-              </div>
-            </div>
+      {view === "import" && importNote && (
+        <p
+          role="status"
+          className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+        >
+          {importNote}
+        </p>
+      )}
+
+      {view === "import" && !showTable && (
+        <FaqImportStart
+          room={room}
+          options={categoryOptions}
+          categoriesLoading={categoriesLoading}
+          onRows={handleImported}
+        />
+      )}
+
+      {showTable && (
+        <>
+          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span>
+              {filled.length} of {KNOWLEDGE_FAQ_CAP} questions. You can add up
+              to {KNOWLEDGE_FAQ_CAP} at a time.
+            </span>
           </div>
-        );
-      })}
+          <FaqTable
+            rows={view === "write" ? rows : filled}
+            onUpdate={update}
+            onRemove={remove}
+            categoryOptions={categoryOptions}
+            categoriesLoading={categoriesLoading}
+            defaultCategories={categories}
+            serverErrors={serverErrors}
+            showErrors={showErrors}
+            touched={touched}
+            onTouch={(localId) => touch(localId)}
+          />
+        </>
+      )}
 
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="w-fit"
-        disabled={rows.length >= KNOWLEDGE_FAQ_CAP}
-        onClick={() => onRowsChange([...rows, emptyFaqRow()])}
-      >
-        <IconPlus className="size-4" />
-        Add Another Question
-      </Button>
+      {view === "write" && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="w-fit"
+          disabled={rows.length >= KNOWLEDGE_FAQ_CAP}
+          onClick={() => onRowsChange([...rows, emptyFaqRow()])}
+        >
+          <IconPlus className="size-4" />
+          Add Another Question
+        </Button>
+      )}
       {error && (
         <p data-form-error className="text-xs text-destructive">
           {error}

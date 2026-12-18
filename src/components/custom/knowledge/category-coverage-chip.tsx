@@ -21,7 +21,7 @@ const BAR_COLORS: Partial<Record<BadgeTone, string>> = {
 };
 
 const chipClassName =
-  "inline-flex w-fit items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold";
+  "inline-flex w-fit items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold";
 
 /**
  * How well the knowledge answers the customer questions of one category over
@@ -54,7 +54,14 @@ export function CategoryCoverageChip({
   const percent = formatPercent(entry.coverage);
   return (
     <span className="flex items-center gap-2">
-      <span className={cn(chipClassName, BADGE_TONE_STYLES[tone])}>
+      {/* A fixed width, so every bar starts and ends at the same place whatever the percentage's length. */}
+      <span
+        className={cn(
+          chipClassName,
+          "w-32 shrink-0 justify-center",
+          BADGE_TONE_STYLES[tone],
+        )}
+      >
         Coverage {percent}%
       </span>
       <Progress

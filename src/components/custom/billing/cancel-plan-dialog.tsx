@@ -37,6 +37,7 @@ export default function CancelPlanDialog({
   planName,
   cancel,
   scheduledName,
+  onTrial = false,
   onClose,
   onCancel,
 }: {
@@ -45,6 +46,8 @@ export default function CancelPlanDialog({
   cancel: BillingOverview["cancel"];
   /** A plan booked to start later, dropped by cancelling. */
   scheduledName?: string;
+  /** In the free trial: nothing was paid, so nothing is charged or refunded. */
+  onTrial?: boolean;
   onClose: () => void;
   /** Cancel at the backend; resolves to the day the plan ends, rejects with a message. */
   onCancel: (reason: CancelReason, note: string) => Promise<string>;
@@ -93,7 +96,9 @@ export default function CancelPlanDialog({
             <DialogHeader>
               <DialogTitle>Cancel Your {planName} Plan?</DialogTitle>
               <DialogDescription>
-                {`${planName} keeps working until this store pauses on ${ends}. You won't be charged again. Days already paid for are not refunded.`}
+                {onTrial
+                  ? `Your free trial keeps working until this store pauses on ${ends}. You won't be charged.`
+                  : `${planName} keeps working until this store pauses on ${ends}. You won't be charged again. Days already paid for are not refunded.`}
               </DialogDescription>
             </DialogHeader>
             <div

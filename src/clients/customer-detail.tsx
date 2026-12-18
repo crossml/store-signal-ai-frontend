@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -11,7 +11,6 @@ import {
   IconExternalLink,
   IconLifebuoy,
   IconMessageChatbot,
-  IconPhoto,
 } from "@tabler/icons-react";
 
 import { CustomerAvatar } from "@/components/custom/customer-avatar";
@@ -24,6 +23,14 @@ import {
   activityTime,
   platformName,
 } from "@/components/custom/crm/detail-panels";
+import {
+  ProductInterestPanel,
+  ProductThumb,
+  ReturningBadge,
+  ShopperInsightsPanel,
+  ShoppingJourneyPanel,
+  VisitorDetailsPanel,
+} from "@/components/custom/crm/shopper-journey";
 import { LoadingState } from "@/components/custom/loading-state";
 import {
   CustomerBadgeTag,
@@ -56,10 +63,12 @@ import { cn, goBackOr } from "@/lib/utils";
 import {
   FetchCustomerDetails,
   FetchCustomerProfile,
+  FetchShopperJourneySummary,
   type CustomerActivity,
   type CustomerProfile,
   type CustomerRecord,
   type OrderShipping,
+  type Shopper,
 } from "@/redux/api-slice/customer-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 
@@ -138,7 +147,7 @@ function KpiStrip({ profile }: { profile: CustomerProfile }) {
       detail: "",
     },
     {
-      label: "Help Desk",
+      label: "Helpdesk",
       value: profile.open_tickets ? `${profile.open_tickets} Open` : "—",
       detail: replyText ?? (profile.open_tickets ? "" : "No open tickets"),
     },
@@ -402,18 +411,7 @@ function TopProductsPanel({
       <ul className="divide-y">
         {profile.top_products.map((product) => (
           <li key={product.title} className="flex items-center gap-3 px-4 py-3">
-            <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted text-muted-foreground">
-              {product.image ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={product.image}
-                  alt=""
-                  className="size-full object-cover"
-                />
-              ) : (
-                <IconPhoto className="size-4" />
-              )}
-            </span>
+            <ProductThumb image={product.image} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">
                 {product.title}
@@ -550,12 +548,23 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
       state.GetCustomerReducer.FetchCustomerProfileState
         .FetchCustomerProfileData,
   );
+  const {
+    FetchShopperJourneySummaryData: journeySummary,
+    FetchShopperJourneySummaryIsError: journeySummaryError,
+  } = useAppSelector(
+    (state) => state.GetCustomerReducer.FetchShopperJourneySummaryState,
+  );
+  const shopper = useMemo<Shopper>(
+    () => ({ kind: "customers", id: String(customerId) }),
+    [customerId],
+  );
 
   useEffect(() => {
     if (!storeCode) return;
     dispatch(FetchCustomerDetails({ storeCode, customerId }));
     dispatch(FetchCustomerProfile({ storeCode, customerId }));
-  }, [dispatch, storeCode, customerId]);
+    dispatch(FetchShopperJourneySummary({ storeCode, shopper }));
+  }, [dispatch, storeCode, customerId, shopper]);
 
   if (FetchCustomerDetailsIsLoading) {
     return <LoadingState label="Loading customer…" />;
@@ -638,6 +647,7 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="truncate text-xl font-semibold">{name}</h2>
               {badge ? <CustomerBadgeTag badge={badge} /> : null}
+              <ReturningBadge summary={journeySummary} />
             </div>
             <p className="text-sm break-all text-muted-foreground">
               {facts.join(" · ")}
@@ -668,10 +678,22 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
               <ActivityPanel profile={numbers} />
             </>
           ) : null}
+          <ShoppingJourneyPanel
+            storeCode={storeCode}
+            shopper={shopper}
+            summary={journeySummary}
+            summaryFailed={Boolean(journeySummaryError)}
+          />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           {numbers ? (
             <TopProductsPanel profile={numbers} firstName={firstName} />
+          ) : null}
+          {journeySummary ? (
+            <>
+              <ShopperInsightsPanel summary={journeySummary} />
+              <ProductInterestPanel summary={journeySummary} />
+            </>
           ) : null}
           <Panel title="Contact">
             <div className="flex flex-col gap-2.5 px-4 py-3">
@@ -687,6 +709,9 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
               </Row>
             </div>
           </Panel>
+          {journeySummary ? (
+            <VisitorDetailsPanel summary={journeySummary} />
+          ) : null}
           <AddressPanel customer={customer} name={name} />
           <PlatformPanel customer={customer} profile={numbers} />
         </div>

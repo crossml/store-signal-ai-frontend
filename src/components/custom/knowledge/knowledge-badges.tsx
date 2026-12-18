@@ -46,7 +46,7 @@ export function KnowledgeStatusBadge({ status }: { status: KnowledgeStatus }) {
     <Badge
       variant={variant}
       className={cn(
-        "gap-1 rounded-full font-normal",
+        "gap-1 font-normal",
         status === "published" && BADGE_TONE_STYLES.success,
       )}
     >

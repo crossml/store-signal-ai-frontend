@@ -228,7 +228,7 @@ export function SupportTicketCard({
               >
                 {/* A new tab: the agent is mid-conversation here. */}
                 <IconExternalLink className="size-4" />
-                Open In Help Desk
+                Open In Helpdesk
               </a>
             </Button>
           </DialogFooter>
