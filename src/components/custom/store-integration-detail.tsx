@@ -15,18 +15,25 @@ import {
 import {
   IconArrowLeft,
   IconCheck,
+  IconChevronDown,
+  IconChevronUp,
   IconCopy,
   IconLock,
   IconPlugConnectedX,
 } from "@tabler/icons-react";
 
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
-import { applyServerFieldErrors } from "@/lib/form-errors";
+import { applyServerFieldErrors, serverFieldErrors } from "@/lib/form-errors";
 import { useEffect, useState } from "react";
 import { useFormik } from "formik";
 import { toast } from "sonner";
 import Link from "next/link";
+import { InfoIcon } from "@/components/custom/info-icon";
 import { LoadingState } from "@/components/custom/loading-state";
+import {
+  SYNC_SETTINGS_PLATFORMS,
+  SyncSettingsSection,
+} from "@/components/custom/store-integration-settings";
 import {
   PLATFORM_LOGOS,
   IntegrationLogo,
@@ -179,6 +186,8 @@ function ConnectCard({
 
   const formik = useFormik<IntegrationFormValues>({
     initialValues: Object.fromEntries(attributes.map((a) => [a.code, ""])),
+    // So the button is off from the start, while the fields are still empty.
+    validateOnMount: true,
     validate: (values) => {
       const errors: Record<string, string> = {};
       for (const attr of attributes) {
@@ -207,19 +216,31 @@ function ConnectCard({
         return;
       }
       // Credentials are only ever wrong according to the server, so its
-      // verdict has to land on the field it rejected.
+      // verdict has to land on the field it rejected. What names no field
+      // (the helpdesk can't be reached) is shown over the button instead.
       applyServerFieldErrors(formik, result.payload);
+      const named = serverFieldErrors(result.payload);
+      const general = attributes.some((a) => named[a.code])
+        ? undefined
+        : (named.integration ??
+          (result.payload as { message?: string } | undefined)?.message ??
+          `Couldn't connect ${integration.name}. Please try again.`);
+      formik.setStatus(general);
     },
   });
+
+  const onChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    formik.setStatus(undefined);
+    formik.handleChange(event);
+  };
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Connect {integration.name}</CardTitle>
-        <CardDescription>
-          Enter your account details. We&apos;ll check them before anything is
-          saved.
-        </CardDescription>
+        <CardTitle className="flex items-center gap-2">
+          Connect {integration.name}
+          <InfoIcon text="Enter your account details. We'll check them before anything is saved." />
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={formik.handleSubmit} className="flex flex-col gap-5">
@@ -248,6 +269,7 @@ function ConnectCard({
                   <Select
                     value={formik.values[attribute.code] ?? ""}
                     onValueChange={(value) => {
+                      formik.setStatus(undefined);
                       formik.setFieldValue(attribute.code, value);
                       formik.setFieldTouched(attribute.code, true, false);
                     }}
@@ -278,7 +300,7 @@ function ConnectCard({
                     autoComplete="off"
                     aria-invalid={Boolean(error)}
                     value={formik.values[attribute.code] ?? ""}
-                    onChange={formik.handleChange}
+                    onChange={onChange}
                     onBlur={formik.handleBlur}
                   />
                 )}
@@ -292,12 +314,24 @@ function ConnectCard({
             );
           })}
 
+          {formik.status && (
+            <p
+              role="alert"
+              className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+            >
+              {formik.status}
+            </p>
+          )}
+
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <IconLock className="size-3.5" />
               Your keys are stored encrypted.
             </span>
-            <Button type="submit" disabled={ConnectStoreIntegrationIsLoading}>
+            <Button
+              type="submit"
+              disabled={ConnectStoreIntegrationIsLoading || !formik.isValid}
+            >
               {ConnectStoreIntegrationIsLoading && (
                 <Spinner data-icon="inline-start" />
               )}
@@ -407,6 +441,9 @@ function WebhookCard({
   const [error, setError] = useState("");
   const paused = connection.status === "paused";
   const polling = !paused && !setup?.last_event_at;
+  // Once it works the steps are only needed again if the store asks to see them.
+  const [showSteps, setShowSteps] = useState<boolean | null>(null);
+  const stepsOpen = showSteps ?? !setup?.last_event_at;
   const connectionId = connection.id;
 
   useEffect(() => {
@@ -436,49 +473,76 @@ function WebhookCard({
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle>Webhook setup</CardTitle>
-          {setup &&
-            (paused ? (
-              <Badge variant="secondary">Turned off</Badge>
-            ) : setup.last_event_at ? (
-              <LiveBadge />
-            ) : (
-              <Badge variant="secondary">
-                <Spinner data-icon="inline-start" />
-                Waiting for the first event
-              </Badge>
-            ))}
-        </div>
-        <CardDescription>
-          {paused
-            ? `This integration is off, so we ignore anything ${integration.name} sends. Turn it on to continue.`
-            : setup?.last_event_at
-              ? `Last heard from ${integration.name} on ${new Date(setup.last_event_at).toLocaleString()}.`
-              : `Add this in ${integration.name}. This page updates by itself once it works.`}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {setup ? (
-          <div className="flex flex-col gap-6">
-            <div className="flex flex-col gap-4">
-              <h4 className="text-sm font-medium">1. Copy these values</h4>
-              {setup.fields.map((field) => (
-                <CopyField key={field.label} {...field} />
+          <CardTitle className="flex items-center gap-2">
+            Webhook setup
+            <InfoIcon
+              text={
+                paused
+                  ? `This integration is off, so we ignore anything ${integration.name} sends. Turn it on to continue.`
+                  : `Add this in ${integration.name} so it can tell us the moment something happens. This page updates by itself once it works.`
+              }
+            />
+          </CardTitle>
+          <div className="flex items-center gap-2">
+            {setup &&
+              (paused ? (
+                <Badge variant="secondary">Turned off</Badge>
+              ) : setup.last_event_at ? (
+                <LiveBadge />
+              ) : (
+                <Badge variant="secondary">
+                  <Spinner data-icon="inline-start" />
+                  Waiting for the first event
+                </Badge>
               ))}
-            </div>
-            <div className="flex flex-col gap-4 border-t pt-5">
-              <h4 className="text-sm font-medium">
-                2. Add them in {integration.name}
-              </h4>
-              <WebhookGuides guides={setup.guides} />
-            </div>
+            {setup?.last_event_at && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-expanded={stepsOpen}
+                onClick={() => setShowSteps(!stepsOpen)}
+              >
+                {stepsOpen ? (
+                  <IconChevronUp data-icon="inline-start" />
+                ) : (
+                  <IconChevronDown data-icon="inline-start" />
+                )}
+                {stepsOpen ? "Hide setup steps" : "Show setup steps"}
+              </Button>
+            )}
           </div>
-        ) : error ? (
-          <p className="text-sm text-destructive">{error}</p>
-        ) : (
-          <LoadingState label="Loading webhook details…" className="py-4" />
+        </div>
+        {setup?.last_event_at && (
+          <CardDescription>
+            {`Last heard from ${integration.name} on ${new Date(setup.last_event_at).toLocaleString()}.`}
+          </CardDescription>
         )}
-      </CardContent>
+      </CardHeader>
+      {stepsOpen && (
+        <CardContent>
+          {setup ? (
+            <div className="flex flex-col gap-6">
+              <div className="flex flex-col gap-4">
+                <h4 className="text-sm font-medium">1. Copy these values</h4>
+                {setup.fields.map((field) => (
+                  <CopyField key={field.label} {...field} />
+                ))}
+              </div>
+              <div className="flex flex-col gap-4 border-t pt-5">
+                <h4 className="text-sm font-medium">
+                  2. Add them in {integration.name}
+                </h4>
+                <WebhookGuides guides={setup.guides} />
+              </div>
+            </div>
+          ) : error ? (
+            <p className="text-sm text-destructive">{error}</p>
+          ) : (
+            <LoadingState label="Loading webhook details…" className="py-4" />
+          )}
+        </CardContent>
+      )}
     </Card>
   );
 }
@@ -730,6 +794,15 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
     }),
   ];
 
+  const webhookCard = connection && (
+    <WebhookCard
+      key={connection.id}
+      integration={integration}
+      connection={connection}
+      storeCode={storeCode}
+    />
+  );
+
   return (
     <div className="flex min-h-full w-full flex-col gap-6 p-4">
       <BackLink />
@@ -759,12 +832,17 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-6">
           {connection ? (
-            <WebhookCard
-              key={connection.id}
-              integration={integration}
-              connection={connection}
-              storeCode={storeCode}
-            />
+            SYNC_SETTINGS_PLATFORMS.has(slug) ? (
+              <SyncSettingsSection
+                key={`settings-${connection.id}`}
+                integration={integration}
+                connection={connection}
+                storeCode={storeCode}
+                webhook={webhookCard}
+              />
+            ) : (
+              webhookCard
+            )
           ) : otherHelpdesk ? (
             <Card>
               <CardHeader>
@@ -784,15 +862,6 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
               storeCode={storeCode}
             />
           )}
-
-          <Card>
-            <CardHeader>
-              <CardTitle>How it works</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <NumberedList items={howItWorks(integration.name)} />
-            </CardContent>
-          </Card>
         </div>
 
         <aside className="flex flex-col gap-6">
@@ -821,7 +890,21 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
             requirements.length > 0 && (
               <Card>
                 <CardHeader>
-                  <CardTitle>What you&apos;ll need</CardTitle>
+                  <CardTitle className="flex items-center gap-2">
+                    What you&apos;ll need
+                    <InfoIcon
+                      text={
+                        <ol className="flex list-decimal flex-col gap-1.5 pl-4">
+                          {howItWorks(integration.name).map((step) => (
+                            <li key={step.title}>
+                              <span className="font-medium">{step.title}.</span>{" "}
+                              {step.text}
+                            </li>
+                          ))}
+                        </ol>
+                      }
+                    />
+                  </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <ul className="flex flex-col gap-3 text-sm">

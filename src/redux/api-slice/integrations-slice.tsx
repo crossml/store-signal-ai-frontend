@@ -96,18 +96,8 @@ export const ConnectStoreIntegration = createAsyncThunk(
 
       return data;
     } catch (error) {
-      const response = isAxiosError(error) ? error.response : undefined;
-      const data = response?.data;
-
-      if (data?.data?.integration) {
-        toast.error("Couldn't connect the integration.", {
-          description: data?.data?.integration[0] || "Please try again later.",
-        });
-      } else {
-        toast.error("Couldn't connect the integration.", {
-          description: data?.message || "Please try again later.",
-        });
-      }
+      // No toast: the form shows the reason beside the fields it concerns.
+      const data = isAxiosError(error) ? error.response?.data : undefined;
 
       return thunkAPI.rejectWithValue(
         data || "Couldn't connect the integration.",
@@ -247,6 +237,94 @@ export const SetStoreIntegrationEnabled = createAsyncThunk(
       return thunkAPI.rejectWithValue(
         data || "Couldn't update the integration.",
       );
+    }
+  },
+);
+
+// Where new tickets are created: here from the helpdesk, on the helpdesk from
+// here, both, or by an agent on the helpdesk alone.
+export type HelpdeskCreateMode =
+  | "from_helpdesk"
+  | "to_helpdesk"
+  | "two_way"
+  | "helpdesk_only";
+
+// Who raised a StoreSignal ticket.
+export type HelpdeskTicketType = "ai" | "agent" | "email";
+
+// How a connected helpdesk syncs with StoreSignal, as the store has set it.
+export type IntegrationSyncSettings = {
+  import_tickets: "none" | "30_days" | "60_days" | "90_days" | "all";
+  create_mode: HelpdeskCreateMode;
+  /** Which StoreSignal tickets are also created on the helpdesk. */
+  create_types: HelpdeskTicketType[];
+  data_sync: boolean;
+  close_on_auto_close: boolean;
+  email_replies: boolean;
+};
+
+// The choices, and whether the store has made them (or accepted the defaults).
+export type SavedIntegrationSyncSettings = IntegrationSyncSettings & {
+  configured: boolean;
+};
+
+// No toast on failure: the settings card shows its own error.
+export const FetchIntegrationSyncSettings = createAsyncThunk<
+  SavedIntegrationSyncSettings,
+  { store_code: string; id: number },
+  { rejectValue: string }
+>("fetchIntegrationSyncSettings", async ({ store_code, id }, thunkAPI) => {
+  try {
+    const response = await axiosInstance.get(
+      ENDPOINTS.storeIntegrationSettings(id),
+      { params: { store_code }, useBackend: true },
+    );
+
+    return response.data.data;
+  } catch (error) {
+    const data = isAxiosError(error) ? error.response?.data : undefined;
+
+    return thunkAPI.rejectWithValue(
+      data?.message ||
+        "Couldn't load the sync settings. Please try again later.",
+    );
+  }
+});
+
+export const UpdateIntegrationSyncSettings = createAsyncThunk<
+  SavedIntegrationSyncSettings,
+  {
+    store_code: string;
+    id: number;
+    changes: Partial<IntegrationSyncSettings>;
+  }
+>(
+  "updateIntegrationSyncSettings",
+  async ({ store_code, id, changes }, thunkAPI) => {
+    try {
+      const response = await axiosInstance.patch(
+        ENDPOINTS.storeIntegrationSettings(id),
+        changes,
+        { params: { store_code } },
+      );
+
+      toast.success(response?.data?.message || "Sync settings saved.");
+
+      return response.data.data;
+    } catch (error) {
+      const data = isAxiosError(error) ? error.response?.data : undefined;
+      // A refused choice comes back keyed by its field; say that rather than
+      // the general message.
+      const reason = [Object.values(data?.data ?? {})].flat(2)[0];
+
+      toast.error("Couldn't save the sync settings.", {
+        description:
+          (typeof reason === "string" && reason) ||
+          data?.message ||
+          "Please try again later.",
+      });
+
+      return thunkAPI.rejectWithValue(data);
     }
   },
 );

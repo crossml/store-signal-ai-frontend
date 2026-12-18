@@ -1158,6 +1158,10 @@ function ConversationPanel({
     "reply" | "customer_language" | "reply_and_resolve"
   >("reply_and_resolve");
   const [noteMode, setNoteMode] = useState(false);
+  // On a ticket synced one way the customer is answered on the helpdesk, so
+  // only internal notes can be written here.
+  const canReply = ticket.helpdesk_can_reply !== false;
+  const writingNote = noteMode || !canReply;
   // Opening another ticket goes back to replying, so a note meant for one
   // ticket is never sent to the next one's customer by mistake, or the reverse.
   const [noteTicketId, setNoteTicketId] = useState(ticket.id);
@@ -1223,7 +1227,7 @@ function ConversationPanel({
   // A phone has room for first names only.
   const shortName = (name: string) => (isPhone ? name.split(" ")[0] : name);
 
-  const sendLabel = noteMode
+  const sendLabel = writingNote
     ? "Add Note"
     : effectiveSendMode === "customer_language"
       ? "Send In Customer's Language"
@@ -1232,7 +1236,7 @@ function ConversationPanel({
         : "Send";
   // Replies on a non-English ticket are always translated, so billed.
   const sendCostsCredit =
-    !noteMode &&
+    !writingNote &&
     (effectiveSendMode === "customer_language" ||
       ticketLanguage !== DEFAULT_TICKET_LANGUAGE);
   const composerDisabled = isSending || isClosed || isTranslating;
@@ -1335,7 +1339,7 @@ function ConversationPanel({
       <Button
         size="sm"
         className="h-9 min-w-0 px-3 @md/composer:px-3.5"
-        onClick={() => onSend(noteMode ? "note" : effectiveSendMode)}
+        onClick={() => onSend(writingNote ? "note" : effectiveSendMode)}
         disabled={composerDisabled || !canSend}
         title={sendCostsCredit ? "Charged from your balance" : undefined}
       >
@@ -1346,7 +1350,7 @@ function ConversationPanel({
         )}
         <span className="truncate">{isSending ? "Sending…" : sendLabel}</span>
       </Button>
-      {!noteMode ? (
+      {!writingNote ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -1737,7 +1741,8 @@ function ConversationPanel({
               // how compact its controls are. On an iPad the screen is
               // `md` but the composer, beside the list, is phone-narrow.
               "@container/composer overflow-hidden rounded-2xl border bg-background shadow-xs focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30 md:rounded-xl",
-              noteMode && "border-amber-300 bg-amber-50/40 dark:bg-amber-500/5",
+              writingNote &&
+                "border-amber-300 bg-amber-50/40 dark:bg-amber-500/5",
             )}
           >
             {attachments.length > 0 && (
@@ -1781,7 +1786,7 @@ function ConversationPanel({
               toolbarEnd={attachButton}
               disabled={composerDisabled}
               placeholder={
-                noteMode
+                writingNote
                   ? "Write an internal note…"
                   : `${isPhone ? "Reply" : "Write a reply"} to ${firstName}…`
               }
@@ -1824,9 +1829,9 @@ function ConversationPanel({
             <div className="flex items-center gap-1.5 px-2.5 pt-1 pb-3 @md/composer:gap-2 @md/composer:px-3">
               <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-sm @md/composer:gap-2">
                 <Switch
-                  checked={noteMode}
+                  checked={writingNote}
                   onCheckedChange={setNoteMode}
-                  disabled={composerDisabled}
+                  disabled={composerDisabled || !canReply}
                   aria-label="Internal note"
                 />
                 <span className="hidden @md/composer:inline">
@@ -1850,6 +1855,16 @@ function ConversationPanel({
               </div>
             </div>
           </div>
+          {!canReply ? (
+            <Typography
+              variant="caption"
+              as="p"
+              className="mt-1.5 px-1 text-muted-foreground"
+            >
+              This ticket syncs one way, so reply to {firstName} from your
+              helpdesk. You can still add internal notes here.
+            </Typography>
+          ) : null}
           {replyError ? (
             <Typography
               variant="caption"
@@ -2453,12 +2468,27 @@ export default function HelpDesk() {
         }
 
         if (payload.event === "ticket_fields_updated") {
-          const { id, status, priority, tags, internal_assignee } =
-            payload.ticket;
+          const {
+            id,
+            status,
+            priority,
+            tags,
+            internal_assignee,
+            helpdesk_platform,
+            helpdesk_can_reply,
+          } = payload.ticket;
           upsertSocketTicket(payload.ticket, true);
           setActiveSupportTicket((current) =>
             current && current.id === id
-              ? { ...current, status, priority, tags, internal_assignee }
+              ? {
+                  ...current,
+                  status,
+                  priority,
+                  tags,
+                  internal_assignee,
+                  helpdesk_platform,
+                  helpdesk_can_reply,
+                }
               : current,
           );
           return;

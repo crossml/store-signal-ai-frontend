@@ -231,7 +231,8 @@ export const NAV_AREAS = {
       {
         href: "/settings/integrations",
         title: "Integrations",
-        description: "Connect your store and third-party platforms.",
+        description:
+          "Connect the tools you already use, and manage them in one place.",
         icon: IconPlugConnected,
       },
       {

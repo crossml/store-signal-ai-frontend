@@ -261,6 +261,8 @@ export type SupportTicket = {
   ticket_id: string;
   /** The store's own helpdesk the ticket came from; null if raised here. */
   helpdesk_platform?: HelpdeskPlatform | null;
+  /** False if the store only receives this ticket from its helpdesk. */
+  helpdesk_can_reply?: boolean;
   created_by_type?: SupportTicketCreatedBy;
   /** The agent who raised it; null when the AI or a rule did. */
   created_by?: SupportTicketAssignee | null;
@@ -665,6 +667,79 @@ export const CreateSupportTicket = createAsyncThunk(
           "Please check the form and try again.",
       });
       return thunkAPI.rejectWithValue(data || "Couldn't link the customer");
+    }
+  },
+);
+
+/** Whether tickets can be created on the store's helpdesk alone, and which. */
+export type HelpdeskOnlyOptions = { enabled: boolean; platform: string };
+
+export type HelpdeskOnlyTicketPayload = Pick<
+  CreateSupportTicketPayload,
+  "customer" | "subject" | "description" | "priority"
+> & { tags: string[] };
+
+/** Asked once per form: a failure just means the choice is not offered. */
+export const FetchHelpdeskOnlyOptions = createAsyncThunk<
+  HelpdeskOnlyOptions,
+  { storeCode: string }
+>("FetchHelpdeskOnlyOptions", async ({ storeCode }, thunkAPI) => {
+  try {
+    const response = await axiosInstance.get(ENDPOINTS.helpdeskOnlyTicket(), {
+      params: { store_code: storeCode },
+      useBackend: true,
+    });
+    return response.data.data;
+  } catch {
+    return thunkAPI.rejectWithValue(null);
+  }
+});
+
+/**
+ * Create a ticket on the helpdesk alone. Nothing is kept in StoreSignal, so
+ * there is no ticket to open: the toast says where it went.
+ */
+export const CreateHelpdeskOnlyTicket = createAsyncThunk(
+  "CreateHelpdeskOnlyTicket",
+  async (
+    {
+      storeCode,
+      payload,
+    }: { storeCode: string; payload: HelpdeskOnlyTicketPayload },
+    thunkAPI,
+  ) => {
+    try {
+      const response = await axiosInstance.post(
+        `${ENDPOINTS.helpdeskOnlyTicket()}?store_code=${storeCode}`,
+        payload,
+        { useBackend: true },
+      );
+      const created = response.data.data as {
+        ticket_id: string;
+        url: string;
+        platform: string;
+      };
+      toast.success(response.data.message || "Ticket created.", {
+        description: "It is not saved in StoreSignal.",
+        action: created.url
+          ? {
+              label: `Open in ${created.platform}`,
+              onClick: () =>
+                window.open(created.url, "_blank", "noopener,noreferrer"),
+            }
+          : undefined,
+      });
+      return created;
+    } catch (error) {
+      const response = isAxiosError(error) ? error.response : undefined;
+      const data = response?.data;
+      toast.error("Couldn't create ticket", {
+        description:
+          getApiErrorMessage(data?.data) ||
+          data?.message ||
+          "Please check the form and try again.",
+      });
+      return thunkAPI.rejectWithValue(data);
     }
   },
 );

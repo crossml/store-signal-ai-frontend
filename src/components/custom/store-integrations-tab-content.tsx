@@ -201,7 +201,10 @@ export default function StoreIntegrationsTabContent() {
     <div className="flex w-full flex-col gap-8">
       {[...categories].map(([category, items]) => (
         <section key={category} className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">{category}</h2>
+          {/* A heading only helps to tell several groups apart. */}
+          {categories.size > 1 && (
+            <h2 className="text-lg font-semibold">{category}</h2>
+          )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {items.map((integration) => (
               <IntegrationCard
