@@ -1135,6 +1135,11 @@ export const SupportTicketPriorityUpdate = createAsyncThunk(
   },
 );
 
+/** The ticket's order after linking, changing or unlinking it. */
+export type SupportTicketOrderUpdateData = {
+  order: number | null;
+};
+
 /**
  * Link, change or unlink the order a ticket is about. `order` is the
  * order's id, or null to unlink. The server only accepts one of the
@@ -1159,10 +1164,7 @@ export const SupportTicketOrderUpdate = createAsyncThunk(
         `${ENDPOINTS.supportTicketOrderUpdate(ticketId)}?store_code=${storeCode}`,
         { order },
       );
-      return response.data.data as {
-        order: number | null;
-        order_id: string | null;
-      };
+      return response.data.data as SupportTicketOrderUpdateData;
     } catch (error) {
       const response = isAxiosError(error) ? error.response : undefined;
       const data = response?.data;
@@ -1613,6 +1615,12 @@ const SupportTicketsSlice = createSlice({
         language?: TicketLanguage;
         sentiment?: TicketSentiment;
       },
+    },
+    SupportTicketOrderUpdateState: {
+      SupportTicketOrderUpdateIsLoading: false,
+      SupportTicketOrderUpdateIsSuccess: false,
+      SupportTicketOrderUpdateIsError: null as null | string | object | unknown,
+      SupportTicketOrderUpdateData: null as SupportTicketOrderUpdateData | null,
     },
     SupportTicketActivityFetchState: {
       SupportTicketActivityFetchIsLoading: false,
@@ -2109,6 +2117,24 @@ const SupportTicketsSlice = createSlice({
           state.SupportTicketLanguageSentimentUpdateState.SupportTicketLanguageSentimentUpdateIsSuccess = false;
         },
       )
+      .addCase(SupportTicketOrderUpdate.pending, (state) => {
+        state.SupportTicketOrderUpdateState.SupportTicketOrderUpdateIsLoading = true;
+        state.SupportTicketOrderUpdateState.SupportTicketOrderUpdateIsError =
+          null;
+        state.SupportTicketOrderUpdateState.SupportTicketOrderUpdateIsSuccess = false;
+      })
+      .addCase(SupportTicketOrderUpdate.fulfilled, (state, action) => {
+        state.SupportTicketOrderUpdateState.SupportTicketOrderUpdateIsLoading = false;
+        state.SupportTicketOrderUpdateState.SupportTicketOrderUpdateData =
+          action.payload;
+        state.SupportTicketOrderUpdateState.SupportTicketOrderUpdateIsSuccess = true;
+      })
+      .addCase(SupportTicketOrderUpdate.rejected, (state, action) => {
+        state.SupportTicketOrderUpdateState.SupportTicketOrderUpdateIsLoading = false;
+        state.SupportTicketOrderUpdateState.SupportTicketOrderUpdateIsError =
+          action.payload;
+        state.SupportTicketOrderUpdateState.SupportTicketOrderUpdateIsSuccess = false;
+      })
       .addCase(SupportTicketActivityFetch.pending, (state) => {
         state.SupportTicketActivityFetchState.SupportTicketActivityFetchIsLoading = true;
         state.SupportTicketActivityFetchState.SupportTicketActivityFetchIsError =

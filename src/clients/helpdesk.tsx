@@ -1917,7 +1917,9 @@ export default function HelpDesk() {
   const [pendingOrderUnlink, setPendingOrderUnlink] = useState<string | null>(
     null,
   );
-  const [isOrderUpdating, setIsOrderUpdating] = useState(false);
+  const { SupportTicketOrderUpdateIsLoading: isOrderUpdating } = useAppSelector(
+    (state) => state.GetSupportTicketsReducer.SupportTicketOrderUpdateState,
+  );
 
   // The open ticket's history, for the Activity tab. Only shown once it is
   // this ticket's.
@@ -3459,33 +3461,33 @@ export default function HelpDesk() {
   const handleSupportTicketOrderUpdate = async (orderId: number | null) => {
     const ticketId = currentActiveSupportTicketIdRef.current;
     if (!storeCode || !ticketId) return;
+    const customer = activeSupportTicket?.customer;
+    const customerOrders =
+      customer && typeof customer === "object" ? customer.orders : null;
 
-    setIsOrderUpdating(true);
     try {
       const updated = await dispatch(
         SupportTicketOrderUpdate({ storeCode, ticketId, order: orderId }),
       ).unwrap();
+      const linked = updated.order
+        ? findLinkedOrder(null, customerOrders, updated.order)
+        : null;
 
-      applyTicketRowUpdate(ticketId, {
-        order: updated.order,
-        order_id: updated.order_id,
-        order_total: updated.order_total,
-        order_currency: updated.order_currency,
-      });
+      applyTicketRowUpdate(ticketId, { order: updated.order });
       // The change is now part of the ticket's history.
       if (currentActiveSupportTicketIdRef.current === ticketId) {
         loadActivity(ticketId);
       }
 
       toast.success("Linked order", {
-        description: updated.order_id
-          ? `Order #${updated.order_id} linked to this ticket.`
+        description: updated.order
+          ? linked?.order_number
+            ? `Order #${linked.order_number} linked to this ticket.`
+            : "Order linked to this ticket."
           : "Order unlinked from this ticket.",
       });
     } catch {
       // The thunk already showed why.
-    } finally {
-      setIsOrderUpdating(false);
     }
   };
 
