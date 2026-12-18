@@ -92,7 +92,9 @@ export function readFaqRows(
       problem:
         room === 0
           ? `You already have ${KNOWLEDGE_FAQ_CAP} questions here, the most that can be added at a time. Add these first, then import more.`
-          : `This has ${plural(parsed.rows.length, "question")}, but you can add ${room} more at a time (${KNOWLEDGE_FAQ_CAP} in all). Split it into smaller files.`,
+          : room === KNOWLEDGE_FAQ_CAP
+            ? `This file has ${plural(parsed.rows.length, "question")}. You can add up to ${KNOWLEDGE_FAQ_CAP} questions at a time. Split it into smaller files.`
+            : `This file has ${plural(parsed.rows.length, "question")}, but only ${plural(room, "more question")} can be added right now (${KNOWLEDGE_FAQ_CAP} at a time at most). Split it into smaller files.`,
     };
   }
 

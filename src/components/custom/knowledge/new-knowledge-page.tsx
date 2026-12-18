@@ -175,6 +175,8 @@ export function NewKnowledgePage() {
   >({});
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
   const [faqRows, setFaqRows] = useState<FaqRow[]>([emptyFaqRow()]);
+  // Which tab of the questions step is open; the footer reads differently on each.
+  const [faqView, setFaqView] = useState<"write" | "import">("write");
   // Questions that earlier groups of this add already saved, so the last screen
   // counts every one.
   const faqSaved = useRef({ count: 0, sent: 0 });
@@ -312,6 +314,19 @@ export function NewKnowledgePage() {
         // A category an imported file named that doesn't exist.
         (row.unknownCategory !== null && row.categories.length === 0),
     );
+  // A question the server refused (e.g. one that already exists) stays marked
+  // until it is edited or removed, and nothing can be added meanwhile.
+  const faqServerErrorCount =
+    source === "faq"
+      ? completeFaqs.filter(
+          (row) => Object.keys(serverErrors[row.localId] ?? {}).length > 0,
+        ).length
+      : 0;
+  const hasServerFaqError =
+    source === "faq" &&
+    filledFaqs.some(
+      (row) => Object.keys(serverErrors[row.localId] ?? {}).length > 0,
+    );
   // A scanned page brings its own title when it could be read; without one the
   // backend titles the page by its address.
   const scannedTitle = (url: string) => {
@@ -328,6 +343,7 @@ export function NewKnowledgePage() {
     setPageCategories({});
     setDocuments([]);
     setFaqRows([emptyFaqRow()]);
+    setFaqView("write");
     faqSaved.current = { count: 0, sent: 0 };
     setFaqCategories([]);
     setShowErrors(false);
@@ -645,10 +661,14 @@ export function NewKnowledgePage() {
             }`
           : source === "file"
             ? `${plural(documents.length, "File")} Ready`
-            : `${plural(completeFaqs.length, "Question")} Ready${
-                faqRows.length > completeFaqs.length && !hasIncompleteFaq
-                  ? " · The Empty One Is Skipped"
-                  : ""
+            : `${plural(completeFaqs.length - faqServerErrorCount, "Question")} Ready${
+                hasServerFaqError
+                  ? ` · ${faqServerErrorCount > 0 ? `${faqServerErrorCount} Need Fixing · ` : ""}Fix Or Remove The Marked Questions To Continue`
+                  : faqView === "write" &&
+                      faqRows.length > completeFaqs.length &&
+                      !hasIncompleteFaq
+                    ? " · The Empty One Is Skipped"
+                    : ""
               }`;
 
   return (
@@ -774,6 +794,8 @@ export function NewKnowledgePage() {
               <FaqContent
                 rows={faqRows}
                 onRowsChange={setFaqRows}
+                view={faqView}
+                onViewChange={setFaqView}
                 categories={faqCategories}
                 onCategoriesChange={setFaqCategories}
                 categoryOptions={categoryOptions}
@@ -818,7 +840,10 @@ export function NewKnowledgePage() {
               disabled={
                 uploadStarted
                   ? unsentCount > 0 && isStorageFull
-                  : readyCount === 0 || isStorageFull || hasIncompleteFaq
+                  : readyCount === 0 ||
+                    isStorageFull ||
+                    hasIncompleteFaq ||
+                    hasServerFaqError
               }
               onClick={() => {
                 if (!uploadStarted) void handleSubmit();
@@ -1214,6 +1239,8 @@ function DocumentsContent({
 function FaqContent({
   rows,
   onRowsChange,
+  view,
+  onViewChange,
   categories,
   onCategoriesChange,
   categoryOptions,
@@ -1225,6 +1252,8 @@ function FaqContent({
 }: {
   rows: FaqRow[];
   onRowsChange: (next: FaqRow[]) => void;
+  view: "write" | "import";
+  onViewChange: (next: "write" | "import") => void;
   /** The categories a question without its own is filed under. */
   categories: number[];
   onCategoriesChange: (next: number[]) => void;
@@ -1235,7 +1264,6 @@ function FaqContent({
   onServerErrorsChange: (next: ServerErrors) => void;
   error?: string;
 }) {
-  const [view, setView] = useState<"write" | "import">("write");
   // What the last import said, e.g. that a category wasn't found.
   const [importNote, setImportNote] = useState<string | null>(null);
   // Rows whose field was left or that were imported, so their problems show
@@ -1299,7 +1327,7 @@ function FaqContent({
   // the other is opened.
   const switchView = (next: "write" | "import") => {
     if (next === view) return;
-    setView(next);
+    onViewChange(next);
     onRowsChange([emptyFaqRow()]);
     onServerErrorsChange({});
     setTouched(new Set());
