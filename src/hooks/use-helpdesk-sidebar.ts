@@ -52,10 +52,14 @@ export function useHelpdeskSidebar(
     void dispatch(
       FetchSupportTicketFilterCounts({
         storeCode,
-        status: [
-          ...HELPDESK_ACTIVE_STATUSES,
-          ...FILTER_STATUSES.filter((status) => picked.includes(status)),
-        ],
+        // "all" sends no status, so every status is counted.
+        status:
+          statusParam === "all"
+            ? []
+            : [
+                ...HELPDESK_ACTIVE_STATUSES,
+                ...FILTER_STATUSES.filter((status) => picked.includes(status)),
+              ],
       }),
     );
   }, [dispatch, isHelpdesk, storeCode, statusParam]);

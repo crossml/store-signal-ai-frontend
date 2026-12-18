@@ -59,7 +59,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ticketRef } from "@/components/custom/ticket-priority-bar";
 import { useNow } from "@/hooks/use-now";
-import { capitalizeText } from "@/lib/helpers";
+import { capitalizeText, formatDate } from "@/lib/helpers";
 import { formatCountdown, slaDueLabel } from "@/lib/sla";
 import {
   CHANNEL_META,
@@ -1352,13 +1352,8 @@ function CustomerTab({
             <IconClockHour4 className="size-4 shrink-0 text-muted-foreground" />
             <span className="truncate">
               Customer since{" "}
-              {/* Their signup on the store; our row's date if not synced. */}
-              {new Date(
-                customer.registered_at ?? customer.created_at,
-              ).toLocaleDateString("en-GB", {
-                month: "short",
-                year: "numeric",
-              })}
+              {/* Same rule and format as the Catalog customer page. */}
+              {formatDate(customer.registered_at ?? customer.created_at)}
             </span>
           </div>
         </div>

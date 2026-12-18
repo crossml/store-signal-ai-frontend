@@ -26,6 +26,8 @@ export type SupportTicketStatus =
   | "resolved"
   | "closed"
   | "reopen";
+/** The help desk's selected tab: a status, or "all" for every status. */
+export type HelpdeskQueue = SupportTicketStatus | "all";
 export type SupportTicketPriority = "low" | "normal" | "high" | "urgent";
 export type SupportTicketChannel =
   | "web"
@@ -300,6 +302,8 @@ export type SupportTicket = {
 };
 
 export type SupportTicketStatusCounts = {
+  /** Tickets of every status. */
+  all: number;
   closed: number;
   open: number;
   reopen: number;
@@ -1380,7 +1384,7 @@ const SupportTicketsSlice = createSlice({
   initialState: {
     // The status tab the list is on. Lives here, not in the screen, because
     // the left panel counts only the tickets of that tab.
-    HelpdeskQueue: DEFAULT_HELPDESK_QUEUE as SupportTicketStatus,
+    HelpdeskQueue: DEFAULT_HELPDESK_QUEUE as HelpdeskQueue,
     // Bumped whenever a ticket changes; the left panel refetches on it.
     FilterCountsRefreshKey: 0,
     FetchSupportTicketFilterCountsState: {
@@ -1408,6 +1412,7 @@ const SupportTicketsSlice = createSlice({
         previous: null,
         results: [],
         status_counts: {
+          all: 0,
           open: 0,
           snoozed: 0,
           resolved: 0,
@@ -1597,7 +1602,7 @@ const SupportTicketsSlice = createSlice({
     },
   },
   reducers: {
-    setHelpdeskQueue: (state, action: PayloadAction<SupportTicketStatus>) => {
+    setHelpdeskQueue: (state, action: PayloadAction<HelpdeskQueue>) => {
       state.HelpdeskQueue = action.payload;
     },
     // For changes the screen only learns of from the ticket socket.
