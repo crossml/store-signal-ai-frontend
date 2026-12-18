@@ -212,6 +212,8 @@ export type SupportTicketMessage = {
   message: string;
   message_type: SupportTicketMessageType;
   agent: number;
+  /** Who wrote it; readable by every role, unlike the staff list. */
+  agent_details?: { id: number; name: string; email: string } | null;
   sender_type: SupportTicketMessageSenderType;
   message_direction: SupportTicketMessageDirection;
   platform: SupportTicketPlatfrom;
