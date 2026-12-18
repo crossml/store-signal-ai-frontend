@@ -184,6 +184,7 @@ export default function AiDisclaimer() {
   // Preview is shown on the Messages view with the "Learn more" popup open,
   // then blocked so it can't be navigated.
   const previewRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isLoading || storeId == null) return;
@@ -205,7 +206,6 @@ export default function AiDisclaimer() {
         timers.push(
           window.setTimeout(() => {
             findByText("button, a", "learn more")?.click();
-            root.setAttribute("inert", "");
           }, 150),
         );
       }, 100),
@@ -213,7 +213,70 @@ export default function AiDisclaimer() {
 
     return () => {
       timers.forEach((id) => window.clearTimeout(id));
-      root.removeAttribute("inert");
+    };
+  }, [isLoading, storeId]);
+
+  // Scroll unlock: the overlay stays, but the popup's scrollbar and the mouse
+  // wheel still work through it.
+  useEffect(() => {
+    if (isLoading || storeId == null) return;
+
+    const root = previewRef.current;
+    const overlay = overlayRef.current;
+    if (!root || !overlay) return;
+
+    const findScrollable = (x: number, y: number) =>
+      Array.from(root.querySelectorAll<HTMLElement>("*"))
+        .filter((el) => {
+          const { overflowY } = getComputedStyle(el);
+          return (
+            (overflowY === "auto" || overflowY === "scroll") &&
+            el.scrollHeight > el.clientHeight
+          );
+        })
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+        })
+        .pop();
+
+    const onMouseMove = (event: MouseEvent) => {
+      if (event.buttons !== 0) return;
+
+      const bounds = root.getBoundingClientRect();
+      const inside =
+        event.clientX >= bounds.left &&
+        event.clientX <= bounds.right &&
+        event.clientY >= bounds.top &&
+        event.clientY <= bounds.bottom;
+
+      let overScrollbar = false;
+
+      if (inside) {
+        const el = findScrollable(event.clientX, event.clientY);
+        if (el) {
+          const r = el.getBoundingClientRect();
+          const gutter = Math.max(el.offsetWidth - el.clientWidth, 10);
+          overScrollbar = event.clientX >= r.right - gutter;
+        }
+      }
+
+      overlay.style.pointerEvents = overScrollbar ? "none" : "auto";
+    };
+
+    const onWheel = (event: WheelEvent) => {
+      const el = findScrollable(event.clientX, event.clientY);
+      if (!el) return;
+      event.preventDefault();
+      el.scrollTop += event.deltaY;
+    };
+
+    document.addEventListener("mousemove", onMouseMove);
+    overlay.addEventListener("wheel", onWheel, { passive: false });
+
+    return () => {
+      document.removeEventListener("mousemove", onMouseMove);
+      overlay.removeEventListener("wheel", onWheel);
     };
   }, [isLoading, storeId]);
 
@@ -376,6 +439,7 @@ export default function AiDisclaimer() {
           </div>
           {/* Blocker: stops any click/navigation inside the preview */}
           <div
+            ref={overlayRef}
             className="absolute inset-0 z-50 cursor-default"
             aria-hidden="true"
           />
