@@ -199,6 +199,7 @@ export default function Customization() {
   const [quickLinks, setQuickLinks] = useState<QuickLinkItem[]>([]);
   const [aiDisclaimer, setAiDisclaimer] = useState<AiDisclaimer | null>(null);
   const [chatSuggestionsEnabled, setChatSuggestionsEnabled] = useState(true);
+  const [hesitationEnabled, setHesitationEnabled] = useState(true);
   const [hasQuickActionError, setHasQuickActionError] = useState(false);
   const [hasQuickActionChanges, setHasQuickActionChanges] = useState(false);
 
@@ -257,6 +258,7 @@ export default function Customization() {
         quick_actions: quickActions,
         quick_links: quickLinksPayload,
         is_chat_suggestions_enabled: chatSuggestionsEnabled,
+        is_hesitation_help_enabled: hesitationEnabled,
         launcher_position: launcherPosition,
         launcher_display: launcherDisplay,
         launcher_mobile_display: launcherMobileDisplay,
@@ -338,6 +340,7 @@ export default function Customization() {
     actionButtons,
     quickLinks,
     chatSuggestionsEnabled,
+    hesitationEnabled,
   });
   // `populate` clears it; it is taken again once the loaded values render.
   const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
@@ -394,6 +397,7 @@ export default function Customization() {
       setQuickLinks([]);
       setAiDisclaimer(null);
       setChatSuggestionsEnabled(true);
+      setHesitationEnabled(true);
       formik.setValues({
         welcome_message: DEFAULT_WELCOME,
         greeting_message: DEFAULT_GREETING,
@@ -444,6 +448,7 @@ export default function Customization() {
         : null,
     );
     setChatSuggestionsEnabled(data.is_chat_suggestions_enabled ?? true);
+    setHesitationEnabled(data.is_hesitation_help_enabled ?? true);
     formik.setValues({
       welcome_message: nextWelcome,
       greeting_message: nextGreeting,
@@ -703,6 +708,8 @@ export default function Customization() {
         <CustomizationChatSuggestions
           enabled={chatSuggestionsEnabled}
           onChange={setChatSuggestionsEnabled}
+          hesitationEnabled={hesitationEnabled}
+          onHesitationChange={setHesitationEnabled}
           primaryColor={themeColor}
         />
         <CustomizationLauncher
