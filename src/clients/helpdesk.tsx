@@ -491,7 +491,6 @@ function TicketRow({
 const queues = [
   { key: "open", label: "Open" },
   { key: "reopen", label: "Reopen" },
-  { key: "waiting_for_customer", label: "Waiting" },
   // Hidden for now: snoozing is not available from the UI yet.
   // { key: "snoozed", label: "Snoozed" },
 ] as const;
@@ -500,6 +499,7 @@ const queues = [
 // picked one gets its own tab next to Open and Reopen until the filter is
 // cleared.
 const statusFilterOptions = [
+  { key: "waiting_for_customer", label: "Waiting" },
   { key: "resolved", label: "Resolved" },
   { key: "closed", label: "Closed" },
   // Not a status: lists tickets of every status.
