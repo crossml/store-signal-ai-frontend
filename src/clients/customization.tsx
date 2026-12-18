@@ -22,7 +22,6 @@ import {
   type WidgetQuickLink,
 } from "@/redux/api-slice/customization-slice";
 import { darken, getReadableText, mix, normalizeHex } from "@/lib/color";
-import { LAUNCHER_ICON_TYPES } from "@/lib/config";
 import { isValidUrl, normalizeUrl } from "@/lib/url";
 import {
   applyServerFieldErrors,
@@ -192,9 +191,6 @@ export default function Customization() {
   );
   const [launcherMobileDisplay, setLauncherMobileDisplay] =
     useState<DisplayStyle>(DEFAULT_LAUNCHER_DISPLAY);
-  const [launcherIconUrl, setLauncherIconUrl] = useState<string | null>(null);
-  const [launcherIconFile, setLauncherIconFile] = useState<File | null>(null);
-  const launcherIconObjectUrlRef = useRef<string | null>(null);
   const [thinkingDisplay, setThinkingDisplay] = useState<DisplayStyle>(
     DEFAULT_THINKING_DISPLAY,
   );
@@ -203,6 +199,7 @@ export default function Customization() {
   const [quickLinks, setQuickLinks] = useState<QuickLinkItem[]>([]);
   const [aiDisclaimer, setAiDisclaimer] = useState<AiDisclaimer | null>(null);
   const [chatSuggestionsEnabled, setChatSuggestionsEnabled] = useState(true);
+  const [hesitationEnabled, setHesitationEnabled] = useState(true);
   const [hasQuickActionError, setHasQuickActionError] = useState(false);
   const [hasQuickActionChanges, setHasQuickActionChanges] = useState(false);
 
@@ -261,6 +258,7 @@ export default function Customization() {
         quick_actions: quickActions,
         quick_links: quickLinksPayload,
         is_chat_suggestions_enabled: chatSuggestionsEnabled,
+        is_hesitation_help_enabled: hesitationEnabled,
         launcher_position: launcherPosition,
         launcher_display: launcherDisplay,
         launcher_mobile_display: launcherMobileDisplay,
@@ -274,20 +272,18 @@ export default function Customization() {
       };
       // A removed image is cleared; a kept one is left out of the request.
       if (!logoUrl) payload.logo = null;
-      if (!launcherIconUrl) payload.launcher_icon = null;
 
       setSavingAll(true);
       formik.setErrors({});
       setQuickLinkRowErrors([]);
       try {
         let result;
-        if (logoFile || launcherIconFile) {
+        if (logoFile) {
           result = await dispatch(
             UpdateWidgetCustomizationWithImage({
               storeId,
               payload,
               logoFile,
-              launcherIconFile,
             }),
           );
         } else {
@@ -339,12 +335,12 @@ export default function Customization() {
     launcherDisplay,
     launcherMobileDisplay,
     launcherTexts: formik.values.launcher_texts,
-    launcherIconUrl,
     thinkingDisplay,
     thinkingTexts: formik.values.thinking_texts,
     actionButtons,
     quickLinks,
     chatSuggestionsEnabled,
+    hesitationEnabled,
   });
   // `populate` clears it; it is taken again once the loaded values render.
   const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
@@ -381,18 +377,9 @@ export default function Customization() {
     }
   };
 
-  const revokeLauncherIconObjectUrl = () => {
-    if (launcherIconObjectUrlRef.current) {
-      URL.revokeObjectURL(launcherIconObjectUrlRef.current);
-      launcherIconObjectUrlRef.current = null;
-    }
-  };
-
   const populate = (data: WidgetCustomizationDataResponse | null) => {
     revokeLogoObjectUrl();
     setLogoFile(null);
-    revokeLauncherIconObjectUrl();
-    setLauncherIconFile(null);
     setSavedSnapshot(null);
 
     if (!data) {
@@ -405,12 +392,12 @@ export default function Customization() {
       setLauncherPosition(DEFAULT_LAUNCHER_POSITION);
       setLauncherDisplay(DEFAULT_LAUNCHER_DISPLAY);
       setLauncherMobileDisplay(DEFAULT_LAUNCHER_DISPLAY);
-      setLauncherIconUrl(null);
       setThinkingDisplay(DEFAULT_THINKING_DISPLAY);
       setActionButtons([]);
       setQuickLinks([]);
       setAiDisclaimer(null);
       setChatSuggestionsEnabled(true);
+      setHesitationEnabled(true);
       formik.setValues({
         welcome_message: DEFAULT_WELCOME,
         greeting_message: DEFAULT_GREETING,
@@ -449,7 +436,6 @@ export default function Customization() {
     setLauncherMobileDisplay(
       data.launcher_mobile_display ?? DEFAULT_LAUNCHER_DISPLAY,
     );
-    setLauncherIconUrl(data.launcher_icon?.trim() ? data.launcher_icon : null);
     setThinkingDisplay(data.thinking_display ?? DEFAULT_THINKING_DISPLAY);
     setActionButtons(nextActionButtons);
     setQuickLinks(nextQuickLinks);
@@ -462,6 +448,7 @@ export default function Customization() {
         : null,
     );
     setChatSuggestionsEnabled(data.is_chat_suggestions_enabled ?? true);
+    setHesitationEnabled(data.is_hesitation_help_enabled ?? true);
     formik.setValues({
       welcome_message: nextWelcome,
       greeting_message: nextGreeting,
@@ -495,7 +482,6 @@ export default function Customization() {
   useEffect(
     () => () => {
       revokeLogoObjectUrl();
-      revokeLauncherIconObjectUrl();
     },
     [],
   );
@@ -638,41 +624,6 @@ export default function Customization() {
     setLogoUrl(null);
   };
 
-  const handleLauncherIconUpload = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-
-    if (!LAUNCHER_ICON_TYPES.includes(file.type)) {
-      toast.error("Invalid file", {
-        description: "Please upload a valid image (PNG, JPG, SVG, WEBP).",
-      });
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error("Image too large", {
-        description: "Please upload an image smaller than 2MB.",
-      });
-      return;
-    }
-
-    revokeLauncherIconObjectUrl();
-    const objectUrl = URL.createObjectURL(file);
-    launcherIconObjectUrlRef.current = objectUrl;
-    setLauncherIconFile(file);
-    setLauncherIconUrl(objectUrl);
-    clearFieldError("launcher_icon");
-  };
-
-  const removeLauncherIcon = () => {
-    revokeLauncherIconObjectUrl();
-    setLauncherIconFile(null);
-    setLauncherIconUrl(null);
-    clearFieldError("launcher_icon");
-  };
-
   const handleLauncherTextsChange = (texts: string[]) => {
     formik.setFieldValue("launcher_texts", texts, false);
     const error = textListError(texts, "button", LAUNCHER_TEXT_LIMITS.max);
@@ -757,6 +708,8 @@ export default function Customization() {
         <CustomizationChatSuggestions
           enabled={chatSuggestionsEnabled}
           onChange={setChatSuggestionsEnabled}
+          hesitationEnabled={hesitationEnabled}
+          onHesitationChange={setHesitationEnabled}
           primaryColor={themeColor}
         />
         <CustomizationLauncher
@@ -765,7 +718,7 @@ export default function Customization() {
           display={launcherDisplay}
           mobileDisplay={launcherMobileDisplay}
           texts={formik.values.launcher_texts}
-          iconUrl={launcherIconUrl}
+          iconUrl={logoUrl}
           themeColor={themeColor}
           onPositionChange={(value) => {
             setLauncherPosition(value);
@@ -780,8 +733,6 @@ export default function Customization() {
             clearFieldError("launcher_mobile_display");
           }}
           onTextsChange={handleLauncherTextsChange}
-          onIconUpload={handleLauncherIconUpload}
-          onRemoveIcon={removeLauncherIcon}
         />
         <CustomizationThinking
           fieldErrors={fieldErrors}
