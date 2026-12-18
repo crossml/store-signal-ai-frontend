@@ -445,7 +445,7 @@ export default function Campaigns() {
               </Typography>
             </CardContent>
             <CardFooter>
-              <span className="inline-block max-w-full truncate rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
+              <span className="inline-block max-w-full truncate rounded-md bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
                 {note}
               </span>
             </CardFooter>

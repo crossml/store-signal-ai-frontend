@@ -35,14 +35,16 @@ export function activityTime(value: string) {
 export function TonePill({
   tone,
   children,
+  className,
 }: {
   tone: BadgeTone;
   children: React.ReactNode;
+  className?: string;
 }) {
   return (
     <Badge
       variant="outline"
-      className={cn("font-normal", BADGE_TONE_STYLES[tone])}
+      className={cn("font-normal", BADGE_TONE_STYLES[tone], className)}
     >
       {children}
     </Badge>
@@ -112,7 +114,7 @@ export function PanelSwitch<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div className="flex rounded-md bg-muted p-0.5">
+    <div className="flex flex-wrap rounded-md bg-muted p-0.5">
       {options.map((option) => (
         <button
           key={option.value}

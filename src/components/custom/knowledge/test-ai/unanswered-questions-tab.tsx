@@ -105,7 +105,7 @@ function WorkflowRows({
               {workflow.name}
             </span>
             <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
-              <span className="rounded-full bg-muted-foreground/15 px-2 py-px text-xs font-medium tabular-nums">
+              <span className="rounded-md bg-muted-foreground/15 px-2 py-px text-xs font-medium tabular-nums">
                 {workflow.count}
               </span>
               <IconChevronRight className="size-4" />

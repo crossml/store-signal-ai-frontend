@@ -340,6 +340,16 @@ export const ENDPOINTS = {
     createAPIUrl("/chat/customers/summary/", "django"),
   fetchCustomerDetails: (customerId: number) =>
     createAPIUrl(`/chat/customers/${customerId}/`, "django"),
+  // SA-677: a shopper's tracked visits (paged, newest first) and the
+  // numbers, product interest and chat insights drawn from them. The
+  // shopper is a customer, or a guest browser ("visitors").
+  fetchShopperJourney: (kind: "customers" | "visitors", id: string) =>
+    createAPIUrl(`/chat/${kind}/${id}/journey/`, "django"),
+  fetchShopperJourneySummary: (kind: "customers" | "visitors", id: string) =>
+    createAPIUrl(`/chat/${kind}/${id}/journey/summary/`, "django"),
+  // Guest browsers not linked to a customer (page / limit, like Customers).
+  fetchGuests: () => createAPIUrl("/chat/visitors/", "django"),
+  fetchGuestSummary: () => createAPIUrl("/chat/visitors/summary/", "django"),
   // POST — create a shopper from just an email, so a guest ticket can be
   // attached to a real record and filled in later from Catalog.
   // NOTE: pending confirmation from the backend team.
@@ -873,6 +883,7 @@ export const WRITING_RULE_DESCRIPTION_OVERRIDES: Record<string, string> = {
 // the order the user walks through them.
 export const ONBOARDING_STEPS = [
   { value: "store_setup", label: "Connect The Store" },
+  { value: "plan", label: "Choose Your Plan" },
   { value: "go_live", label: "Go Live On Store" },
   { value: "brand_voice", label: "Set Up Brand Voice" },
 ] as const;
@@ -1101,6 +1112,9 @@ export const KNOWLEDGE_APPROVAL_WAITING_HREF = `/knowledge/categories/${KNOWLEDG
 // panel with these two tabs on the left (70%) and the AI test chat on the
 // right (30%).
 export const KNOWLEDGE_TEST_AI_HREF = "/knowledge/test-ai";
+// Said when there is nothing to test yet: no products and no knowledge items.
+export const KNOWLEDGE_TEST_AI_NEEDS_DATA_HINT =
+  "Add products or knowledge first, then you can test your AI.";
 export const KNOWLEDGE_TEST_AI_TABS = {
   questions: "questions",
   unanswered: "unanswered",
@@ -1150,7 +1164,12 @@ export const KNOWLEDGE_APPROVAL_WAITING_DESCRIPTION =
 // `KNOWLEDGE_MAX_FAQS_PER_REQUEST`, `KNOWLEDGE_MAX_URLS_PER_REQUEST` and
 // `KNOWLEDGE_DISCOVERY_MAX_SPECIFIC_PAGES`; the address length is its URL field's
 // `max_length`.
-export const KNOWLEDGE_FAQ_CAP = 20;
+// Questions that can be on the screen at once (typed or imported). They go up in
+// groups of `KNOWLEDGE_FAQ_REQUEST_CAP`, the most one request may carry.
+export const KNOWLEDGE_FAQ_CAP = 50;
+export const KNOWLEDGE_FAQ_REQUEST_CAP = 20;
+// The largest CSV file of questions that can be imported.
+export const KNOWLEDGE_FAQ_IMPORT_MAX_BYTES = 1024 * 1024;
 // Pages and links that can be added in one request.
 export const KNOWLEDGE_WEBSITE_URL_CAP = 20;
 // Specific pages that can be listed in the field at once.
@@ -1242,3 +1261,12 @@ export const LAUNCHER_ICON_TYPES = [
   "image/svg+xml",
   "image/webp",
 ];
+// The largest icon the chat button accepts, the same as the logo's, used in AI Disclaimer and the chat button upload.
+export const DEFAULT_PRIMARY = "#6c5ce7";
+export const DEFAULT_SECONDARY = "#f3f4f6";
+export const DEFAULT_TERTIARY = "#dfe6e9";
+export const DEFAULT_WELCOME = "What are you shopping for today?";
+export const DEFAULT_GREETING = "Hi there! How can I help you today?";
+
+/** What one billed AI call takes from the store's AI balance. */
+export const AI_CALL_COST_LABEL = "$ 0.10";

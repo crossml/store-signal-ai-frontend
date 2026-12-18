@@ -76,6 +76,11 @@ export default function KnowledgeOverview() {
   const isEmptyLibrary = stats !== null && stats.counts.knowledge_items === 0;
   // Products take up storage even before any knowledge is added, so an empty
   // library still shows the card once something is used.
+  // With no products and no knowledge there is nothing to test yet.
+  const hasNothingToTest =
+    stats !== null &&
+    stats.counts.knowledge_items === 0 &&
+    stats.counts.products === 0;
   const showStorage = stats
     ? !isEmptyLibrary || stats.vector_storage.total > 0
     : true;
@@ -87,7 +92,7 @@ export default function KnowledgeOverview() {
         description="What your AI knows about your store. It answers shoppers using what you add here, plus your Shopify products and orders."
         action={
           <KnowledgeHeadingActions
-            showTest={!isEmptyLibrary}
+            testDisabled={hasNothingToTest}
             canEdit={canEditKnowledge}
           />
         }

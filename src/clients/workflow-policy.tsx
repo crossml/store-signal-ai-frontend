@@ -111,7 +111,7 @@ const WRITING_TIPS = [
 // The tabs as line tabs with the brand underline.
 const TAB_CLASS = "flex-none px-3 after:bg-primary";
 // A count beside a tab's name.
-const TAB_COUNT_CLASS = "min-w-5 rounded-full px-1.5 tabular-nums";
+const TAB_COUNT_CLASS = "min-w-5 px-1.5 tabular-nums";
 
 /** How each kind of suggestion looks. */
 const SUGGESTION_KINDS: Record<

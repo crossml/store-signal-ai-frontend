@@ -1472,7 +1472,7 @@ export const CreateSocialSupportTicket = createAsyncThunk(
         { useBackend: true },
       );
       toast.success("Ticket created.", {
-        description: "It is now in the help desk queue.",
+        description: "It is now in the helpdesk queue.",
       });
       return response.data.data;
     } catch (error) {

@@ -189,6 +189,175 @@ export type CustomerSummary = {
   lapsed_days: number;
 };
 
+/**
+ * A product as the journey shows it; null once it left the store. Ids are
+ * opaque strings here, never numbers.
+ */
+export type JourneyProduct = {
+  external_id: string;
+  name: string;
+  image: string;
+  url: string;
+} | null;
+
+export type JourneyVariant = { external_id: string; name: string };
+
+/** Whose journey: a customer, or a guest browser (a visitor). */
+export type Shopper = { kind: "customers" | "visitors"; id: string };
+
+/** One thing the shopper did in a visit; the fields depend on `type`. */
+export type JourneyEvent =
+  | {
+      type: "page_view";
+      at: string;
+      page_type: string;
+      url: string;
+      engaged_ms: number;
+      product: JourneyProduct;
+      variants: (JourneyVariant & { at: string; engaged_ms: number })[];
+      size_chart_opens: number;
+      /** The backend's call: they switched variants 3+ times on the page. */
+      hesitated: boolean;
+    }
+  | { type: "search"; at: string; term: string; results_count: number }
+  | {
+      type: "cart_change";
+      at: string;
+      action: "add" | "remove" | "update";
+      product: JourneyProduct;
+      variant: JourneyVariant | null;
+      quantity: number;
+      unit_price: string;
+      currency: string;
+      source: "page" | "chat" | "popup";
+    }
+  | {
+      type: "checkout_step";
+      at: string;
+      step: string;
+      order_external_id: string;
+    }
+  | {
+      type: "chat";
+      at: string;
+      thread_id: string;
+      /** The shopper's first message: the backend leaves out chats they never wrote in. */
+      message: string;
+      is_active: boolean;
+    }
+  | {
+      /** A chip the shopper tapped; chips we only showed are not their activity. */
+      type: "suggestion";
+      at: string;
+      suggestion: string;
+      surface: string;
+    }
+  | {
+      type: "order";
+      at: string;
+      /** The order's page id, or null when it isn't synced here. */
+      order_id: string | null;
+      name: string;
+      total: string;
+      currency: string;
+    };
+
+/** One tracked visit (GET /chat/<kind>/<id>/journey/), events oldest first. */
+export type JourneyVisit = {
+  id: string;
+  started_at: string;
+  ended_at: string;
+  engaged_ms: number;
+  device_type: string;
+  os: string;
+  browser: string;
+  country: string;
+  landing_url: string;
+  referrer: string;
+  utm_source: string;
+  utm_medium: string;
+  utm_campaign: string;
+  events: JourneyEvent[];
+};
+
+export type JourneyList = {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: JourneyVisit[];
+};
+
+/** The journey's numbers (GET /chat/<kind>/<id>/journey/summary/). */
+export type JourneySummary = {
+  first_seen: string | null;
+  last_seen: string | null;
+  visits: number;
+  engaged_ms: number;
+  returning: boolean;
+  /** The newest visit's IP, place, device and browser; null before any visit. */
+  last_visit: {
+    ip_address: string | null;
+    city: string;
+    /** Two-letter code, e.g. "IN". */
+    country: string;
+    device_type: string;
+    os: string;
+    browser: string;
+    /** Browser language, e.g. "en-IN". */
+    language: string;
+    currency: string;
+  } | null;
+  /** Top 3 by engaged time on product pages. */
+  favourite_categories: { name: string; views: number; engaged_ms: number }[];
+  usual_size: { value: string; from: "orders" | "cart" } | null;
+  /** Decimal strings. */
+  price_range: { min: string; max: string; currency: string } | null;
+  /** The newest "why they didn't buy" chat fact; not repeated in insights. */
+  not_bought_reason: {
+    value_label: string;
+    product: JourneyProduct;
+    at: string;
+    thread_id: string;
+  } | null;
+  /** Top 5 clicked proactive messages. */
+  proactive_that_worked: {
+    suggestion: string;
+    clicks: number;
+    last_at: string;
+  }[];
+  products: {
+    product: JourneyProduct;
+    views: number;
+    last_viewed_at: string;
+    engaged_ms: number;
+    variants: {
+      variant: JourneyVariant | null;
+      selections: number;
+      engaged_ms: number;
+    }[];
+  }[];
+  flow: {
+    from: JourneyProduct;
+    to: JourneyProduct;
+    times: number;
+    same_category: boolean;
+  }[];
+  searches: { term: string; times: number; last_at: string }[];
+  insights: {
+    key: string;
+    label: string;
+    value: string;
+    value_label: string;
+    number: number | null;
+    unit: string;
+    text: string;
+    product: JourneyProduct;
+    confidence: number;
+    thread_id: string;
+    at: string;
+  }[];
+};
+
 /** Drop empty values so an untouched filter never reaches the query string. */
 function toQueryParams(
   storeCode: string,
@@ -316,6 +485,76 @@ export const FetchCustomerDetails = createAsyncThunk(
   },
 );
 
+/** One page of the shopper's visits; page 1 replaces, later pages append. */
+export const FetchShopperJourney = createAsyncThunk(
+  "FetchShopperJourney",
+  async (
+    {
+      storeCode,
+      shopper,
+      page = 1,
+      pageSize,
+      startedFrom,
+      startedTo,
+    }: {
+      storeCode: string;
+      shopper: Shopper;
+      page?: number;
+      pageSize?: number;
+      /** ISO datetimes: only visits that started in this range. */
+      startedFrom?: string;
+      startedTo?: string;
+    },
+    thunkAPI,
+  ) => {
+    try {
+      const params = new URLSearchParams({
+        store_code: storeCode,
+        page: String(page),
+      });
+      if (pageSize) params.set("page_size", String(pageSize));
+      if (startedFrom) params.set("started_from", startedFrom);
+      if (startedTo) params.set("started_to", startedTo);
+      const response = await axiosInstance.get(
+        `${ENDPOINTS.fetchShopperJourney(shopper.kind, shopper.id)}?${params}`,
+        { useBackend: true },
+      );
+      return toPaginatedList<JourneyVisit>(
+        response.data?.data ?? response.data,
+      );
+    } catch (error) {
+      const response = isAxiosError(error) ? error.response : undefined;
+      // The panel shows the error in place; the rest of the page still works.
+      return thunkAPI.rejectWithValue(
+        response?.data || "Couldn't load this shopper's journey.",
+      );
+    }
+  },
+);
+
+export const FetchShopperJourneySummary = createAsyncThunk(
+  "FetchShopperJourneySummary",
+  async (
+    { storeCode, shopper }: { storeCode: string; shopper: Shopper },
+    thunkAPI,
+  ) => {
+    try {
+      const response = await axiosInstance.get(
+        `${ENDPOINTS.fetchShopperJourneySummary(shopper.kind, shopper.id)}?store_code=${storeCode}`,
+        { useBackend: true },
+      );
+      return (response.data?.data ??
+        response.data ??
+        null) as JourneySummary | null;
+    } catch (error) {
+      const response = isAxiosError(error) ? error.response : undefined;
+      return thunkAPI.rejectWithValue(
+        response?.data || "Couldn't load this shopper's journey numbers.",
+      );
+    }
+  },
+);
+
 /**
  * Type-ahead lookup for attaching a customer to something — kept apart
  * from FetchCustomers so searching in a dialog does not overwrite the Catalog
@@ -389,6 +628,13 @@ const emptyList: CustomerListResponse = {
   results: [],
 };
 
+const emptyJourney: JourneyList = {
+  count: 0,
+  next: null,
+  previous: null,
+  results: [],
+};
+
 const CustomerSlice = createSlice({
   name: "Customer",
   initialState: {
@@ -418,6 +664,20 @@ const CustomerSlice = createSlice({
       FetchCustomerDetailsIsSuccess: false,
       FetchCustomerDetailsIsError: null as null | string | object,
       FetchCustomerDetailsData: null as CustomerRecord | null,
+    },
+    FetchShopperJourneyState: {
+      FetchShopperJourneyIsLoading: false,
+      FetchShopperJourneyIsSuccess: false,
+      FetchShopperJourneyIsError: null as null | string | object,
+      FetchShopperJourneyPage: 1,
+      FetchShopperJourneyData: emptyJourney,
+      // The newest request; a slower reply for an older range is dropped.
+      FetchShopperJourneyRequestId: "",
+    },
+    FetchShopperJourneySummaryState: {
+      FetchShopperJourneySummaryIsLoading: false,
+      FetchShopperJourneySummaryIsError: null as null | string | object,
+      FetchShopperJourneySummaryData: null as JourneySummary | null,
     },
   },
   reducers: {},
@@ -499,6 +759,66 @@ const CustomerSlice = createSlice({
         state.FetchCustomerDetailsState.FetchCustomerDetailsIsLoading = false;
         state.FetchCustomerDetailsState.FetchCustomerDetailsIsError =
           action.payload as string | object;
+      })
+      .addCase(FetchShopperJourney.pending, (state, action) => {
+        const journey = state.FetchShopperJourneyState;
+        journey.FetchShopperJourneyRequestId = action.meta.requestId;
+        journey.FetchShopperJourneyIsLoading = true;
+        journey.FetchShopperJourneyIsError = null;
+        // A first page is a new shopper: drop the last one's visits.
+        if ((action.meta.arg.page ?? 1) === 1) {
+          journey.FetchShopperJourneyIsSuccess = false;
+          journey.FetchShopperJourneyData = emptyJourney;
+        }
+      })
+      .addCase(FetchShopperJourney.fulfilled, (state, action) => {
+        const journey = state.FetchShopperJourneyState;
+        if (action.meta.requestId !== journey.FetchShopperJourneyRequestId) {
+          return;
+        }
+        const page = action.meta.arg.page ?? 1;
+        journey.FetchShopperJourneyIsLoading = false;
+        journey.FetchShopperJourneyIsSuccess = true;
+        journey.FetchShopperJourneyPage = page;
+        journey.FetchShopperJourneyData =
+          page === 1
+            ? action.payload
+            : {
+                ...action.payload,
+                results: [
+                  ...journey.FetchShopperJourneyData.results,
+                  ...action.payload.results,
+                ],
+              };
+      })
+      .addCase(FetchShopperJourney.rejected, (state, action) => {
+        if (
+          action.meta.requestId !==
+          state.FetchShopperJourneyState.FetchShopperJourneyRequestId
+        ) {
+          return;
+        }
+        state.FetchShopperJourneyState.FetchShopperJourneyIsLoading = false;
+        state.FetchShopperJourneyState.FetchShopperJourneyIsError =
+          action.payload as string | object;
+      })
+      .addCase(FetchShopperJourneySummary.pending, (state) => {
+        const summary = state.FetchShopperJourneySummaryState;
+        summary.FetchShopperJourneySummaryIsLoading = true;
+        summary.FetchShopperJourneySummaryIsError = null;
+        summary.FetchShopperJourneySummaryData = null;
+      })
+      .addCase(FetchShopperJourneySummary.fulfilled, (state, action) => {
+        const summary = state.FetchShopperJourneySummaryState;
+        summary.FetchShopperJourneySummaryIsLoading = false;
+        summary.FetchShopperJourneySummaryData = action.payload;
+      })
+      .addCase(FetchShopperJourneySummary.rejected, (state, action) => {
+        const summary = state.FetchShopperJourneySummaryState;
+        summary.FetchShopperJourneySummaryIsLoading = false;
+        summary.FetchShopperJourneySummaryIsError = action.payload as
+          | string
+          | object;
       });
   },
 });

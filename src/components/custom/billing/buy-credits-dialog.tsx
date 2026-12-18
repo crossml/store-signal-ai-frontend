@@ -34,6 +34,7 @@ export default function BuyCreditsDialog({
   limits,
   isBuying,
   canBuy,
+  onTrial = false,
   onShopify,
   onBuy,
 }: {
@@ -47,6 +48,8 @@ export default function BuyCreditsDialog({
   isBuying: boolean;
   /** Only a store on a paid plan can buy credits (existing rule). */
   canBuy: boolean;
+  /** In the free trial: the plan is chosen but not started yet. */
+  onTrial?: boolean;
   /** The company is billed through Shopify, not Razorpay. */
   onShopify: boolean;
   onBuy: (amount: number) => void;
@@ -86,7 +89,9 @@ export default function BuyCreditsDialog({
             )}
           >
             <IconAlertTriangle className="mt-0.5 size-4 shrink-0" />
-            You can add balance on a paid plan. Choose a plan first.
+            {onTrial
+              ? "You can add balance once your plan starts. Activate it to add balance now."
+              : "You can add balance on a paid plan. Choose a plan first."}
           </div>
         )}
 

@@ -30,7 +30,7 @@ export const DEFAULT_DASHBOARD_FILTERS: DashboardFilterState = {
   channel: "",
 };
 
-const RANGE_OPTIONS = [
+export const RANGE_OPTIONS = [
   { value: "today", label: "Today" },
   { value: "7d", label: "Last 7 Days" },
   { value: "30d", label: "Last 30 Days" },
@@ -69,11 +69,14 @@ export function DashboardRangeFilter({
   filters,
   onChange,
   numberOfMonths,
+  options = RANGE_OPTIONS,
 }: {
   filters: DashboardFilterState;
   onChange: (filters: DashboardFilterState) => void;
   /** Months the custom picker shows side by side; one fits a narrow screen. */
   numberOfMonths?: 1 | 2;
+  /** The periods offered; all of them by default. */
+  options?: typeof RANGE_OPTIONS;
 }) {
   return (
     <>
@@ -88,7 +91,7 @@ export function DashboardRangeFilter({
             range: range as DashboardFilterState["range"],
           })
         }
-        options={RANGE_OPTIONS}
+        options={options}
         // A period is always applied, including the default.
         activeClassName={ACTIVE_FILTER_STYLE}
       />

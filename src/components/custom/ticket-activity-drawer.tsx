@@ -44,7 +44,7 @@ import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 
 /** How a creator value reads in the timeline: "ai" is an acronym, the rest are words. */
 const CREATED_BY_LABEL: Record<string, string> = {
-  ai: "AI",
+  ai: "AI Agent",
   agent: "an agent",
   email: "an email",
 };

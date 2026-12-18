@@ -20,23 +20,45 @@ import type { BillingPlan, PlanChoice } from "@/redux/api-slice/billing-slice";
 /** The plan highlighted as "Most popular" in the grid. */
 const POPULAR_PLAN_CODE = "pro";
 
+/** Enterprise plan code. */
+const ENTERPRISE_PLAN_CODE = "enterprise";
+
 /** Feature rows a card shows before "More Features" opens the rest. */
 const FEATURES_PREVIEW = 5;
 
-/** The biggest yearly saving across plans, e.g. 17 for "Save 17%". */
-function bestYearlySaving(plans: BillingPlan[]) {
-  const savings = plans
-    .filter((plan) => plan.yearly_price && Number(plan.monthly_price) > 0)
-    .map(
-      (plan) =>
-        1 - Number(plan.yearly_price) / (12 * Number(plan.monthly_price)),
-    );
-  const best = Math.max(0, ...savings);
-  return Math.round(best * 100);
+/** StoreSignal contact page. */
+const CONTACT_US_URL = "https://storesignal.ai/contact-us/";
+
+/** Get the monthly price, preferring the backend choice amount. */
+function getMonthlyPrice(plan: BillingPlan): number {
+  return Number(plan.choices?.monthly?.amount ?? plan.monthly_price ?? 0);
 }
 
-/** Where "Contact Us" goes for a custom-priced plan: StoreSignal's contact page. */
-const CONTACT_US_URL = "https://storesignal.ai/contact-us/";
+/** Get the yearly price, preferring the backend choice amount. */
+function getYearlyPrice(plan: BillingPlan): number {
+  return Number(plan.choices?.yearly?.amount ?? plan.yearly_price ?? 0);
+}
+
+/** Calculate the yearly saving for an individual plan. */
+function getYearlySaving(plan: BillingPlan): number {
+  const monthlyPrice = getMonthlyPrice(plan);
+  const yearlyPrice = getYearlyPrice(plan);
+
+  if (monthlyPrice <= 0 || yearlyPrice <= 0) {
+    return 0;
+  }
+
+  return Math.max(0, monthlyPrice * 12 - yearlyPrice);
+}
+
+/** Calculate the biggest yearly saving across plans. */
+function bestYearlySaving(plans: BillingPlan[]): number {
+  const savings = plans
+    .filter((plan) => getMonthlyPrice(plan) > 0 && getYearlyPrice(plan) > 0)
+    .map((plan) => 1 - getYearlyPrice(plan) / (getMonthlyPrice(plan) * 12));
+
+  return Math.round(Math.max(0, ...savings) * 100);
+}
 
 /**
  * Every plan as a card, for one billing cycle, with the Monthly / Yearly
@@ -44,6 +66,7 @@ const CONTACT_US_URL = "https://storesignal.ai/contact-us/";
  * starts come from the backend; this only draws them.
  */
 export default function PlanGrid({
+  description = "A higher plan starts today. A smaller plan starts when your current plan period ends.",
   plans,
   isLoading,
   cycle,
@@ -51,6 +74,8 @@ export default function PlanGrid({
   disabled,
   onChoose,
 }: {
+  /** The line under the heading (onboarding has its own). */
+  description?: string;
   plans: BillingPlan[];
   isLoading: boolean;
   cycle: Cycle;
@@ -59,12 +84,11 @@ export default function PlanGrid({
   disabled: boolean;
   onChoose: (plan: BillingPlan, choice: PlanChoice) => void;
 }) {
-  // One switch for every card, so the cards open and close together and stay the same height.
+  // One switch for every card, so cards expand and collapse together.
   const [expanded, setExpanded] = useState(false);
-  const saving = bestYearlySaving(plans);
+  const savingPercentage = bestYearlySaving(plans);
   const shown = plans.filter((plan) => plan.choices?.[cycle]);
-  // "Recommended" only helps a store picking its first plan; once it pays
-  // for one (either cycle), only its current card stands out.
+  // "Recommended" only helps a store picking its first plan.
   const onPaidPlan = plans.some(
     (plan) =>
       plan.choices?.monthly?.is_current || plan.choices?.yearly?.is_current,
@@ -74,54 +98,76 @@ export default function PlanGrid({
     <section
       id="plans"
       data-tour="billing-plans"
-      className="flex scroll-mt-4 flex-col gap-4"
+      className="flex scroll-mt-4 flex-col gap-6 font-sans"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+      {/* Heading and billing switch */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
           <Typography variant="h5" as="h3">
-            Plans
+            Choose Your Plan
           </Typography>
-          <Typography variant="muted">
-            A higher plan starts today. A smaller plan starts when your current
-            plan&apos;s paid period ends.
+
+          <Typography className="text-sm font-normal leading-5 text-muted-foreground">
+            {description}
           </Typography>
         </div>
+
         <Tabs
           value={cycle}
           onValueChange={(value) => onCycleChange(value as Cycle)}
         >
-          <TabsList>
-            <TabsTrigger value="monthly" className="px-3">
+          <TabsList className="h-10 rounded-xl bg-muted/70 p-1">
+            <TabsTrigger
+              value="monthly"
+              className="h-8 rounded-lg px-4 text-sm font-medium"
+            >
               Monthly
             </TabsTrigger>
-            <TabsTrigger value="yearly" className="px-3">
+
+            <TabsTrigger
+              value="yearly"
+              className="h-8 rounded-lg px-4 text-sm font-semibold"
+            >
               Yearly
-              {saving > 0 && (
-                <Badge className={cn("ml-1", BADGE_TONE_STYLES.success)}>
-                  Save {saving}%
+              {savingPercentage > 0 && (
+                <Badge
+                  className={cn(
+                    "ml-1.5 rounded-full border-0 px-2 py-0.5",
+                    "text-xs font-semibold",
+                    BADGE_TONE_STYLES.success,
+                  )}
+                >
+                  Save {savingPercentage}%
                 </Badge>
               )}
             </TabsTrigger>
           </TabsList>
         </Tabs>
       </div>
-
-      <div className="grid gap-4 pt-3 sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
+      {/* Plan cards */}
+      <div className="grid grid-cols-1 items-stretch gap-5 pt-1 sm:grid-cols-2 xl:grid-cols-4">
         {isLoading &&
           !plans.length &&
-          [0, 1, 2].map((index) => (
-            <Skeleton key={index} className="h-80 rounded-xl" />
+          [0, 1, 2, 3].map((index) => (
+            <Skeleton key={index} className="h-[530px] rounded-2xl" />
           ))}
 
         {shown.map((plan) => {
           const choice = plan.choices![cycle]!;
+
+          // Always use the backend-provided selected-cycle price.
           const price = Number(choice.amount);
           const yearly = cycle === "yearly";
-          const yearlySaving = Number(plan.monthly_price) * 12 - price;
+          const yearlySaving = getYearlySaving(plan);
+          // Enterprise keeps its original price.
+          // Only its action button changes.
+          const enterprise = plan.code === ENTERPRISE_PLAN_CODE;
+          const contactSales = enterprise || choice.action === "contact";
           const primary =
             choice.action === "upgrade" ||
             choice.action === "subscribe" ||
-            choice.action === "switch";
+            choice.action === "switch" ||
+            choice.action === "activate";
           // "Active" (renew included) and "Currently Not Available" can't be
           // clicked; a plan that stops renewing is kept from the plan card.
           const locked =
@@ -129,10 +175,10 @@ export default function PlanGrid({
             choice.action === "renew" ||
             choice.action === "unavailable";
           const popular = plan.code === POPULAR_PLAN_CODE && !onPaidPlan;
-          const custom = choice.action === "contact";
-          // Hiding a single row is not worth a button, so collapse only 2 or more.
+          const filled = onPaidPlan ? primary : popular && primary;
           const extra = plan.added_features.length - FEATURES_PREVIEW;
           const hidden = extra > 1 ? extra : 0;
+
           const rows =
             expanded || !hidden
               ? plan.added_features
@@ -141,100 +187,110 @@ export default function PlanGrid({
             <div
               key={plan.id}
               className={cn(
-                "relative flex flex-col gap-4 rounded-xl bg-card p-5 shadow-xs ring-1 ring-foreground/10",
-                popular && "ring-2 ring-primary shadow-md",
-                choice.is_current && "ring-2 ring-primary",
+                "relative flex h-full min-w-0 flex-col rounded-2xl bg-card p-5",
+                "border border-border/70 shadow-sm",
+                "transition-all duration-200",
+                "hover:-translate-y-0.5 hover:shadow-md",
+                popular &&
+                  "border-2 border-primary shadow-[0_8px_24px_rgba(124,58,237,0.10)]",
+                choice.is_current && "border-2 border-primary",
               )}
             >
+              {/* Recommended badge */}
               {popular && (
-                <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap border-transparent bg-primary px-3 text-primary-foreground shadow-sm">
+                <Badge
+                  className={cn(
+                    "absolute -top-3 left-6 z-10",
+                    "inline-flex h-6 items-center rounded-full",
+                    "bg-primary px-3 text-xs font-semibold",
+                    "text-primary-foreground shadow-sm",
+                  )}
+                >
                   Recommended
                 </Badge>
               )}
 
-              {/* Name (the plan in force says "Active" on its button) */}
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <Typography variant="h6" as="h4">
-                    {plan.name}
-                  </Typography>
-                  {plan.description && (
-                    <Typography variant="caption" as="p">
-                      {plan.description}
-                    </Typography>
-                  )}
-                </div>
-              </div>
+              {/* Plan heading and description */}
+              <div className="min-h-[64px]">
+                <h4 className="text-lg font-semibold leading-6 tracking-tight text-foreground">
+                  {plan.name}
+                </h4>
 
-              {/* Price */}
-              <div className="flex flex-col gap-1">
-                <div className="flex items-baseline gap-1">
-                  <span className="text-3xl font-semibold tracking-tight tabular-nums">
-                    {custom ? "Custom" : formatMoney(price, plan.currency)}
-                  </span>
-                  {!custom && (
-                    <span className="text-sm text-muted-foreground">
-                      / {yearly ? "year" : "month"}
-                    </span>
-                  )}
-                </div>
-                {yearly && (
-                  <Typography variant="caption" as="p" className="min-h-4">
-                    {custom
-                      ? ""
-                      : `${formatMoney(Math.round(price / 12), plan.currency)} a month${
-                          yearlySaving > 0
-                            ? `, you save ${formatMoney(yearlySaving, plan.currency)}`
-                            : ""
-                        }`}
+                {plan.description && (
+                  <Typography className="mt-1.5 text-sm font-normal leading-5 text-muted-foreground">
+                    {plan.description}
                   </Typography>
                 )}
               </div>
 
-              {/* What you get: the lower plan's features, plus what the backend says is new */}
-              <div className="flex flex-col gap-2 border-t pt-3">
+              {/* Pricing */}
+              <div className="mt-2 min-h-[46px]">
+                {enterprise ? (
+                  <Typography className="text-[40px] font-bold leading-[46px] tracking-tight text-foreground tabular-nums">
+                    Custom
+                  </Typography>
+                ) : (
+                  <>
+                    {/* Main price: always the actual selected-cycle price */}
+                    <div className="flex flex-wrap items-baseline gap-1.5">
+                      <span className="text-[40px] font-bold leading-[46px] tracking-tight text-foreground tabular-nums">
+                        {formatMoney(price, plan.currency)}
+                      </span>
+
+                      <span className="text-sm font-normal text-muted-foreground">
+                        / {yearly ? "year" : "month"}
+                      </span>
+                    </div>
+                  </>
+                )}
+              </div>
+              {/* Features */}
+              <div className="mt-3 flex flex-1 flex-col border-t border-border/70 pt-5">
                 {plan.previous_plan && (
-                  <Typography
-                    variant="caption"
-                    as="p"
-                    className="font-medium text-muted-foreground"
-                  >
-                    All {plan.previous_plan} Features, Plus:
-                  </Typography>
+                  <p className="mb-3 text-sm font-semibold leading-5 text-primary">
+                    Everything in {plan.previous_plan}
+                  </p>
                 )}
-                <ul className="flex flex-col gap-2 text-sm">
+                <ul className="flex flex-col gap-3">
                   {rows.map((row) => (
                     <li
                       key={row.key}
-                      className="flex items-start justify-between gap-3"
+                      className="grid grid-cols-[16px_minmax(0,1fr)] items-start gap-x-2.5"
                     >
-                      <span className="min-w-0">{row.name}</span>
-                      {row.value ? (
-                        <span className="max-w-[55%] text-right font-medium">
-                          {row.value}
-                        </span>
-                      ) : (
-                        <IconCheck
-                          aria-label="Included"
-                          className="mt-0.5 size-4 shrink-0 text-primary"
-                        />
-                      )}
+                      <IconCheck
+                        aria-label="Included"
+                        className="mt-1 size-4 shrink-0 text-primary"
+                        stroke={2}
+                      />
+
+                      <span className="min-w-0 break-words text-left text-sm font-normal leading-5 text-foreground">
+                        {row.name}
+
+                        {row.value && (
+                          <>
+                            {": "}
+                            <span className="font-normal">{row.value}</span>
+                          </>
+                        )}
+                      </span>
                     </li>
                   ))}
                 </ul>
+
+                {/* More features */}
                 {hidden > 0 && (
                   <Button
                     variant="link"
                     size="xs"
                     aria-expanded={expanded}
-                    className="self-start px-0"
+                    className="mt-5 h-auto self-start p-0 text-sm font-medium text-primary hover:text-primary/80"
                     onClick={() => setExpanded((open) => !open)}
                   >
-                    {expanded ? "Show Less" : `+${hidden} More Features`}
+                    {expanded ? "Show Less" : "View all features"}
+
                     <IconChevronDown
-                      data-icon="inline-end"
                       className={cn(
-                        "transition-transform",
+                        "ml-1 size-3.5 transition-transform duration-200",
                         expanded && "rotate-180",
                       )}
                     />
@@ -242,25 +298,37 @@ export default function PlanGrid({
                 )}
               </div>
 
-              {/* Action */}
-              <div className="mt-auto flex flex-col">
-                {custom ? (
-                  <Button variant="outline" asChild>
+              {/* Plan action */}
+              <div className="mt-5">
+                {contactSales ? (
+                  <Button
+                    variant="outline"
+                    className="h-12 w-full rounded-xl border border-foreground/70 text-sm font-semibold text-foreground hover:bg-muted"
+                    asChild
+                  >
                     <a
                       href={CONTACT_US_URL}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Contact Us
+                      Contact Sales
                     </a>
                   </Button>
                 ) : (
                   <Button
-                    variant={primary ? "default" : "outline"}
+                    variant={filled ? "default" : "outline"}
+                    className={cn(
+                      "h-12 w-full rounded-xl border text-sm font-semibold",
+                      filled
+                        ? "border-primary shadow-sm"
+                        : "border-primary text-primary hover:bg-primary/5 hover:text-primary",
+                    )}
                     disabled={disabled || locked}
                     onClick={() => onChoose(plan, choice)}
                   >
-                    {actionLabel(choice.action)}
+                    {choice.free_trial && choice.trial_days > 0
+                      ? "Start Free Trial"
+                      : actionLabel(choice.action, plan.name)}
                   </Button>
                 )}
               </div>

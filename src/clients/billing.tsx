@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 
 import {
@@ -36,6 +37,7 @@ import {
   type CheckoutRequest,
   type CheckoutResult,
 } from "@/redux/api-slice/billing-slice";
+import { GetStores } from "@/redux/api-slice/stores-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 
 // Re-read billing this long after an unconfirmed payment (ms), so a webhook
@@ -83,15 +85,22 @@ function readUnconfirmed(): CheckoutResult | null {
 /**
  * Plans & Billing: the current plan, every plan to move to (with what each
  * change does), extra credits and past payments. Owner only.
+ *
+ * With `onboarding`, it is the "Choose Your Plan" onboarding step (SA-608):
+ * only the plans, and once a plan is approved (the free trial starts) the
+ * session is refreshed so onboarding moves on.
  */
 export default function Billing({
   title,
   description,
+  onboarding = false,
 }: {
   title: string;
   description: string;
+  onboarding?: boolean;
 }) {
   const dispatch = useAppDispatch();
+  const { update } = useSession();
   const credits = useAppSelector(
     (state) =>
       state.GetAIUsageReducer.FetchCreditStatusState.FetchCreditStatusData,
@@ -130,6 +139,27 @@ export default function Billing({
     refresh();
     dispatch(fetchTopUpPacks());
   }, [dispatch, refresh]);
+
+  // Onboarding: the store connected a moment ago may not be in the store
+  // list yet; loading it lets the store switcher pick it.
+  useEffect(() => {
+    if (onboarding && !storeCode) dispatch(GetStores({}));
+  }, [dispatch, onboarding, storeCode]);
+
+  /** A plan was approved: in onboarding, the session moves to the next step. */
+  const planApproved = useCallback(() => {
+    if (onboarding) update();
+  }, [onboarding, update]);
+
+  // Onboarding: the plan may have been approved elsewhere (a webhook, another
+  // tab), so a store that already has a plan moves on too (once).
+  const hasPlan = Boolean(credits?.plan);
+  const movedOn = useRef(false);
+  useEffect(() => {
+    if (!hasPlan || movedOn.current) return;
+    movedOn.current = true;
+    planApproved();
+  }, [hasPlan, planApproved]);
 
   /**
    * Send a remembered approval to the backend again; quietly keeps it for
@@ -178,6 +208,12 @@ export default function Billing({
           toast.success("Approved on Shopify.", {
             description: `${name} is active now.`,
           });
+          planApproved();
+        } else if (result === "trial" && starts_on) {
+          toast.success("Your free trial is on.", {
+            description: `${name} starts on ${formatDate(starts_on)}. Shopify bills nothing before then.`,
+          });
+          planApproved();
         } else if (result === "scheduled" && starts_on) {
           toast.success("Approved on Shopify.", {
             description: `${name} starts on ${formatDate(starts_on)}. Until then you keep your current plan.`,
@@ -200,7 +236,7 @@ export default function Billing({
         }),
       )
       .finally(refresh);
-  }, [dispatch, refresh]);
+  }, [dispatch, refresh, planApproved]);
 
   const currentCycle =
     credits?.plan && !credits.is_free ? credits.billing_cycle : null;
@@ -257,6 +293,9 @@ export default function Billing({
         });
       } else {
         toast.success(verified.message);
+        if (verified.result === "paid" || verified.result === "trial") {
+          planApproved();
+        }
       }
     } catch (error) {
       const message =
@@ -321,6 +360,21 @@ export default function Billing({
     });
   };
 
+  /** Activate Now: the trial's own plan, started and charged today. */
+  const trialCycle = (
+    credits?.is_trial ? credits.billing_cycle : null
+  ) as Cycle | null;
+  const trialChoice = trialCycle ? currentPlan?.choices?.[trialCycle] : null;
+  const activateNow =
+    currentPlan && trialCycle && trialChoice?.action === "activate"
+      ? () =>
+          setTarget({
+            plan: currentPlan,
+            cycle: trialCycle,
+            choice: trialChoice,
+          })
+      : undefined;
+
   const scheduled = overview?.scheduled_change;
   const autoRenew = overview?.auto_renew;
   const currentName = onPaidPlan ? (credits?.plan?.name ?? null) : null;
@@ -332,33 +386,47 @@ export default function Billing({
 
   return (
     <div className="flex flex-col gap-6 p-4">
-      <PageHeading
-        title={title}
-        description={description}
-        action={
-          FetchBillingOverviewState.FetchBillingOverviewIsLoading && (
-            <Spinner className="size-4" />
-          )
-        }
-      />
+      {/* Onboarding already names the step: the plans say the rest. */}
+      {!onboarding && (
+        <PageHeading
+          title={title}
+          description={description}
+          action={
+            FetchBillingOverviewState.FetchBillingOverviewIsLoading && (
+              <Spinner className="size-4" />
+            )
+          }
+        />
+      )}
 
-      <div className="grid gap-4 desktop:grid-cols-3">
-        <CurrentPlanCard
-          credits={credits}
-          overview={overview}
-          busy={busy !== null}
-          onTurnOff={() => setConfirm(true)}
-          canKeep={canKeep}
-          onKeepPlan={keepCurrentPlan}
-        />
-        <CreditsCard
-          credits={credits}
-          canBuy={enabled}
-          onBuyCredits={() => setPacksOpen(true)}
-        />
-      </div>
+      {/* Onboarding shows only the plans: there is no plan to show yet. */}
+      {!onboarding && (
+        <div className="grid gap-4 desktop:grid-cols-3">
+          <CurrentPlanCard
+            credits={credits}
+            overview={overview}
+            busy={busy !== null}
+            onTurnOff={() => setConfirm(true)}
+            canKeep={canKeep}
+            onKeepPlan={keepCurrentPlan}
+            onActivate={activateNow}
+          />
+          <CreditsCard
+            credits={credits}
+            canBuy={enabled}
+            onBuyCredits={() => setPacksOpen(true)}
+          />
+        </div>
+      )}
 
       <PlanGrid
+        description={
+          onboarding
+            ? description
+            : credits?.is_trial
+              ? "A plan you pick now starts when your free trial ends."
+              : undefined
+        }
         plans={plans}
         isLoading={FetchBillingPlansState.FetchBillingPlansIsLoading}
         cycle={cycle}
@@ -389,6 +457,7 @@ export default function Billing({
         limits={overview?.top_up}
         isBuying={busy === "top_up"}
         canBuy={onPaidPlan}
+        onTrial={Boolean(credits?.is_trial)}
         onShopify={onShopify}
         onBuy={(amount) => pay({ purpose: "top_up", amount }, "top_up")}
       />
@@ -399,6 +468,7 @@ export default function Billing({
         planName={autoRenew?.plan.name ?? credits?.plan?.name ?? "Current"}
         cancel={overview?.cancel ?? null}
         scheduledName={scheduled?.can_cancel ? scheduled.plan.name : undefined}
+        onTrial={Boolean(credits?.is_trial)}
         onClose={() => {
           setConfirm(false);
           refresh();

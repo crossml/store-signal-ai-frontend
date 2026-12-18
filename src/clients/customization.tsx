@@ -22,13 +22,7 @@ import {
   type WidgetQuickLink,
 } from "@/redux/api-slice/customization-slice";
 import { darken, getReadableText, mix, normalizeHex } from "@/lib/color";
-import { LAUNCHER_ICON_TYPES } from "@/lib/config";
 import { isValidUrl, normalizeUrl } from "@/lib/url";
-import { richTextLength, trimRichText } from "@/lib/rich-text";
-import {
-  AI_DESCRIPTION_LIMITS,
-  AI_TITLE_LIMITS,
-} from "@/components/custom/customization-ai-info";
 import {
   applyServerFieldErrors,
   formikErrorsFromZod,
@@ -37,7 +31,6 @@ import {
 import CustomizationTheme from "@/components/custom/customization-theme";
 import CustomizationActionButtons from "@/components/custom/customization-action-buttons";
 import CustomizationBranding from "@/components/custom/customization-branding";
-import CustomizationAiInfo from "@/components/custom/customization-ai-info";
 import CustomizationChatSuggestions from "@/components/custom/customization-chat-suggestions";
 import CustomizationQuickLinks from "@/components/custom/customization-quick-links";
 import CustomizationLauncher, {
@@ -70,8 +63,6 @@ const toTextRows = (texts: string[] = []) => (texts.length ? [...texts] : [""]);
 type CustomizationFormValues = {
   welcome_message: string;
   greeting_message: string;
-  ai_disclaimer_title: string;
-  ai_disclaimer_description: string;
   quick_links: { name: string; url: string }[];
   quick_actions: ActionButton[];
   launcher_texts: string[];
@@ -85,34 +76,6 @@ const customizationValidationSchema = z
       .string()
       .trim()
       .min(1, "Please enter a greeting message before saving."),
-    ai_disclaimer_title: z
-      .string()
-      .trim()
-      .min(1, "Title is required.")
-      .min(
-        AI_TITLE_LIMITS.min,
-        `Title must be at least ${AI_TITLE_LIMITS.min} characters.`,
-      )
-      .max(
-        AI_TITLE_LIMITS.max,
-        `Title must be at most ${AI_TITLE_LIMITS.max} characters.`,
-      ),
-    ai_disclaimer_description: z.string().superRefine((html, ctx) => {
-      const length = richTextLength(html);
-      if (length === 0) {
-        ctx.addIssue({ code: "custom", message: "Description is required." });
-      } else if (length < AI_DESCRIPTION_LIMITS.min) {
-        ctx.addIssue({
-          code: "custom",
-          message: `Description must be at least ${AI_DESCRIPTION_LIMITS.min} characters.`,
-        });
-      } else if (length > AI_DESCRIPTION_LIMITS.max) {
-        ctx.addIssue({
-          code: "custom",
-          message: `Description must be at most ${AI_DESCRIPTION_LIMITS.max} characters.`,
-        });
-      }
-    }),
     quick_links: z.array(
       z.object({
         name: z.string(),
@@ -228,9 +191,6 @@ export default function Customization() {
   );
   const [launcherMobileDisplay, setLauncherMobileDisplay] =
     useState<DisplayStyle>(DEFAULT_LAUNCHER_DISPLAY);
-  const [launcherIconUrl, setLauncherIconUrl] = useState<string | null>(null);
-  const [launcherIconFile, setLauncherIconFile] = useState<File | null>(null);
-  const launcherIconObjectUrlRef = useRef<string | null>(null);
   const [thinkingDisplay, setThinkingDisplay] = useState<DisplayStyle>(
     DEFAULT_THINKING_DISPLAY,
   );
@@ -239,6 +199,7 @@ export default function Customization() {
   const [quickLinks, setQuickLinks] = useState<QuickLinkItem[]>([]);
   const [aiDisclaimer, setAiDisclaimer] = useState<AiDisclaimer | null>(null);
   const [chatSuggestionsEnabled, setChatSuggestionsEnabled] = useState(true);
+  const [hesitationEnabled, setHesitationEnabled] = useState(true);
   const [hasQuickActionError, setHasQuickActionError] = useState(false);
   const [hasQuickActionChanges, setHasQuickActionChanges] = useState(false);
 
@@ -246,8 +207,6 @@ export default function Customization() {
     initialValues: {
       welcome_message: DEFAULT_WELCOME,
       greeting_message: DEFAULT_GREETING,
-      ai_disclaimer_title: "",
-      ai_disclaimer_description: "",
       quick_links: [],
       quick_actions: [],
       launcher_texts: toTextRows(),
@@ -296,13 +255,10 @@ export default function Customization() {
         tertiary_color: tertiaryColor,
         welcome_message: values.welcome_message,
         greeting_message: values.greeting_message.trim(),
-        ai_disclaimer_title: values.ai_disclaimer_title.trim(),
-        ai_disclaimer_description: trimRichText(
-          values.ai_disclaimer_description,
-        ),
         quick_actions: quickActions,
         quick_links: quickLinksPayload,
         is_chat_suggestions_enabled: chatSuggestionsEnabled,
+        is_hesitation_help_enabled: hesitationEnabled,
         launcher_position: launcherPosition,
         launcher_display: launcherDisplay,
         launcher_mobile_display: launcherMobileDisplay,
@@ -316,20 +272,18 @@ export default function Customization() {
       };
       // A removed image is cleared; a kept one is left out of the request.
       if (!logoUrl) payload.logo = null;
-      if (!launcherIconUrl) payload.launcher_icon = null;
 
       setSavingAll(true);
       formik.setErrors({});
       setQuickLinkRowErrors([]);
       try {
         let result;
-        if (logoFile || launcherIconFile) {
+        if (logoFile) {
           result = await dispatch(
             UpdateWidgetCustomizationWithImage({
               storeId,
               payload,
               logoFile,
-              launcherIconFile,
             }),
           );
         } else {
@@ -381,13 +335,12 @@ export default function Customization() {
     launcherDisplay,
     launcherMobileDisplay,
     launcherTexts: formik.values.launcher_texts,
-    launcherIconUrl,
     thinkingDisplay,
     thinkingTexts: formik.values.thinking_texts,
     actionButtons,
     quickLinks,
-    aiDisclaimer,
     chatSuggestionsEnabled,
+    hesitationEnabled,
   });
   // `populate` clears it; it is taken again once the loaded values render.
   const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
@@ -424,18 +377,9 @@ export default function Customization() {
     }
   };
 
-  const revokeLauncherIconObjectUrl = () => {
-    if (launcherIconObjectUrlRef.current) {
-      URL.revokeObjectURL(launcherIconObjectUrlRef.current);
-      launcherIconObjectUrlRef.current = null;
-    }
-  };
-
   const populate = (data: WidgetCustomizationDataResponse | null) => {
     revokeLogoObjectUrl();
     setLogoFile(null);
-    revokeLauncherIconObjectUrl();
-    setLauncherIconFile(null);
     setSavedSnapshot(null);
 
     if (!data) {
@@ -448,17 +392,15 @@ export default function Customization() {
       setLauncherPosition(DEFAULT_LAUNCHER_POSITION);
       setLauncherDisplay(DEFAULT_LAUNCHER_DISPLAY);
       setLauncherMobileDisplay(DEFAULT_LAUNCHER_DISPLAY);
-      setLauncherIconUrl(null);
       setThinkingDisplay(DEFAULT_THINKING_DISPLAY);
       setActionButtons([]);
       setQuickLinks([]);
       setAiDisclaimer(null);
       setChatSuggestionsEnabled(true);
+      setHesitationEnabled(true);
       formik.setValues({
         welcome_message: DEFAULT_WELCOME,
         greeting_message: DEFAULT_GREETING,
-        ai_disclaimer_title: "",
-        ai_disclaimer_description: "",
         quick_links: [],
         quick_actions: [],
         launcher_texts: toTextRows(),
@@ -494,7 +436,6 @@ export default function Customization() {
     setLauncherMobileDisplay(
       data.launcher_mobile_display ?? DEFAULT_LAUNCHER_DISPLAY,
     );
-    setLauncherIconUrl(data.launcher_icon?.trim() ? data.launcher_icon : null);
     setThinkingDisplay(data.thinking_display ?? DEFAULT_THINKING_DISPLAY);
     setActionButtons(nextActionButtons);
     setQuickLinks(nextQuickLinks);
@@ -507,11 +448,10 @@ export default function Customization() {
         : null,
     );
     setChatSuggestionsEnabled(data.is_chat_suggestions_enabled ?? true);
+    setHesitationEnabled(data.is_hesitation_help_enabled ?? true);
     formik.setValues({
       welcome_message: nextWelcome,
       greeting_message: nextGreeting,
-      ai_disclaimer_title: data.ai_disclaimer_title ?? "",
-      ai_disclaimer_description: data.ai_disclaimer_description ?? "",
       quick_actions: nextActionButtons,
       quick_links: nextQuickLinks.map((link) => ({
         name: link.label,
@@ -542,7 +482,6 @@ export default function Customization() {
   useEffect(
     () => () => {
       revokeLogoObjectUrl();
-      revokeLauncherIconObjectUrl();
     },
     [],
   );
@@ -582,24 +521,6 @@ export default function Customization() {
     setGreetingMessage(value);
     formik.setFieldValue("greeting_message", value, false);
     clearFieldError("greeting_message");
-  };
-
-  const handleAiDisclaimerChange = (value: AiDisclaimer | null) => {
-    setAiDisclaimer(value);
-    formik.setFieldValue("ai_disclaimer_title", value?.title ?? "", false);
-    formik.setFieldValue(
-      "ai_disclaimer_description",
-      value?.description ?? "",
-      false,
-    );
-    // Clear only the field that changed; one setErrors call so the second
-    // clear doesn't restore the first from a stale copy of the errors.
-    const next = { ...formik.errors } as Record<string, unknown>;
-    if (value?.title !== aiDisclaimer?.title) delete next.ai_disclaimer_title;
-    if (value?.description !== aiDisclaimer?.description) {
-      delete next.ai_disclaimer_description;
-    }
-    formik.setErrors(next);
   };
 
   const updateQuickLink = (index: number, patch: Partial<QuickLinkItem>) => {
@@ -703,41 +624,6 @@ export default function Customization() {
     setLogoUrl(null);
   };
 
-  const handleLauncherIconUpload = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-
-    if (!LAUNCHER_ICON_TYPES.includes(file.type)) {
-      toast.error("Invalid file", {
-        description: "Please upload a valid image (PNG, JPG, SVG, WEBP).",
-      });
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error("Image too large", {
-        description: "Please upload an image smaller than 2MB.",
-      });
-      return;
-    }
-
-    revokeLauncherIconObjectUrl();
-    const objectUrl = URL.createObjectURL(file);
-    launcherIconObjectUrlRef.current = objectUrl;
-    setLauncherIconFile(file);
-    setLauncherIconUrl(objectUrl);
-    clearFieldError("launcher_icon");
-  };
-
-  const removeLauncherIcon = () => {
-    revokeLauncherIconObjectUrl();
-    setLauncherIconFile(null);
-    setLauncherIconUrl(null);
-    clearFieldError("launcher_icon");
-  };
-
   const handleLauncherTextsChange = (texts: string[]) => {
     formik.setFieldValue("launcher_texts", texts, false);
     const error = textListError(texts, "button", LAUNCHER_TEXT_LIMITS.max);
@@ -822,6 +708,8 @@ export default function Customization() {
         <CustomizationChatSuggestions
           enabled={chatSuggestionsEnabled}
           onChange={setChatSuggestionsEnabled}
+          hesitationEnabled={hesitationEnabled}
+          onHesitationChange={setHesitationEnabled}
           primaryColor={themeColor}
         />
         <CustomizationLauncher
@@ -830,7 +718,7 @@ export default function Customization() {
           display={launcherDisplay}
           mobileDisplay={launcherMobileDisplay}
           texts={formik.values.launcher_texts}
-          iconUrl={launcherIconUrl}
+          iconUrl={logoUrl}
           themeColor={themeColor}
           onPositionChange={(value) => {
             setLauncherPosition(value);
@@ -845,8 +733,6 @@ export default function Customization() {
             clearFieldError("launcher_mobile_display");
           }}
           onTextsChange={handleLauncherTextsChange}
-          onIconUpload={handleLauncherIconUpload}
-          onRemoveIcon={removeLauncherIcon}
         />
         <CustomizationThinking
           fieldErrors={fieldErrors}
@@ -857,11 +743,6 @@ export default function Customization() {
             clearFieldError("thinking_display");
           }}
           onTextsChange={handleThinkingTextsChange}
-        />
-        <CustomizationAiInfo
-          value={aiDisclaimer}
-          onChange={handleAiDisclaimerChange}
-          fieldErrors={fieldErrors}
         />
 
         <div className="flex justify-start border-t border-border py-3">

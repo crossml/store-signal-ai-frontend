@@ -34,9 +34,10 @@ export function pathOf(url: string) {
 }
 
 /**
- * The portal tour: four everyday jobs, each shown on the page where it is
+ * The portal tour: five everyday jobs, each shown on the page where it is
  * done — the tour opens it. Ordered for a new user: the plan that pays for
- * AI replies, what the AI answers from, then chats and tickets. A job is
+ * AI replies, what the AI answers from, then chats and tickets, and the SLA
+ * targets those tickets are held to. A job is
  * left out when the role can't open its page, or its button isn't there
  * (no permission to create tickets, say), or the store's plan closes it: a
  * paused store keeps only billing, and live chat needs its plan feature.
@@ -53,6 +54,8 @@ export function buildPortalTourSteps(
   const support = navItem("/support");
   const helpdesk = navItem("helpdesk");
   const knowledge = navItem("/knowledge");
+  // Settings is the owner's and managers' (the setup permission).
+  const settings = navItem("settings");
   // Billing is the store owner's alone.
   const billing = navItem("settings") && can(user, undefined);
 
@@ -116,6 +119,17 @@ export function buildPortalTourSteps(
       },
       optional: true,
       path: helpdesk.url,
+    });
+  }
+  if (settings && !paused && plan?.plan_features?.sla_policies !== false) {
+    jobs.push({
+      id: "sla-policies",
+      title: "Set SLA policies",
+      body: "SLAs set how quickly your team must reply to and resolve tickets. The Helpdesk then tracks each ticket's deadlines and flags the ones that are missed.",
+      tips: ["“Add SLA Policy” sets reply and resolution targets for a tag."],
+      targets: ["sla-add"],
+      optional: true,
+      path: "/settings/sla",
     });
   }
 

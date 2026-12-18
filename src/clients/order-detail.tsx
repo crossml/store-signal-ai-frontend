@@ -278,7 +278,7 @@ function ActivityPanel({ profile }: { profile: OrderProfile }) {
           options={[
             { value: "all", label: "All" },
             { value: "store", label: platformName(profile.platform) },
-            { value: "help_desk", label: "Help Desk" },
+            { value: "help_desk", label: "Helpdesk" },
           ]}
           value={tab}
           onChange={setTab}
@@ -358,7 +358,7 @@ function CustomerPanel({
               ? plural(customer.usual_gap_days, "day")
               : "—"}
           </Row>
-          <Row label="Help Desk">
+          <Row label="Helpdesk">
             {customer.open_tickets ? `${customer.open_tickets} Open` : "—"}
           </Row>
         </div>

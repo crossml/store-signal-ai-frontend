@@ -60,6 +60,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ticketRef } from "@/components/custom/ticket-priority-bar";
 import { useNow } from "@/hooks/use-now";
 import { capitalizeText } from "@/lib/helpers";
+import { formatCountdown, slaDueLabel } from "@/lib/sla";
 import {
   CHANNEL_META,
   DEFAULT_TICKET_LANGUAGE,
@@ -329,7 +330,7 @@ type SlaRow = {
   label: string;
   value: string;
   eventAt: string | null;
-  tone: "primary" | "warning" | "success" | "danger";
+  tone: "success" | "danger";
   fraction: number;
   caption: string;
 };
@@ -374,24 +375,15 @@ function slaRows(sla: SupportTicketSla, now: number): SlaRow[] {
       }
 
       const remaining = due - now;
-      const overdue = remaining < 0 || Boolean(target.breached_at);
+      // Only overdue rows are shown; "Due in" comes from `slaDueLabel`.
+      if (remaining >= 0 && !target.breached_at) return null;
       return {
         key,
         label: SLA_LABELS[key],
-        eventAt: target.breached_at || (overdue ? target.due_at : null),
-        value: overdue
-          ? `Overdue by ${formatSpan(Math.abs(remaining) / 60000, true)}`
-          : `Due in ${formatSpan(remaining / 60000, true)}`,
-        tone: overdue
-          ? "danger"
-          : target.status === "due_soon"
-            ? "warning"
-            : "primary",
-        fraction: overdue
-          ? 1
-          : span
-            ? Math.min(1, Math.max(0.02, (now - start) / span))
-            : 0,
+        eventAt: target.breached_at || target.due_at,
+        value: `Overdue by ${formatCountdown(Math.abs(remaining))}`,
+        tone: "danger",
+        fraction: 1,
         caption: [
           targetLabel,
           `started ${formatTicketTime(new Date(start).toISOString())}`,
@@ -444,7 +436,7 @@ function TagsSection({
         {ticket.tags.map((tag) => (
           <span
             key={tag.id}
-            className="inline-flex max-w-full items-center gap-1 rounded-full bg-sky-100 px-3 py-1 text-sm text-sky-800 dark:bg-sky-500/15 dark:text-sky-300"
+            className="inline-flex max-w-full items-center gap-1 rounded-md bg-sky-100 px-3 py-1 text-sm text-sky-800 dark:bg-sky-500/15 dark:text-sky-300"
           >
             <span className="truncate">{tag.name}</span>
             {removable && tag.id ? (
@@ -993,12 +985,12 @@ function TicketTab(props: TicketDetailsProps) {
     ticket.created_by?.name ||
     ticket.created_by?.email ||
     (ticket.created_by_type === "ai"
-      ? "AI"
+      ? "AI Agent"
       : ticket.created_by_type
         ? capitalizeText(ticket.created_by_type)
         : null);
   const phone = useContext(PhoneLayout);
-  const now = useNow();
+  const now = useNow(1000);
   const valueClass = phone ? phoneValueClass : ticketControlClass;
 
   const statusRow = (
@@ -1007,7 +999,7 @@ function TicketTab(props: TicketDetailsProps) {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className={cn(valueClass, status.text, phone && "font-medium")}
+            className={cn(valueClass, phone && "font-medium")}
           >
             {status.label}
             {ticket.status === "reopen" && (ticket.reopen_count ?? 0) > 0
@@ -1109,15 +1101,18 @@ function TicketTab(props: TicketDetailsProps) {
   );
 
   const latestBreach = latestBreachedSlaRow(ticket.sla, now);
+  const dueLabel = latestBreach ? null : slaDueLabel(ticket.sla, now);
   const slaRow = (
     <FieldRow label="SLA" className={insetRow}>
       <span
         className={cn(
           plainValueClass,
-          latestBreach ? "font-medium text-red-600" : "text-muted-foreground",
+          latestBreach
+            ? "font-medium text-red-600"
+            : !dueLabel && "text-muted-foreground",
         )}
       >
-        {latestBreach ? `${latestBreach.value}` : "—"}
+        {latestBreach ? `${latestBreach.value}` : (dueLabel ?? "—")}
       </span>
     </FieldRow>
   );
@@ -1126,11 +1121,7 @@ function TicketTab(props: TicketDetailsProps) {
     <FieldRow label="Sentiment" className={insetRow}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild disabled={isClosed}>
-          <button
-            type="button"
-            className={cn(valueClass, SENTIMENT_META[sentiment].text)}
-            disabled={isClosed}
-          >
+          <button type="button" className={valueClass} disabled={isClosed}>
             {capitalizeText(sentiment)}
             <MenuChevron hidden={isClosed} />
           </button>
@@ -1446,7 +1437,7 @@ function CustomerTab({
         title="Other Tickets"
         aside={
           otherOpen > 0 ? (
-            <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
+            <span className="rounded-md bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
               {otherOpen} Open
             </span>
           ) : null
@@ -1520,9 +1511,14 @@ function ActivityPill({ status }: { status: string }) {
 }
 
 const CREATED_BY_LABEL: Record<string, string> = {
-  ai: "AI",
+  ai: "AI Agent",
   agent: "Agent",
   email: "Email",
+};
+
+// Who changed a status when no person did: the audit record's source.
+const STATUS_SOURCE_LABEL: Record<string, string> = {
+  auto_close: "Auto-close",
 };
 
 function ActivityTab({
@@ -1547,7 +1543,9 @@ function ActivityTab({
           item.actor ??
           (item.type === "created" && item.to_value
             ? (CREATED_BY_LABEL[item.to_value] ?? capitalizeText(item.to_value))
-            : null);
+            : item.type === "status_changed" && item.source
+              ? (STATUS_SOURCE_LABEL[item.source] ?? null)
+              : null);
         const icon =
           item.type === "created" ? (
             <IconPlus className="size-3.5 text-primary" />
@@ -1675,7 +1673,7 @@ function PanelTabs({
               ) : null}
               {tab.label}
               {tab.value === "activity" && props.activity.length > 0 ? (
-                <span className="rounded-full bg-primary/10 px-1.5 text-xs font-semibold text-primary">
+                <span className="rounded-md bg-primary/10 px-1.5 text-xs font-semibold text-primary">
                   {props.activity.length}
                 </span>
               ) : null}

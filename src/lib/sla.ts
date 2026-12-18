@@ -81,9 +81,9 @@ export function toMinutes(value: string, unit: SlaUnit): number | null {
 
 // --- Showing a ticket's SLA ---------------------------------------------
 //
-// A ticket shows its SLA only when it has been missed: one overdue target, the
-// one that went overdue first. A ticket that is on track, due soon or already
-// met shows nothing.
+// A ticket shows its SLA as "Overdue" once a target has been missed: the one
+// that went overdue first. Until then it shows "Due in" for the open target
+// due soonest. A ticket with no SLA, or with every target met, shows nothing.
 
 export type SlaTargetKey = "first_reply" | "every_reply" | "resolution";
 
@@ -157,4 +157,29 @@ export function slaNearestBreach(
 /** "Overdue 5m": the one thing a ticket says about its SLA. */
 export function slaBreachLabel(breach: SlaBreach): string {
   return `Overdue ${formatCountdown(breach.overdueMs)}`;
+}
+
+/**
+ * "Due in 5m" for the open target due soonest, or null when none is still
+ * ahead of its deadline: the other side of `slaNearestBreach`.
+ *
+ * @param sla - The ticket's SLA block, if it has one.
+ * @param now - The time to judge by, in epoch milliseconds.
+ */
+export function slaDueLabel(
+  sla: SupportTicketSla | null | undefined,
+  now: number,
+): string | null {
+  if (!sla) return null;
+
+  let soonest: number | null = null;
+  for (const key of SLA_TARGET_KEYS) {
+    const target = sla[key];
+    if (!target.due_at || target.completed_at || target.breached_at) continue;
+
+    const dueMs = new Date(target.due_at).getTime() - now;
+    if (dueMs <= 0) continue;
+    if (soonest === null || dueMs < soonest) soonest = dueMs;
+  }
+  return soonest === null ? null : `Due in ${formatCountdown(soonest)}`;
 }

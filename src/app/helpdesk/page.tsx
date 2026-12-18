@@ -11,7 +11,7 @@ import HelpDesk from "@/clients/helpdesk";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Help Desk",
+  title: "Helpdesk",
 };
 
 export default function Page() {

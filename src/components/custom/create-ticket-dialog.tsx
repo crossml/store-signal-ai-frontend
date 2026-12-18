@@ -588,8 +588,8 @@ export function CreateTicketDialog({
           <DialogTitle>Create Ticket</DialogTitle>
           <DialogDescription>
             {onDraft
-              ? "Raise a help desk ticket from this conversation. It lands in the open queue."
-              : "Raise a help desk ticket on a customer's behalf. It lands in the open queue."}
+              ? "Raise a helpdesk ticket from this conversation. It lands in the open queue."
+              : "Raise a helpdesk ticket on a customer's behalf. It lands in the open queue."}
           </DialogDescription>
         </DialogHeader>
 

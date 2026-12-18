@@ -98,6 +98,10 @@ export type CreditStatus = {
   end_date: string | null;
   /** ISO code of the plan currency ("INR", "USD"); one credit is one unit. */
   currency: string;
+  /** In the free trial of the plan chosen at onboarding. */
+  is_trial: boolean;
+  /** The day the trial ends and the plan is first charged. */
+  trial_ends_on: string | null;
 };
 
 /** Credits charged over the selected range. */

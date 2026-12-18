@@ -50,13 +50,15 @@ export const PAYMENT_STATUS: Record<
  * renews or not ("Keep <plan>" on the plan card renews it), and moving to
  * yearly on the same plan is an upgrade.
  */
-export function actionLabel(action: PlanAction) {
+export function actionLabel(action: PlanAction, planName?: string) {
   switch (action) {
     case "current":
     case "renew":
       return "Active";
     case "subscribe":
-      return "Choose Plan";
+      return planName ? `Choose ${planName}` : "Choose Plan";
+    case "activate":
+      return "Activate Now";
     case "upgrade":
     case "switch":
       return "Upgrade";

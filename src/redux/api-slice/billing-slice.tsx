@@ -14,6 +14,7 @@ export type PlanAction =
   | "downgrade"
   | "switch"
   | "renew"
+  | "activate"
   | "contact"
   | "unavailable";
 
@@ -40,6 +41,12 @@ export type PlanChoice = {
   barriers: PlanBarrier[];
   /** What stops being available on this plan (nothing is deleted). */
   warnings: string[];
+  /** Buying it starts, or goes on with, the free trial: nothing is charged before `starts_on`. */
+  free_trial: boolean;
+  /** The free days a first plan comes with (0 when there is no new trial). */
+  trial_days: number;
+  /** The balance those free days give (0 when there is no new trial). */
+  trial_credits: number | string;
 };
 
 /** Something over a plan's limit, which the owner fixes before switching. */
@@ -157,7 +164,6 @@ export type BillingOverview = {
     plan: PlanRef;
     amount: string;
     currency: string;
-    /** Shopify renews yearly plans too; Razorpay's auto-renew is monthly. */
     billing_cycle?: "monthly" | "yearly";
     status: string;
     cancel_at_cycle_end: boolean;
@@ -268,7 +274,7 @@ export type ShopifyCheckout = {
 /** What the backend found after the owner came back from Shopify. */
 export type ShopifyReturnResult = {
   /** "scheduled": an approved downgrade that starts on ``starts_on``. */
-  result: "paid" | "scheduled" | "pending" | "declined" | "none";
+  result: "paid" | "trial" | "scheduled" | "pending" | "declined" | "none";
   kind: "subscription" | "one_time" | "";
   name: string;
   starts_on: string | null;
@@ -284,7 +290,7 @@ export type CheckoutResult = {
 
 /** The backend's answer after checking a payment. */
 export type VerifyResult = {
-  result: "paid" | "scheduled" | "processing" | "needs_review";
+  result: "paid" | "trial" | "scheduled" | "processing" | "needs_review";
   message: string;
 };
 

@@ -661,7 +661,7 @@ export default function Dashboard() {
             );
             const statusBadge = (
               <span
-                className={`inline-block px-3 py-1 text-xs font-semibold rounded-full ${statusColors[metric.statusVariant]}`}
+                className={`inline-block px-3 py-1 text-xs font-semibold rounded-md ${statusColors[metric.statusVariant]}`}
               >
                 {metric.status}
               </span>
@@ -702,7 +702,7 @@ export default function Dashboard() {
                       <Link
                         key={chip.label}
                         href={chip.href}
-                        className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary"
+                        className="rounded-md bg-primary/10 px-3 py-1 text-xs font-semibold text-primary"
                       >
                         {chip.label}
                       </Link>

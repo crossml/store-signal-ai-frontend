@@ -195,9 +195,7 @@ export function PlanSummaryCard({
   credits: CreditStatus | null;
   overview: BillingOverview | null;
 }) {
-  if (!credits || !overview) {
-    return <Skeleton className="h-[72px] rounded-2xl" />;
-  }
+  if (!credits || !overview) return null;
 
   const autoRenew = overview.auto_renew;
   const scheduled = overview.scheduled_change;
@@ -215,9 +213,11 @@ export function PlanSummaryCard({
   // above the page already says when the store pauses.
   const endsOn = overview.grace
     ? null
-    : renews
-      ? autoRenew?.next_charge_on
-      : credits.end_date;
+    : credits.is_trial
+      ? credits.trial_ends_on
+      : renews
+        ? autoRenew?.next_charge_on
+        : credits.end_date;
   const monthly = credits.monthly_credits ?? 0;
   const balance = Number(credits.balance);
   const days = attention.days_left;
@@ -245,7 +245,7 @@ export function PlanSummaryCard({
   let facts: (string | null)[];
   if (noPlan) {
     lead = "Your chat widget is offline.";
-    facts = ["Shoppers can't chat with your AI until you choose a plan."];
+    facts = ["Choose a plan to turn it back on."];
   } else if (attention.reason === "credits") {
     lead = `Only ${attention.credits_left_percent}% of balance left`;
     facts = [
@@ -268,9 +268,16 @@ export function PlanSummaryCard({
   }
   const factLine = facts.filter(Boolean).join(" · ");
 
+  // Show only when: (a) balance is low, (b) plan is about to expire, (c) no plan.
+  const lowBalance = attention.reason === "credits";
+  const expiring =
+    attention.reason === "expiry" || (onTrial && attention.level > 0);
+  if (!noPlan && !lowBalance && !expiring) return null;
   // The one action, named for what fixes it.
-  const action =
-    noPlan || onTrial
+  // A trial of a chosen plan (SA-608) can only be started now.
+  const action = credits.is_trial
+    ? "Activate Now"
+    : noPlan || onTrial
       ? "Choose A Plan"
       : attention.reason === "credits"
         ? "Add Balance"

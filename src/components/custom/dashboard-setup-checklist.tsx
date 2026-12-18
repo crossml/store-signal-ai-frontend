@@ -492,17 +492,17 @@ export function DashboardSetupChecklist() {
                           {stepTitle(key)}
                         </span>
                         {step.done && (
-                          <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                          <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
                             Done
                           </span>
                         )}
                         {!step.done && key === "widget_live" && (
-                          <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-bold text-destructive">
+                          <span className="rounded-md bg-destructive/10 px-2 py-0.5 text-xs font-bold text-destructive">
                             Widget Not Detected
                           </span>
                         )}
                         {!step.done && step.skipped && (
-                          <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-bold text-muted-foreground">
+                          <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-bold text-muted-foreground">
                             Skipped
                           </span>
                         )}

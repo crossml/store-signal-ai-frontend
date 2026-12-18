@@ -48,7 +48,7 @@ import {
 } from "@/redux/api-slice/campaign-slice";
 
 /**
- * Turn a DRF 400 response envelope into a { fieldName: firstMessage }
+ * Turn a DRF 400 response envelope into a { fieldName: extractErrorMessage }
  * dict the form can render below each input. Mirrors the parsing every
  * other campaign form in this app uses.
  */

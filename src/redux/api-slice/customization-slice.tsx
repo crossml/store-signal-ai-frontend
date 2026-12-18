@@ -47,12 +47,11 @@ export type UpdateWidgetCustomizationPayload = {
   ai_disclaimer_title?: string | null;
   ai_disclaimer_description?: string | null;
   is_chat_suggestions_enabled?: boolean;
+  is_hesitation_help_enabled?: boolean;
   launcher_position?: LauncherPosition;
   launcher_display?: DisplayStyle;
   launcher_mobile_display?: DisplayStyle;
   launcher_texts?: string[];
-  /** null removes the store's icon; a new one goes up as a file. */
-  launcher_icon?: string | null;
   thinking_display?: DisplayStyle;
   thinking_texts?: string[];
 };
@@ -71,11 +70,11 @@ export type WidgetCustomizationDataResponse = {
   ai_disclaimer_title?: string | null;
   ai_disclaimer_description?: string | null;
   is_chat_suggestions_enabled?: boolean;
+  is_hesitation_help_enabled?: boolean;
   launcher_position: LauncherPosition;
   launcher_display: DisplayStyle;
   launcher_mobile_display: DisplayStyle;
   launcher_texts: string[];
-  launcher_icon: string | null;
   thinking_display: DisplayStyle;
   thinking_texts: string[];
   created_at: string;
@@ -161,12 +160,10 @@ export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
       storeId,
       payload,
       logoFile,
-      launcherIconFile,
     }: {
       storeId: number;
       payload: UpdateWidgetCustomizationPayload;
       logoFile?: File | null;
-      launcherIconFile?: File | null;
     },
     thunkAPI,
   ) => {
@@ -177,11 +174,6 @@ export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
         formData.append("logo", logoFile);
       } else if (payload.logo === null) {
         formData.append("logo", "");
-      }
-      if (launcherIconFile) {
-        formData.append("launcher_icon", launcherIconFile);
-      } else if (payload.launcher_icon === null) {
-        formData.append("launcher_icon", "");
       }
 
       const scalarKeys = [
@@ -239,6 +231,13 @@ export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
         formData.append(
           "is_chat_suggestions_enabled",
           String(payload.is_chat_suggestions_enabled),
+        );
+      }
+
+      if (payload.is_hesitation_help_enabled !== undefined) {
+        formData.append(
+          "is_hesitation_help_enabled",
+          String(payload.is_hesitation_help_enabled),
         );
       }
 
