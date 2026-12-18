@@ -471,7 +471,7 @@ function AnswerDetails({ message }: { message: CopilotMessage }) {
               className="flex items-center gap-2 rounded-lg border bg-background p-2"
             >
               <Badge variant="outline" className={toneBadge("neutral")}>
-                {ticket.status}
+                {ticket.status.replace(/_/g, " ")}
               </Badge>
               <span className="min-w-0 truncate">
                 <span className="font-medium">{ticket.ticket_id}</span>{" "}
