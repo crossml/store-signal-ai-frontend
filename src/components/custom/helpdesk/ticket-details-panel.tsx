@@ -33,9 +33,6 @@ import { AssigneeSelect } from "@/components/custom/assignee-select";
 import { CustomerAvatar } from "@/components/custom/customer-avatar";
 import { LoadingState } from "@/components/custom/loading-state";
 import { SearchInput } from "@/components/custom/search-input";
-import { TicketCopilotPanel } from "@/components/custom/ticket-copilot-panel";
-import { usePlanFeature } from "@/hooks/use-plan-feature";
-import { useCan } from "@/hooks/use-can";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import {
@@ -1813,14 +1810,8 @@ function ActivityTab({
 
 function PanelTabs({
   closeButton,
-  copilotMounted,
   ...props
-}: TicketDetailsProps & { closeButton?: boolean; copilotMounted: boolean }) {
-  const canUseCopilot = useCan("copilot");
-  // The Copilot tab needs the role. Without the plan it still shows, with a
-  // crown and an upgrade card, so the merchant sees what the helpdesk can do.
-  const copilotIncluded = usePlanFeature("ai_copilot");
-  const copilot = canUseCopilot ? props.copilot : undefined;
+}: TicketDetailsProps & { closeButton?: boolean }) {
   const phone = useContext(PhoneLayout);
 
   return (
@@ -1852,7 +1843,6 @@ function PanelTabs({
             { value: "ticket", label: "Ticket" },
             { value: "customer", label: "Customer" },
             { value: "activity", label: "Activity" },
-            ...(copilot ? [{ value: "copilot", label: "Copilot" }] : []),
           ].map((tab) => (
             <TabsTrigger
               key={tab.value}
@@ -1862,18 +1852,6 @@ function PanelTabs({
                 phone ? "flex-1" : "flex-none",
               )}
             >
-              {/* A crown in place of the sparkles when the plan lacks it, so
-                  the tab row stays as wide as before. */}
-              {tab.value === "copilot" ? (
-                copilotIncluded ? (
-                  <IconSparkles />
-                ) : (
-                  <IconCrown
-                    className="text-primary"
-                    aria-label="Needs a plan upgrade"
-                  />
-                )
-              ) : null}
               {tab.label}
               {tab.value === "activity" && props.activity.length > 0 ? (
                 <span className="rounded-md bg-primary/10 px-1.5 text-xs font-semibold text-primary">
@@ -1914,19 +1892,6 @@ function PanelTabs({
             activityLoading={props.activityLoading}
           />
         </TabsContent>
-        {copilot ? (
-          <TabsContent value="copilot" className="flex h-full min-h-0 flex-col">
-            {copilotMounted ? (
-              <TicketCopilotPanel
-                key={copilot.ticketId}
-                storeCode={copilot.storeCode}
-                ticketId={copilot.ticketId}
-                refreshKey={copilot.refreshKey}
-                onInsertDraft={copilot.onInsertDraft}
-              />
-            ) : null}
-          </TabsContent>
-        ) : null}
       </div>
     </Tabs>
   );
@@ -1952,11 +1917,8 @@ export function TicketDetailsPanel({
   return (
     <>
       <aside className="hidden min-h-0 w-[360px] shrink-0 flex-col overflow-hidden border-l bg-background xl:flex 2xl:w-[380px]">
-        {/* Copilot runs model calls, so it mounts in the pane or the sheet,
-            never both. */}
         <PanelTabs
           {...props}
-          copilotMounted={!open}
           // The tag picker's open state is shared, so only the panel on
           // screen gets it; the hidden one would open a second list.
           isTagPickerOpen={props.isTagPickerOpen && !open}
@@ -1981,7 +1943,6 @@ export function TicketDetailsPanel({
             <PanelTabs
               {...props}
               closeButton
-              copilotMounted={open}
               isTagPickerOpen={props.isTagPickerOpen && open}
             />
           </PhoneLayout.Provider>
