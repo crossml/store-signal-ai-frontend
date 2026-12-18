@@ -60,7 +60,7 @@ function StatusPill({ status }: { status: string }) {
       variant="outline"
       className={cn("capitalize", BADGE_TONE_STYLES[statusTone(status)])}
     >
-      {status}
+      {status.replace(/_/g, " ")}
     </Badge>
   );
 }

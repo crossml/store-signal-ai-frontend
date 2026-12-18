@@ -395,6 +395,7 @@ export type ViewedProduct = {
 export type TicketStatus =
   | "open"
   | "snoozed"
+  | "waiting_for_customer"
   | "resolved"
   | "closed"
   | "reopen";
