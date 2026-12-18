@@ -47,6 +47,7 @@ export type UpdateWidgetCustomizationPayload = {
   ai_disclaimer_title?: string | null;
   ai_disclaimer_description?: string | null;
   is_chat_suggestions_enabled?: boolean;
+  is_hesitation_help_enabled?: boolean;
   launcher_position?: LauncherPosition;
   launcher_display?: DisplayStyle;
   launcher_mobile_display?: DisplayStyle;
@@ -71,6 +72,7 @@ export type WidgetCustomizationDataResponse = {
   ai_disclaimer_title?: string | null;
   ai_disclaimer_description?: string | null;
   is_chat_suggestions_enabled?: boolean;
+  is_hesitation_help_enabled?: boolean;
   launcher_position: LauncherPosition;
   launcher_display: DisplayStyle;
   launcher_mobile_display: DisplayStyle;
@@ -239,6 +241,13 @@ export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
         formData.append(
           "is_chat_suggestions_enabled",
           String(payload.is_chat_suggestions_enabled),
+        );
+      }
+
+      if (payload.is_hesitation_help_enabled !== undefined) {
+        formData.append(
+          "is_hesitation_help_enabled",
+          String(payload.is_hesitation_help_enabled),
         );
       }
 
