@@ -51,8 +51,6 @@ export type UpdateWidgetCustomizationPayload = {
   launcher_display?: DisplayStyle;
   launcher_mobile_display?: DisplayStyle;
   launcher_texts?: string[];
-  /** null removes the store's icon; a new one goes up as a file. */
-  launcher_icon?: string | null;
   thinking_display?: DisplayStyle;
   thinking_texts?: string[];
 };
@@ -75,7 +73,6 @@ export type WidgetCustomizationDataResponse = {
   launcher_display: DisplayStyle;
   launcher_mobile_display: DisplayStyle;
   launcher_texts: string[];
-  launcher_icon: string | null;
   thinking_display: DisplayStyle;
   thinking_texts: string[];
   created_at: string;
@@ -161,12 +158,10 @@ export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
       storeId,
       payload,
       logoFile,
-      launcherIconFile,
     }: {
       storeId: number;
       payload: UpdateWidgetCustomizationPayload;
       logoFile?: File | null;
-      launcherIconFile?: File | null;
     },
     thunkAPI,
   ) => {
@@ -177,11 +172,6 @@ export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
         formData.append("logo", logoFile);
       } else if (payload.logo === null) {
         formData.append("logo", "");
-      }
-      if (launcherIconFile) {
-        formData.append("launcher_icon", launcherIconFile);
-      } else if (payload.launcher_icon === null) {
-        formData.append("launcher_icon", "");
       }
 
       const scalarKeys = [

@@ -1261,7 +1261,7 @@ export const LAUNCHER_ICON_TYPES = [
   "image/svg+xml",
   "image/webp",
 ];
-
+// The largest icon the chat button accepts, the same as the logo's, used in AI Disclaimer and the chat button upload.
 export const DEFAULT_PRIMARY = "#6c5ce7";
 export const DEFAULT_SECONDARY = "#f3f4f6";
 export const DEFAULT_TERTIARY = "#dfe6e9";
