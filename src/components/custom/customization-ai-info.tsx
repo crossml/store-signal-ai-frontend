@@ -100,6 +100,7 @@ export default function CustomizationAiInfo({
           <Input
             id="ai-title"
             value={state.title}
+            maxLength={AI_TITLE_LIMITS.max}
             aria-invalid={!!fieldErrors?.ai_disclaimer_title}
             // No leading spaces: they would only be trimmed on save.
             onChange={(e) =>
@@ -136,6 +137,7 @@ export default function CustomizationAiInfo({
             id="ai-description"
             value={state.description}
             minHeight="160px"
+            maxLength={AI_DESCRIPTION_LIMITS.max}
             onChange={(next) => update({ ...state, description: next })}
             onBlur={() =>
               update({ ...state, description: trimRichText(state.description) })
