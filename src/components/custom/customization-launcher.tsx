@@ -1,24 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { SectionCard } from "@/components/custom/section-card";
 import {
   IconDeviceDesktop,
   IconDeviceMobile,
-  IconMessageChatbot,
   IconPlus,
   IconSparkles,
   IconTrash,
 } from "@tabler/icons-react";
 
-import { InfoIcon } from "@/components/custom/info-icon";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import {
   Field,
   FieldContent,
@@ -28,7 +19,6 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Separator } from "@/components/ui/separator";
 import { Typography } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import type {
@@ -64,7 +54,7 @@ const DISPLAYS: { value: DisplayStyle; label: string }[] = [
   { value: "icon_only", label: "Icon only" },
 ];
 
-type PreviewDevice = "desktop" | "mobile";
+export type PreviewDevice = "desktop" | "mobile";
 
 type CustomizationLauncherProps = {
   position: LauncherPosition;
@@ -86,77 +76,53 @@ export default function CustomizationLauncher({
   display,
   mobileDisplay,
   texts,
-  iconUrl,
-  themeColor,
   fieldErrors,
   onPositionChange,
   onDisplayChange,
   onMobileDisplayChange,
   onTextsChange,
 }: CustomizationLauncherProps) {
-  const [device, setDevice] = useState<PreviewDevice>("desktop");
-
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <IconMessageChatbot className="size-4" />
-          Chat Button
-          <InfoIcon text="The button shoppers click to open the chat: where it sits on your storefront, what it says and its icon. Move it if it covers your offers or other floating buttons." />
-        </CardTitle>
-        <CardDescription>
-          Where the chat button sits on your storefront and how it looks.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-6">
-        <LauncherPreview
-          device={device}
-          onDeviceChange={setDevice}
-          position={position}
-          display={device === "mobile" ? mobileDisplay : display}
-          text={texts.find((text) => text.trim()) ?? ""}
-          iconUrl={iconUrl}
-          themeColor={themeColor}
-        />
-        <Field className="gap-2">
-          <div className="flex flex-col gap-1">
-            <FieldLabel>Position</FieldLabel>
-            <FieldDescription>
-              Along the bottom, or halfway up the left or right edge. Same on
-              desktop and mobile.
-            </FieldDescription>
-          </div>
-          <RadioGroup
-            value={position}
-            onValueChange={(value) =>
-              onPositionChange(value as LauncherPosition)
-            }
-            className="grid grid-cols-2 gap-3 sm:grid-cols-3"
-          >
-            {POSITIONS.map((option) => (
-              <FieldLabel
-                key={option.value}
-                htmlFor={`launcher-position-${option.value}`}
-                className="cursor-pointer"
-              >
-                <Field orientation="horizontal">
-                  <FieldContent>
-                    <PositionDiagram x={option.x} middle={option.middle} />
-                    <FieldTitle>{option.label}</FieldTitle>
-                  </FieldContent>
-                  <RadioGroupItem
-                    value={option.value}
-                    id={`launcher-position-${option.value}`}
-                  />
-                </Field>
-              </FieldLabel>
-            ))}
-          </RadioGroup>
-          <FieldErrorText message={fieldErrors?.launcher_position} />
-        </Field>
+    <SectionCard
+      title="Chat button"
+      description="Where the chat button sits on your storefront and how it looks."
+    >
+      <Field className="gap-2">
+        <div className="flex flex-col gap-1">
+          <FieldLabel>Position</FieldLabel>
+          <FieldDescription>
+            Along the bottom, or halfway up the left or right edge. Same on
+            desktop and mobile.
+          </FieldDescription>
+        </div>
+        <RadioGroup
+          value={position}
+          onValueChange={(value) => onPositionChange(value as LauncherPosition)}
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3 desktop:grid-cols-5"
+        >
+          {POSITIONS.map((option) => (
+            <FieldLabel
+              key={option.value}
+              htmlFor={`launcher-position-${option.value}`}
+              className="cursor-pointer"
+            >
+              <Field orientation="horizontal">
+                <FieldContent>
+                  {/* <PositionDiagram x={option.x} middle={option.middle} /> */}
+                  <FieldTitle>{option.label}</FieldTitle>
+                </FieldContent>
+                <RadioGroupItem
+                  value={option.value}
+                  id={`launcher-position-${option.value}`}
+                />
+              </Field>
+            </FieldLabel>
+          ))}
+        </RadioGroup>
+        <FieldErrorText message={fieldErrors?.launcher_position} />
+      </Field>
 
-        <Separator />
-
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <DisplayChoice
           id="launcher-display"
           label="Desktop Display"
@@ -173,23 +139,20 @@ export default function CustomizationLauncher({
           onChange={onMobileDisplayChange}
           error={fieldErrors?.launcher_mobile_display}
         />
+      </div>
 
-        <Separator />
-
-        <TextListField
-          id="launcher-text"
-          label="Button Text"
-          description={`Up to ${LAUNCHER_TEXT_LIMITS.count} short texts; at least one; the button shows them in turn.`}
-          texts={texts}
-          maxCount={LAUNCHER_TEXT_LIMITS.count}
-          maxLength={LAUNCHER_TEXT_LIMITS.max}
-          error={fieldErrors?.launcher_texts}
-          onChange={onTextsChange}
-        />
-
-        <Separator />
-      </CardContent>
-    </Card>
+      <TextListField
+        id="launcher-text"
+        label="Button Text"
+        addLabel="Add button text"
+        description={`Up to ${LAUNCHER_TEXT_LIMITS.count} short texts; at least one; the button shows them in turn.`}
+        texts={texts}
+        maxCount={LAUNCHER_TEXT_LIMITS.count}
+        maxLength={LAUNCHER_TEXT_LIMITS.max}
+        error={fieldErrors?.launcher_texts}
+        onChange={onTextsChange}
+      />
+    </SectionCard>
   );
 }
 
@@ -210,6 +173,7 @@ export function TextListField({
   id: string;
   label: string;
   description: string;
+  addLabel?: string;
   texts: string[];
   maxCount: number;
   maxLength: number;
@@ -260,13 +224,8 @@ export function TextListField({
                   </Button>
                 )}
               </div>
-              {/* The list's error under the last box, its count on the right. */}
-              <div className="flex items-start justify-between gap-3">
-                {index === texts.length - 1 && error ? (
-                  <FieldErrorText message={error} />
-                ) : (
-                  <span />
-                )}
+              {/* Character count on the left; validation error remains visible. */}
+              <div className="flex items-start justify-start gap-3">
                 <Typography
                   variant="caption"
                   className={cn(
@@ -276,15 +235,18 @@ export function TextListField({
                 >
                   {length}/{maxLength} characters
                 </Typography>
+                {index === texts.length - 1 && error && (
+                  <FieldErrorText message={error} />
+                )}
               </div>
             </div>
           );
         })}
       </div>
-      {/* Hidden once the limit is reached. Wrapper div: Field stretches
+      <div className="flex items-center justify-between gap-3">
+        {/* Hidden once the limit is reached. Wrapper div: Field stretches
           direct children to full width. */}
-      {texts.length < maxCount && (
-        <div>
+        {texts.length < maxCount && (
           <Button
             type="button"
             variant="outline"
@@ -294,8 +256,12 @@ export function TextListField({
             <IconPlus data-icon="inline-start" />
             Add Text
           </Button>
-        </div>
-      )}
+        )}
+        <Typography variant="caption" className="ml-auto text-muted-foreground">
+          {texts.length} of {maxCount} used
+          {texts.length >= maxCount && " · Delete one to add another"}
+        </Typography>
+      </div>
     </Field>
   );
 }
@@ -378,9 +344,10 @@ export function DisplayChoice({
  * the same way as the widget's own CSS (`--vw-launcher-x` in widget.css):
  * `edge` in from the page edge at the sides, never off the page in between.
  */
-function LauncherPreview({
+export function LauncherPreview({
   device,
   onDeviceChange,
+  hideDeviceSwitch = false,
   position,
   display,
   text,
@@ -389,6 +356,7 @@ function LauncherPreview({
 }: {
   device: PreviewDevice;
   onDeviceChange: (device: PreviewDevice) => void;
+  hideDeviceSwitch?: boolean;
   position: LauncherPosition;
   display: DisplayStyle;
   text: string;
@@ -403,31 +371,33 @@ function LauncherPreview({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <Typography variant="caption">Preview</Typography>
-        <div className="flex gap-1">
-          <Button
-            type="button"
-            size="sm"
-            variant={mobile ? "ghost" : "secondary"}
-            onClick={() => onDeviceChange("desktop")}
-            aria-pressed={!mobile}
-          >
-            <IconDeviceDesktop data-icon="inline-start" />
-            Desktop
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={mobile ? "secondary" : "ghost"}
-            onClick={() => onDeviceChange("mobile")}
-            aria-pressed={mobile}
-          >
-            <IconDeviceMobile data-icon="inline-start" />
-            Mobile
-          </Button>
+      {!hideDeviceSwitch && (
+        <div className="flex items-center justify-between gap-2">
+          <Typography variant="caption">Preview</Typography>
+          <div className="flex gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant={mobile ? "ghost" : "secondary"}
+              onClick={() => onDeviceChange("desktop")}
+              aria-pressed={!mobile}
+            >
+              <IconDeviceDesktop data-icon="inline-start" />
+              Desktop
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={mobile ? "secondary" : "ghost"}
+              onClick={() => onDeviceChange("mobile")}
+              aria-pressed={mobile}
+            >
+              <IconDeviceMobile data-icon="inline-start" />
+              Mobile
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
       <div
         className={cn(
           "relative mx-auto h-36 overflow-hidden rounded-lg border bg-muted/40",
