@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { useFormik } from "formik";
 import z from "zod";
 
@@ -27,6 +33,7 @@ import {
   createToneStyle,
 } from "@/redux/api-slice/brand-voice-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import type { SettingsSectionHandle } from "@/types/settings-section";
 import { formikErrorsFromZod, applyServerFieldErrors } from "@/lib/form-errors";
 import { type ToneStylePayload } from "@/db/chat";
 
@@ -51,8 +58,17 @@ const validationSchema = z.object({
   use_bullet_points: z.boolean(),
 });
 
-export default function BrandVoiceToneStyleEditor() {
+type BrandVoiceToneStyleEditorProps = {
+  embedded?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
+};
+
+const BrandVoiceToneStyleEditor = forwardRef<
+  SettingsSectionHandle,
+  BrandVoiceToneStyleEditorProps
+>(function BrandVoiceToneStyleEditor({ embedded = false, onDirtyChange }, ref) {
   const dispatch = useAppDispatch();
+  const saveSucceededRef = useRef(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   // Fetch store code from Redux state
   const storeCode = useAppSelector(
@@ -70,6 +86,8 @@ export default function BrandVoiceToneStyleEditor() {
   const { CreateToneStyleIsLoading } = useAppSelector(
     (state) => state.GetBrandVoiceReducer.CreateToneStyleState,
   );
+
+  console.log("presets", FetchTonePresetsData, FetchTonePresetsIsLoading);
 
   // Fetch tone presets and style data when the component mounts or store code changes
   useEffect(() => {
@@ -115,8 +133,10 @@ export default function BrandVoiceToneStyleEditor() {
     },
     // Handle form submission
     onSubmit: async (values) => {
+      saveSucceededRef.current = false;
+
       // Guard against submitting without a store code
-      if (!storeCode) return;
+      if (!storeCode) return false;
       // Dispatch the createToneStyle action and handle the result
       const result = await dispatch(
         createToneStyle({ storeCode, payload: values }),
@@ -128,9 +148,56 @@ export default function BrandVoiceToneStyleEditor() {
       if (createToneStyle.rejected.match(result)) {
         applyServerFieldErrors(formik, result.payload);
       }
-      return createToneStyle.fulfilled.match(result);
+
+      saveSucceededRef.current = createToneStyle.fulfilled.match(result);
+      return saveSucceededRef.current;
     },
   });
+
+  useImperativeHandle(ref, () => ({
+    validate: async () => {
+      const errors = await formik.validateForm();
+      const isValid = Object.keys(errors).length === 0;
+
+      if (!isValid) {
+        formik.setTouched({
+          preset: true,
+          warmth: true,
+          formality: true,
+          energy: true,
+          playfulness: true,
+          directness: true,
+          answer_length: true,
+          emoji_policy: true,
+          exclamation_marks_policy: true,
+          regional_spelling: true,
+          use_bullet_points: true,
+        });
+      }
+
+      return isValid;
+    },
+    save: async () => {
+      saveSucceededRef.current = false;
+
+      try {
+        await formik.submitForm();
+        return saveSucceededRef.current;
+      } catch {
+        return false;
+      }
+    },
+    discard: () => formik.resetForm(),
+    isDirty: () => formik.dirty,
+    isLoading: () =>
+      FetchToneStyleIsLoading ||
+      FetchTonePresetsIsLoading ||
+      CreateToneStyleIsLoading,
+  }));
+
+  useEffect(() => {
+    onDirtyChange?.(formik.dirty);
+  }, [formik.dirty, onDirtyChange]);
 
   const customPresetId =
     FetchTonePresetsData.find(
@@ -192,7 +259,7 @@ export default function BrandVoiceToneStyleEditor() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            setConfirmOpen(true);
+            if (!embedded) setConfirmOpen(true);
           }}
           className="grid grid-cols-1 gap-6"
         >
@@ -208,51 +275,66 @@ export default function BrandVoiceToneStyleEditor() {
               // bulletPointsDescription="Bullet points help organize longer answers."
               onSliderChange={handleSliderChange}
             />
-
             {/* Sticky action bar so Save stays at the bottom while scrolling. */}
-            <div className="sticky bottom-0 z-10 -mx-1 flex items-center justify-center border-t sm:justify-end border-border bg-background/95 px-1 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur supports-[backdrop-filter]:bg-background/80">
-              <Button
-                type="submit"
-                size="lg"
-                className="w-full sm:w-auto"
-                disabled={
-                  CreateToneStyleIsLoading || !formik.dirty || !formik.isValid
-                }
-              >
-                {CreateToneStyleIsLoading ? (
-                  <Spinner data-icon="inline-start" />
-                ) : (
-                  <IconDeviceFloppy data-icon="inline-start" />
-                )}
-                {CreateToneStyleIsLoading ? "Saving..." : "Save Changes"}
-              </Button>
-            </div>
+            {!embedded && (
+              <div className="sticky bottom-0 z-10 -mx-1 flex items-center justify-center border-t border-border bg-background/95 px-1 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:justify-end">
+                <Button
+                  type="submit"
+                  size="lg"
+                  className="w-full sm:w-auto"
+                  disabled={
+                    CreateToneStyleIsLoading || !formik.dirty || !formik.isValid
+                  }
+                >
+                  {CreateToneStyleIsLoading ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <IconDeviceFloppy data-icon="inline-start" />
+                  )}
+                  {CreateToneStyleIsLoading ? "Saving..." : "Save Changes"}
+                </Button>
+              </div>
+            )}
           </div>
         </form>
       )}
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Save Changes?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to save these Tone &amp; Style changes?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => formik.submitForm()}>
-              Confirm
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {!embedded && (
+        <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Save Changes?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to save these Tone &amp; Style changes?
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={() => formik.submitForm()}>
+                Confirm
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
 
-      <UnsavedChangesDialog
-        isDirty={formik.dirty}
-        isSaving={CreateToneStyleIsLoading}
-        onSave={async () => (await formik.submitForm()) === true}
-      />
+      {!embedded && (
+        <UnsavedChangesDialog
+          isDirty={formik.dirty}
+          isSaving={CreateToneStyleIsLoading}
+          onSave={async () => {
+            saveSucceededRef.current = false;
+            try {
+              await formik.submitForm();
+              return saveSucceededRef.current;
+            } catch {
+              return false;
+            }
+          }}
+        />
+      )}
     </div>
   );
-}
+});
+
+export default BrandVoiceToneStyleEditor;

@@ -1,16 +1,9 @@
 "use client";
+import { SectionCard } from "@/components/custom/section-card";
 
 import { IconArrowRight, IconSparkles } from "@tabler/icons-react";
 
-import { InfoIcon } from "@/components/custom/info-icon";
 import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
 import { Typography } from "@/components/ui/typography";
@@ -144,76 +137,45 @@ export default function CustomizationChatSuggestions({
   const primary = normalizeHex(primaryColor) ?? DEFAULT_PRIMARY;
 
   return (
-    <Card className="@container">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <IconSparkles className="size-4" />
-          Chat Suggestions
-          <InfoIcon text="The chat's latest suggested questions, shown above the chat button while the chat is closed. A shopper taps one and the chat opens and sends it." />
-        </CardTitle>
-        <CardDescription>
-          Show suggested questions above the chat button.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-5">
-        <Field orientation="horizontal" className="items-center gap-4">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <FieldLabel htmlFor="chat-suggestions-switch">
-              Show suggestions
-            </FieldLabel>
-            <FieldDescription>
-              They show only while the chat is closed, and hide when it opens.
-            </FieldDescription>
-          </div>
-          <Typography variant="small">{enabled ? "On" : "Off"}</Typography>
-          <Switch
-            id="chat-suggestions-switch"
-            checked={enabled}
-            onCheckedChange={onChange}
-            aria-label="Show suggestions above the chat button"
-          />
-        </Field>
-
-        <div className="grid gap-3 @xl:grid-cols-2">
-          <StateCard
-            title="On"
-            active={enabled}
-            description="Shoppers see questions above the chat button without opening the chat. A tap opens the chat and sends it for them."
-          >
-            <PagePreview withSuggestions primary={primary} />
-          </StateCard>
-          <StateCard
-            title="Off"
-            active={!enabled}
-            description="Only the chat button shows. Shoppers open the chat first, then pick or type a question."
-          >
-            <PagePreview withSuggestions={false} primary={primary} />
-          </StateCard>
+    <SectionCard
+      title="Chat suggestions"
+      description="Show suggested questions above the chat button."
+      className="@container"
+    >
+      <Field orientation="horizontal" className="items-center gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <FieldLabel htmlFor="chat-suggestions-switch">
+            Show suggestions
+          </FieldLabel>
+          <FieldDescription>
+            They show only while the chat is closed, and hide when it opens.
+          </FieldDescription>
         </div>
+        <Typography variant="small">{enabled ? "On" : "Off"}</Typography>
+        <Switch
+          id="chat-suggestions-switch"
+          checked={enabled}
+          onCheckedChange={onChange}
+          aria-label="Show suggestions above the chat button"
+        />
+      </Field>
 
-        <Field orientation="horizontal" className="items-center gap-4">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <FieldLabel htmlFor="hesitation-help-switch">
-              Help Unsure Shoppers
-            </FieldLabel>
-            <FieldDescription>
-              On a product page, a short note above the chat button offers help
-              when a shopper seems unsure, for example switching sizes or
-              opening the size chart. It replaces the product page&apos;s timed
-              pop-up.
-            </FieldDescription>
-          </div>
-          <Typography variant="small">
-            {hesitationEnabled ? "On" : "Off"}
-          </Typography>
-          <Switch
-            id="hesitation-help-switch"
-            checked={hesitationEnabled}
-            onCheckedChange={onHesitationChange}
-            aria-label="Help unsure shoppers on product pages"
-          />
-        </Field>
-      </CardContent>
-    </Card>
+      <div className="grid gap-3 @xl:grid-cols-2">
+        <StateCard
+          title="On"
+          active={enabled}
+          description="Shoppers see questions above the chat button without opening the chat. A tap opens the chat and sends it for them."
+        >
+          <PagePreview withSuggestions primary={primary} />
+        </StateCard>
+        <StateCard
+          title="Off"
+          active={!enabled}
+          description="Only the chat button shows. Shoppers open the chat first, then pick or type a question."
+        >
+          <PagePreview withSuggestions={false} primary={primary} />
+        </StateCard>
+      </div>
+    </SectionCard>
   );
 }
