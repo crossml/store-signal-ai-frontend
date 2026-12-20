@@ -731,7 +731,12 @@ export function NewKnowledgePage() {
             side={
               <KnowledgeScopePanel
                 value={scope}
-                onChange={setScope}
+                onChange={(next) => {
+                  setScope(next);
+                  // "Already exists for …" depends on Applies To: once it
+                  // changes, the questions can be sent again to be checked.
+                  setServerErrors({});
+                }}
                 showErrors={showErrors}
               />
             }
