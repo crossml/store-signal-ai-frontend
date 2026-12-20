@@ -707,8 +707,13 @@ export const CreateKnowledgeItemsBulk = createAsyncThunk(
     } catch (error) {
       const response = isAxiosError(error) ? error.response : undefined;
       const data = response?.data;
+      // The first item's own error (e.g. which question already exists, and
+      // for what), so the toast says the same as the field it belongs to.
       toast.error("Couldn't add knowledge.", {
-        description: data?.message || "Please try again later.",
+        description:
+          extractErrorMessage(data?.data) ||
+          data?.message ||
+          "Please try again later.",
       });
       return thunkAPI.rejectWithValue(data || "Couldn't add knowledge.");
     }
