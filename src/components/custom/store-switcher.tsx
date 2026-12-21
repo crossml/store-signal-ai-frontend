@@ -20,7 +20,9 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
+import { BADGE_TONE_STYLES } from "@/lib/badge-tones";
 import {
   GetStores,
   setSelectedStore,
@@ -145,6 +147,11 @@ export function StoreSwitcher() {
                   <IconBuildingStore className="size-3.5 shrink-0" />
                 </div>
                 <span className="min-w-0 flex-1 truncate">{store.name}</span>
+                {store.is_active === false && (
+                  <Badge variant="outline" className={BADGE_TONE_STYLES.danger}>
+                    Deactivated
+                  </Badge>
+                )}
                 {store.code === selectedStore && (
                   <IconCheck className="size-4 shrink-0" />
                 )}

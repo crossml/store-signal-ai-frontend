@@ -9,6 +9,7 @@ import {
   IconPencil,
   IconPlus,
   IconRefresh,
+  IconShoppingBag,
   IconTag,
   IconUserCheck,
   type Icon,
@@ -60,7 +61,7 @@ function StatusPill({ status }: { status: string }) {
       variant="outline"
       className={cn("capitalize", BADGE_TONE_STYLES[statusTone(status)])}
     >
-      {status}
+      {status.replace(/_/g, " ")}
     </Badge>
   );
 }
@@ -114,7 +115,11 @@ function present(item: SupportTicketActivityItem): {
         item.type === SUPPORT_TICKET_CHANGE_TYPES.TAG_ADDED ||
         item.type === SUPPORT_TICKET_CHANGE_TYPES.TAG_REMOVED
           ? IconTag
-          : IconPencil,
+          : item.type === SUPPORT_TICKET_CHANGE_TYPES.ORDER_LINKED ||
+              item.type === SUPPORT_TICKET_CHANGE_TYPES.ORDER_CHANGED ||
+              item.type === SUPPORT_TICKET_CHANGE_TYPES.ORDER_UNLINKED
+            ? IconShoppingBag
+            : IconPencil,
       title: ticketChangeTitle(item),
       by: item.actor,
     };

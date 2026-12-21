@@ -184,7 +184,6 @@ export default function AiDisclaimer() {
   // Preview is shown on the Messages view with the "Learn more" popup open,
   // then blocked so it can't be navigated.
   const previewRef = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
     if (isLoading || storeId == null) return;
 
@@ -205,7 +204,6 @@ export default function AiDisclaimer() {
         timers.push(
           window.setTimeout(() => {
             findByText("button, a", "learn more")?.click();
-            root.setAttribute("inert", "");
           }, 150),
         );
       }, 100),
@@ -213,7 +211,6 @@ export default function AiDisclaimer() {
 
     return () => {
       timers.forEach((id) => window.clearTimeout(id));
-      root.removeAttribute("inert");
     };
   }, [isLoading, storeId]);
 
@@ -370,15 +367,8 @@ export default function AiDisclaimer() {
       </div>
 
       <div className="desktop:sticky desktop:top-6 desktop:self-start">
-        <div className="relative select-none">
-          <div ref={previewRef}>
-            <CustomizationLivePreview {...previewProps} />
-          </div>
-          {/* Blocker: stops any click/navigation inside the preview */}
-          <div
-            className="absolute inset-0 z-50 cursor-default"
-            aria-hidden="true"
-          />
+        <div ref={previewRef} className="[&_button]:pointer-events-none">
+          <CustomizationLivePreview {...previewProps} />
         </div>
       </div>
     </div>
