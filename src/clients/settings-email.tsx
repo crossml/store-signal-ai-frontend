@@ -176,7 +176,9 @@ function SetupCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Forward {channel.email} To {PRODUCT_NAME}</CardTitle>
+        <CardTitle>
+          Forward {channel.email} To {PRODUCT_NAME}
+        </CardTitle>
         <CardDescription>
           Add this address as a forwarding destination in your mailbox.
         </CardDescription>
