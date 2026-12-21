@@ -172,6 +172,7 @@ import {
   formatRelativeDateTime,
   startOfDay,
 } from "@/lib/helpers";
+import { CopilotLauncher } from "@/components/custom/helpdesk/copilot-launcher";
 
 const RichTextArea = dynamic(
   () => import("@/components/custom/rich-text-area"),
@@ -3966,6 +3967,15 @@ export default function HelpDesk() {
           />
         )}
       </div>
+
+      {storeCode && activeSupportTicket ? (
+        <CopilotLauncher
+          storeCode={storeCode}
+          ticketId={activeSupportTicket.id}
+          refreshKey={activeSupportTicket.status}
+          onInsertDraft={setReply}
+        />
+      ) : null}
 
       {storeCode ? (
         <LinkCustomerDialog

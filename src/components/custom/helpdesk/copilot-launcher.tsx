@@ -81,19 +81,20 @@ export function CopilotLauncher({
   ) : (
     <Button
       type="button"
-      size="icon"
+      variant="outline"
       aria-label="Open Copilot"
       onClick={() => setOpen(true)}
       className={cn(
-        "fixed right-4 bottom-20 z-40 size-12 rounded-full shadow-lg md:right-6 md:bottom-6",
+        "fixed right-4 bottom-20 z-40 h-11 gap-2 rounded-full border-2 border-primary/40 bg-background px-5 text-base font-semibold text-primary shadow-lg hover:bg-primary/5 hover:text-primary md:right-6 md:bottom-6",
         className,
       )}
     >
       {planIncluded ? (
-        <IconSparkles className="size-5" />
+        <IconSparkles className="size-5" fill="currentColor" />
       ) : (
         <IconCrown className="size-5" aria-label="Needs a plan upgrade" />
       )}
+      Copilot
     </Button>
   );
 }
