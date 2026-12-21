@@ -10,7 +10,6 @@ import type {
   LauncherPosition,
 } from "@/redux/api-slice/customization-slice";
 import {
-  IconArrowLeft,
   IconExternalLink,
   IconHeadphones,
   IconHome,
@@ -202,13 +201,6 @@ export default function CustomizationLivePreview({
                       style={{ backgroundColor: themeColor }}
                     >
                       <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewTab("home")}
-                          className="inline-flex size-9 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100"
-                        >
-                          <IconArrowLeft className="size-4" />
-                        </button>
                         <div className="flex min-w-0 items-center gap-2">
                           {logoUrl && (
                             // eslint-disable-next-line @next/next/no-img-element

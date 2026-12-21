@@ -836,13 +836,6 @@ export default function Customization() {
 
           {/* APPEARANCE */}
           <section className="flex flex-col gap-4">
-            <CustomizationChatSuggestions
-              enabled={chatSuggestionsEnabled}
-              onChange={setChatSuggestionsEnabled}
-              hesitationEnabled={hesitationEnabled}
-              onHesitationChange={setHesitationEnabled}
-              primaryColor={themeColor}
-            />
             <CustomizationLauncher
               fieldErrors={fieldErrors}
               position={launcherPosition}
@@ -864,6 +857,13 @@ export default function Customization() {
                 clearFieldError("launcher_mobile_display");
               }}
               onTextsChange={handleLauncherTextsChange}
+            />
+            <CustomizationChatSuggestions
+              enabled={chatSuggestionsEnabled}
+              onChange={setChatSuggestionsEnabled}
+              hesitationEnabled={hesitationEnabled}
+              onHesitationChange={setHesitationEnabled}
+              primaryColor={themeColor}
             />
           </section>
 
