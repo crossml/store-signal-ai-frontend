@@ -612,7 +612,11 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
 
       <KnowledgeScopePanel
         value={scope}
-        onChange={setScope}
+        onChange={(next) => {
+          setScope(next);
+          // "Already exists for …" depends on Applies To, so it no longer applies.
+          setServerErrors((current) => ({ ...current, question: "" }));
+        }}
         bordered={false}
         appliesToLocked={settingsLocked}
         usedByLocked={settingsLocked}

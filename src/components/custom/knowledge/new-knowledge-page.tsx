@@ -56,9 +56,9 @@ import { MultiFileUploadDropzone } from "@/components/custom/knowledge/file-uplo
 import {
   emptyFaqRow,
   FaqImportStart,
+  faqRowsToFix,
   FaqTable,
   isBlankFaqRow,
-  repeatedQuestionOf,
   type FaqImportOutcome,
   type FaqRow,
 } from "@/components/custom/knowledge/faq-import";
@@ -247,9 +247,13 @@ export function NewKnowledgePage() {
   const filledFaqs = faqRows.filter(
     (row) => row.question.trim() || row.answer.trim(),
   );
-  const completeFaqs = filledFaqs.filter(
-    (row) => row.question.trim() && row.answer.trim(),
-  );
+  // A question can't be added while anything in it is marked: a bad question
+  // or answer, a repeat, a missing or unknown category, or one the server
+  // refused. The marked ones stay until they are edited or removed.
+  const faqsToFix =
+    source === "faq" ? faqRowsToFix(faqRows, serverErrors, faqCategories) : [];
+  const hasFaqToFix = faqsToFix.length > 0;
+  const completeFaqs = filledFaqs.filter((row) => !faqsToFix.includes(row));
   const readyCount =
     source === "url"
       ? selectedPageUrls.length
@@ -289,44 +293,13 @@ export function NewKnowledgePage() {
 
   const scopeErrors = validateScope(scope);
   const hasScopeError = Boolean(scopeErrors.aiScope || scopeErrors.selection);
-  // Every page, document and group of questions needs a category.
+  // Every page and document needs a category; a question's is marked in its row.
   const hasMissingCategory =
     source === "url"
       ? selectedPageUrls.some((url) => (pageCategories[url] ?? []).length === 0)
       : source === "file"
         ? documents.some((row) => row.categories.length === 0)
-        : source === "faq"
-          ? completeFaqs.some(
-              (row) =>
-                row.categories.length === 0 && faqCategories.length === 0,
-            )
-          : false;
-  // A question or answer that is missing, fails its checks or repeats an
-  // earlier question stops the add.
-  const repeatedFaqs = repeatedQuestionOf(filledFaqs);
-  const hasIncompleteFaq =
-    source === "faq" &&
-    filledFaqs.some(
-      (row, index) =>
-        faqQuestionProblem(row.question) ||
-        faqAnswerProblem(row.answer) ||
-        repeatedFaqs[index] !== undefined ||
-        // A category an imported file named that doesn't exist.
-        (row.unknownCategory !== null && row.categories.length === 0),
-    );
-  // A question the server refused (e.g. one that already exists) stays marked
-  // until it is edited or removed, and nothing can be added meanwhile.
-  const faqServerErrorCount =
-    source === "faq"
-      ? completeFaqs.filter(
-          (row) => Object.keys(serverErrors[row.localId] ?? {}).length > 0,
-        ).length
-      : 0;
-  const hasServerFaqError =
-    source === "faq" &&
-    filledFaqs.some(
-      (row) => Object.keys(serverErrors[row.localId] ?? {}).length > 0,
-    );
+        : false;
   // A scanned page brings its own title when it could be read; without one the
   // backend titles the page by its address.
   const scannedTitle = (url: string) => {
@@ -439,6 +412,7 @@ export function NewKnowledgePage() {
           source: "faq",
           ...scopeToPayload(scope),
           publish: true,
+          quietErrors: true,
           knowledgeCategoryIds: faqCategories,
           // A question with its own categories replaces the default ones.
           items: group.map((row) => ({
@@ -519,7 +493,7 @@ export function NewKnowledgePage() {
     if (
       readyCount === 0 ||
       hasScopeError ||
-      hasIncompleteFaq ||
+      hasFaqToFix ||
       hasMissingCategory
     ) {
       // The problem may be off screen (a long list), so bring it into view
@@ -563,6 +537,7 @@ export function NewKnowledgePage() {
         source,
         ...scopeToPayload(scope),
         publish: true,
+        quietErrors: true,
         items,
       }),
     );
@@ -661,12 +636,10 @@ export function NewKnowledgePage() {
             }`
           : source === "file"
             ? `${plural(documents.length, "File")} Ready`
-            : `${plural(completeFaqs.length - faqServerErrorCount, "Question")} Ready${
-                hasServerFaqError
-                  ? ` · ${faqServerErrorCount > 0 ? `${faqServerErrorCount} Need Fixing · ` : ""}Fix Or Remove The Marked Questions To Continue`
-                  : faqView === "write" &&
-                      faqRows.length > completeFaqs.length &&
-                      !hasIncompleteFaq
+            : `${plural(completeFaqs.length, "Question")} Ready${
+                hasFaqToFix
+                  ? ` · ${faqsToFix.length} Need Fixing · Fix Or Remove The Marked Questions To Continue`
+                  : faqView === "write" && faqRows.length > filledFaqs.length
                     ? " · The Empty One Is Skipped"
                     : ""
               }`;
@@ -731,7 +704,12 @@ export function NewKnowledgePage() {
             side={
               <KnowledgeScopePanel
                 value={scope}
-                onChange={setScope}
+                onChange={(next) => {
+                  setScope(next);
+                  // "Already exists for …" depends on Applies To: once it
+                  // changes, the questions can be sent again to be checked.
+                  setServerErrors({});
+                }}
                 showErrors={showErrors}
               />
             }
@@ -795,7 +773,11 @@ export function NewKnowledgePage() {
                 rows={faqRows}
                 onRowsChange={setFaqRows}
                 view={faqView}
-                onViewChange={setFaqView}
+                onViewChange={(next) => {
+                  setFaqView(next);
+                  // Each tab starts clean, errors from the other one included.
+                  setShowErrors(false);
+                }}
                 categories={faqCategories}
                 onCategoriesChange={setFaqCategories}
                 categoryOptions={categoryOptions}
@@ -804,7 +786,7 @@ export function NewKnowledgePage() {
                 serverErrors={serverErrors}
                 onServerErrorsChange={setServerErrors}
                 error={
-                  showErrors && completeFaqs.length === 0 && !hasIncompleteFaq
+                  showErrors && filledFaqs.length === 0
                     ? "Add at least one question and answer"
                     : undefined
                 }
@@ -840,10 +822,7 @@ export function NewKnowledgePage() {
               disabled={
                 uploadStarted
                   ? unsentCount > 0 && isStorageFull
-                  : readyCount === 0 ||
-                    isStorageFull ||
-                    hasIncompleteFaq ||
-                    hasServerFaqError
+                  : readyCount === 0 || isStorageFull || hasFaqToFix
               }
               onClick={() => {
                 if (!uploadStarted) void handleSubmit();
@@ -1363,7 +1342,7 @@ function FaqContent({
         hint="Used for every question below that doesn't have its own category."
       />
 
-      {view === "import" && importNote && (
+      {view === "import" && showTable && importNote && (
         <p
           role="status"
           className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
