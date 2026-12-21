@@ -86,7 +86,7 @@ export default function CustomizationLivePreview({
         <CardHeader>
           <div className="flex w-full items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2">
-              Live preview
+              Live Chatbot Preview
               <InfoIcon text="A live approximation of the chat widget with your colors, logo, messages, quick actions, and links. Changes appear here as you edit — hit Save Changes to publish them to your store." />
             </CardTitle>
           </div>
@@ -196,10 +196,8 @@ export default function CustomizationLivePreview({
                   </>
                 ) : (
                   <>
-                    <div
-                      className="flex items-center justify-between gap-2 px-3 py-3"
-                      style={{ backgroundColor: themeColor }}
-                    >
+                    {/* Messages header */}
+                    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-black/15 bg-white px-3 py-3">
                       <div className="flex items-center gap-2">
                         <div className="flex min-w-0 items-center gap-2">
                           {logoUrl && (
@@ -210,25 +208,25 @@ export default function CustomizationLivePreview({
                               className="size-9 rounded-full object-contain"
                             />
                           )}
-                          <div className="min-w-0 text-white">
-                            <p className="truncate text-sm font-semibold">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-black">
                               {personaName?.trim() || "Your Support Team"}
                             </p>
-                            <p className="truncate text-xs opacity-80">
-                              {storeLabel}
-                            </p>
+                            {/* <p className="truncate text-xs text-slate-600">
+                            {storeLabel}
+                          </p> */}
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-1 text-slate-600">
+                      <div className="flex items-center gap-1 text-black">
                         <span className="inline-flex size-9 items-center justify-center rounded-full transition hover:bg-slate-100">
                           <IconVolume className="size-4" />
                         </span>
                         <span className="inline-flex size-9 items-center justify-center rounded-full transition hover:bg-slate-100">
                           <IconMaximize className="size-4" />
                         </span>
-                        <span className="inline-flex size-9 items-center justify-center rounded-full">
-                          <IconX className="size-4 text-white" />
+                        <span className="inline-flex size-9 items-center justify-center rounded-full transition hover:bg-slate-100">
+                          <IconX className="size-4" />
                         </span>
                       </div>
                     </div>
