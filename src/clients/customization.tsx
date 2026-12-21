@@ -290,44 +290,51 @@ export default function Customization() {
 
       formik.setErrors({});
       setQuickLinkRowErrors([]);
-      let result;
-      if (logoFile) {
-        result = await dispatch(
-          UpdateWidgetCustomizationWithImage({
-            storeId,
-            payload,
-            logoFile,
-          }),
-        );
-      } else {
-        result = await dispatch(
-          UpdateWidgetCustomization({ storeId, payload }),
-        );
-      }
-
-      const fulfilled =
-        UpdateWidgetCustomization.fulfilled.match(result) ||
-        UpdateWidgetCustomizationWithImage.fulfilled.match(result);
-
-      if (fulfilled) {
-        formik.resetForm({ values });
-        populate(result.payload as WidgetCustomizationDataResponse);
-        setHasQuickActionChanges(false);
-      } else {
-        const errors = serverFieldErrors(result.payload);
-        const rowErrors: Record<string, string>[] = [];
-        for (const [key, message] of Object.entries(errors)) {
-          const match = /^quick_links\.(\d+)\.(.+)$/.exec(key);
-          if (!match) continue;
-          const index = Number(match[1]);
-          const field = match[2];
-          rowErrors[index] = { ...rowErrors[index], [field]: message };
+      try {
+        let result;
+        if (logoFile) {
+          result = await dispatch(
+            UpdateWidgetCustomizationWithImage({
+              storeId,
+              payload,
+              logoFile,
+            }),
+          );
+        } else {
+          result = await dispatch(
+            UpdateWidgetCustomization({ storeId, payload }),
+          );
         }
-        applyServerFieldErrors(formik, result.payload);
-        setQuickLinkRowErrors(rowErrors);
+
+        const fulfilled =
+          UpdateWidgetCustomization.fulfilled.match(result) ||
+          UpdateWidgetCustomizationWithImage.fulfilled.match(result);
+
+        if (fulfilled) {
+          formik.resetForm({ values });
+          populate(result.payload as WidgetCustomizationDataResponse);
+          setHasQuickActionChanges(false);
+        } else {
+          const errors = serverFieldErrors(result.payload);
+          const rowErrors: Record<string, string>[] = [];
+          for (const [key, message] of Object.entries(errors)) {
+            const match = /^quick_links\.(\d+)\.(.+)$/.exec(key);
+            if (!match) continue;
+            const index = Number(match[1]);
+            const field = match[2];
+            rowErrors[index] = { ...rowErrors[index], [field]: message };
+          }
+          applyServerFieldErrors(formik, result.payload);
+          setQuickLinkRowErrors(rowErrors);
+        }
+        widgetSaveSucceededRef.current = fulfilled;
+        return fulfilled;
+      } catch (error) {
+        console.error("Widget customization save failed:", error);
+        toast.error("Failed to save widget customization.");
+        widgetSaveSucceededRef.current = false;
+        return false;
       }
-      widgetSaveSucceededRef.current = fulfilled;
-      return fulfilled;
     },
   });
 
