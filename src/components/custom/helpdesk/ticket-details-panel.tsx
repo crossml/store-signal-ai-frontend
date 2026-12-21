@@ -207,12 +207,22 @@ function formatSpan(minutes: number, trim = false) {
   return `${mins}m`;
 }
 
-/** The ticket's order among the customer's, matched on its number. */
+/**
+ * The ticket's order among the customer's: by its id when the ticket's
+ * details sent one, else matched on its number (the ticket list sends only
+ * the number).
+ */
 export function findLinkedOrder(
   orderId: string | null | undefined,
   orders: OrderData[] | null | undefined,
+  orderPk?: number | null,
 ) {
-  if (!orderId || !orders?.length) return null;
+  if (!orders?.length) return null;
+  if (orderPk) {
+    const byPk = orders.find((order) => order.id === orderPk);
+    if (byPk) return byPk;
+  }
+  if (!orderId) return null;
   const wanted = String(orderId).replace(/^#/, "").trim();
   return (
     orders.find(
@@ -726,21 +736,187 @@ function OrderCard({
   );
 }
 
+/**
+ * Pick one of the customer's orders for the ticket. The list is the one
+ * the sidebar already holds, searched here by order number.
+ */
+function OrderPicker({
+  orders,
+  linkedId,
+  loading,
+  disabled,
+  onPick,
+  children,
+}: {
+  orders: OrderData[];
+  linkedId: number | null;
+  loading?: boolean;
+  disabled?: boolean;
+  onPick: (orderId: number) => void;
+  /** The trigger button. */
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const wanted = search.trim().replace(/^#/, "").toLowerCase();
+  const shown = wanted
+    ? orders.filter((order) =>
+        String(order.order_number ?? "")
+          .replace(/^#/, "")
+          .toLowerCase()
+          .includes(wanted),
+      )
+    : orders;
+
+  return (
+    // Modal: below `xl` the panel is a drawer, which locks scrolling and
+    // taps outside itself, and a popover is drawn outside it.
+    <Popover
+      modal
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setSearch("");
+      }}
+    >
+      <PopoverTrigger asChild disabled={disabled}>
+        {children}
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="max-h-(--radix-popover-content-available-height) w-80 p-0"
+      >
+        <div className="p-2">
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search by order number"
+            label="Search orders"
+          />
+        </div>
+        <div className="max-h-72 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1 pb-1">
+          {loading ? (
+            <LoadingState label="Loading orders…" className="py-6" />
+          ) : shown.length === 0 ? (
+            <p className="px-2 py-4 text-center text-sm text-muted-foreground">
+              {wanted ? "No orders found." : "This customer has no orders."}
+            </p>
+          ) : (
+            shown.map((order) => {
+              const linked = order.id === linkedId;
+              const badge = fulfillmentBadge(order.fulfillment_status);
+              return (
+                <button
+                  key={order.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={linked}
+                  disabled={linked}
+                  className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent"
+                  onClick={() => {
+                    setOpen(false);
+                    setSearch("");
+                    onPick(order.id);
+                  }}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2">
+                      <span className="font-semibold">
+                        #{String(order.order_number ?? "").replace(/^#/, "")}
+                      </span>
+                      <span
+                        className={cn(
+                          "rounded px-1.5 py-0.5 text-[11px] font-medium",
+                          badge.className,
+                        )}
+                      >
+                        {badge.label}
+                      </span>
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                      {formatTicketDate(order.created_at)} · {itemCount(order)}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-medium">
+                    {formatMoney(order.total_price, order.currency)}
+                  </span>
+                  {linked ? (
+                    <IconCheck className="size-4 shrink-0 text-primary" />
+                  ) : null}
+                </button>
+              );
+            })
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function LinkedOrderSection({
   ticket,
   orders,
   onOrdersSync,
   orderSyncLoading,
   ordersDisabled,
+  ordersLoading,
+  canEdit,
+  orderUpdating,
+  onOrderChange,
+  onRequestOrderUnlink,
 }: {
   ticket: SupportTicket;
   orders?: OrderData[] | null;
   onOrdersSync: () => void;
   orderSyncLoading?: boolean;
   ordersDisabled?: boolean;
+  ordersLoading?: boolean;
+  /** Open ticket with a customer: the order can be linked, changed or removed. */
+  canEdit: boolean;
+  orderUpdating?: boolean;
+  onOrderChange?: (orderId: number) => void;
+  /** Asks first, then unlinks. */
+  onRequestOrderUnlink?: () => void;
 }) {
-  const order = findLinkedOrder(ticket.order_id, orders);
+  const order = findLinkedOrder(ticket.order_id, orders, ticket.order);
   const phone = useContext(PhoneLayout);
+  const editable = canEdit && Boolean(onOrderChange);
+  const linkedId = order?.id ?? ticket.order ?? null;
+
+  const picker = (label: string, icon: Icon) => {
+    const PickerIcon = icon;
+    return (
+      <OrderPicker
+        orders={orders ?? []}
+        linkedId={linkedId}
+        loading={ordersLoading}
+        disabled={orderUpdating}
+        onPick={(orderId) => onOrderChange?.(orderId)}
+      >
+        <Button variant="outline" size="sm" disabled={orderUpdating}>
+          <PickerIcon data-icon="inline-start" />
+          {label}
+        </Button>
+      </OrderPicker>
+    );
+  };
+
+  const actions =
+    editable && ticket.order_id ? (
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {picker("Change Order", IconPencil)}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-destructive hover:text-destructive"
+          disabled={orderUpdating}
+          onClick={onRequestOrderUnlink}
+        >
+          <IconX data-icon="inline-start" />
+          Remove
+        </Button>
+      </div>
+    ) : null;
 
   return (
     <Section
@@ -783,8 +959,14 @@ function LinkedOrderSection({
           </Button>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">No order linked.</p>
+        <>
+          <p className="text-sm text-muted-foreground">No order linked.</p>
+          {editable ? (
+            <div className="mt-3">{picker("Link Order", IconPlus)}</div>
+          ) : null}
+        </>
       )}
+      {actions}
     </Section>
   );
 }
@@ -836,6 +1018,11 @@ export type TicketDetailsProps = TagProps & {
   onOrdersSync: () => void;
   orderSyncLoading?: boolean;
   ordersDisabled?: boolean;
+  /** Links the ticket to one of its customer's orders, or changes it. */
+  onOrderChange?: (orderId: number) => void;
+  /** Asks first, then unlinks the ticket's order. */
+  onRequestOrderUnlink?: () => void;
+  orderUpdating?: boolean;
   otherTickets: ThreadTicketData[];
   otherTicketsLoading?: boolean;
   onLinkCustomer: () => void;
@@ -1177,6 +1364,13 @@ function TicketTab(props: TicketDetailsProps) {
       onOrdersSync={props.onOrdersSync}
       orderSyncLoading={props.orderSyncLoading}
       ordersDisabled={props.ordersDisabled}
+      ordersLoading={props.ordersLoading}
+      // Only the ticket customer's orders can be linked, and a resolved or
+      // closed ticket is read-only.
+      canEdit={!isClosed && Boolean(props.customer)}
+      orderUpdating={props.orderUpdating}
+      onOrderChange={props.onOrderChange}
+      onRequestOrderUnlink={props.onRequestOrderUnlink}
     />
   );
 
@@ -1248,7 +1442,7 @@ function CustomerTab({
   onLinkCustomer,
 }: TicketDetailsProps) {
   const orders = useMemo(() => customer?.orders ?? [], [customer?.orders]);
-  const linked = findLinkedOrder(ticket.order_id, orders);
+  const linked = findLinkedOrder(ticket.order_id, orders, ticket.order);
 
   if (!customer) {
     return (
@@ -1557,6 +1751,10 @@ function ActivityTab({
           ) : item.type === SUPPORT_TICKET_CHANGE_TYPES.TAG_ADDED ||
             item.type === SUPPORT_TICKET_CHANGE_TYPES.TAG_REMOVED ? (
             <IconTag className="size-3.5 text-violet-600" />
+          ) : item.type === SUPPORT_TICKET_CHANGE_TYPES.ORDER_LINKED ||
+            item.type === SUPPORT_TICKET_CHANGE_TYPES.ORDER_CHANGED ||
+            item.type === SUPPORT_TICKET_CHANGE_TYPES.ORDER_UNLINKED ? (
+            <IconShoppingBag className="size-3.5 text-sky-600" />
           ) : isTicketChange(item) ? (
             <IconPencil className="size-3.5 text-amber-600" />
           ) : item.type === "assigned" ? (
