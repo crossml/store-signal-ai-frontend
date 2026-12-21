@@ -83,9 +83,12 @@ const CHANGE_FIELD: Record<SupportTicketChangeType, string> = {
   [SUPPORT_TICKET_CHANGE_TYPES.SENTIMENT_CHANGED]: "Sentiment",
   [SUPPORT_TICKET_CHANGE_TYPES.TAG_ADDED]: "Tag",
   [SUPPORT_TICKET_CHANGE_TYPES.TAG_REMOVED]: "Tag",
+  [SUPPORT_TICKET_CHANGE_TYPES.ORDER_LINKED]: "Order",
+  [SUPPORT_TICKET_CHANGE_TYPES.ORDER_CHANGED]: "Order",
+  [SUPPORT_TICKET_CHANGE_TYPES.ORDER_UNLINKED]: "Order",
 };
 
-/** Whether an activity entry is a priority, language, sentiment or tag change. */
+/** Whether an activity entry is a priority, language, sentiment, tag or order change. */
 export function isTicketChange(
   item: SupportTicketActivityItem,
 ): item is SupportTicketActivityItem & { type: SupportTicketChangeType } {
@@ -106,6 +109,12 @@ export function ticketChangeTitle(
     return `${field} added: ${item.to_value}`;
   if (item.type === SUPPORT_TICKET_CHANGE_TYPES.TAG_REMOVED)
     return `${field} removed: ${item.from_value}`;
+  if (item.type === SUPPORT_TICKET_CHANGE_TYPES.ORDER_LINKED)
+    return `${field} linked: #${item.to_value}`;
+  if (item.type === SUPPORT_TICKET_CHANGE_TYPES.ORDER_UNLINKED)
+    return `${field} unlinked: #${item.from_value}`;
+  if (item.type === SUPPORT_TICKET_CHANGE_TYPES.ORDER_CHANGED)
+    return `${field} changed from #${item.from_value} to #${item.to_value}`;
 
   const label = (value: string) =>
     item.type === SUPPORT_TICKET_CHANGE_TYPES.LANGUAGE_CHANGED

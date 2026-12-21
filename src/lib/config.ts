@@ -460,6 +460,9 @@ export const ENDPOINTS = {
     createAPIUrl(`/support/tickets/${ticket_id}/status/`, "django"),
   supportTicketPriorityUpdate: (ticket_id: number) =>
     createAPIUrl(`/support/tickets/${ticket_id}/priority/`, "django"),
+  // PUT { order: <id> } to link or change the order, { order: null } to unlink.
+  supportTicketOrderUpdate: (ticket_id: number) =>
+    createAPIUrl(`/support/tickets/${ticket_id}/order/`, "django"),
   supportTicketActivity: (ticket_id: number) =>
     createAPIUrl(`/support/tickets/${ticket_id}/activity/`, "django"),
   supportTicketLanguageSentimentUpdate: (ticket_id: number) =>
