@@ -212,9 +212,6 @@ export default function CustomizationLivePreview({
                             <p className="truncate text-sm font-semibold text-black">
                               {personaName?.trim() || "Your Support Team"}
                             </p>
-                            {/* <p className="truncate text-xs text-slate-600">
-                            {storeLabel}
-                          </p> */}
                           </div>
                         </div>
                       </div>
