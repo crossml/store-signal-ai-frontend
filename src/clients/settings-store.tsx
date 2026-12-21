@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useRef } from "react";
+import { useSession } from "next-auth/react";
 import type { OnChangeFn, PaginationState } from "@tanstack/react-table";
 import { toast } from "sonner";
 import { IconPlus } from "@tabler/icons-react";
@@ -32,12 +33,16 @@ import { StoreAllowedIpsDrawer } from "@/components/custom/store-allowed-ips-dra
 import { StorePdpQuestionsDialog } from "@/components/custom/store-pdp-questions-dialog";
 import { StoreWidgetScriptDialog } from "@/components/custom/store-widget-script-dialog";
 import { getStoreColumns } from "@/components/custom/stores-columns";
+import { goToShopify } from "@/components/custom/shopify-oauth-return";
+import { StoreTakenDialog } from "@/components/custom/store-taken-dialog";
+import { can } from "@/lib/access-rules";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import {
-  // DeactivateStore,
   FetchStoresList,
-  // GetStores,
+  GetStores,
+  SetStoreActive,
   setSelectedStore,
+  type StoreHolder,
   type StoreListItem,
 } from "@/redux/api-slice/stores-slice";
 
@@ -50,16 +55,18 @@ const hasEnteredData = (root: HTMLElement | null) =>
 
 export default function SettingsStore() {
   const dispatch = useAppDispatch();
+  const { data: session } = useSession();
+  // Owner only, like the backend.
+  const canChangeStatus = can(session?.user, undefined);
   const selectedStore = useAppSelector(
     (state) => state.GetStoresReducer.selectedStore,
   );
   const { FetchStoresListData, FetchStoresListIsLoading } = useAppSelector(
     (state) => state.GetStoresReducer.FetchStoresListState,
   );
-  // Store deactivation is hidden until the product allows users to deactivate stores.
-  // const { DeactivateStoreIsLoading } = useAppSelector(
-  //   (state) => state.GetStoresReducer.DeactivateStoreState,
-  // );
+  const SetStoreActiveIsLoading = useAppSelector(
+    (state) => state.GetStoresReducer.SetStoreActiveIsLoading,
+  );
 
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -74,9 +81,10 @@ export default function SettingsStore() {
   const [ipsTarget, setIpsTarget] = useState<StoreListItem | null>(null);
   const [scriptTarget, setScriptTarget] = useState<StoreListItem | null>(null);
   const [pdpTarget, setPdpTarget] = useState<StoreListItem | null>(null);
-  // Store deactivation is hidden until the product allows users to deactivate stores.
-  // const [deactivateTarget, setDeactivateTarget] =
-  //   useState<StoreListItem | null>(null);
+  const [deactivateTarget, setDeactivateTarget] =
+    useState<StoreListItem | null>(null);
+  // The other account a store being activated is active in.
+  const [taken, setTaken] = useState<StoreHolder | null>(null);
 
   useEffect(() => {
     const handle = setTimeout(() => {
@@ -136,21 +144,23 @@ export default function SettingsStore() {
     });
   };
 
-  // Store deactivation is hidden until the product allows users to deactivate stores.
-  // const confirmDeactivate = async () => {
-  //   if (!deactivateTarget) return;
-  //   const { code, name } = deactivateTarget;
-  //   const result = await dispatch(DeactivateStore({ code, name }));
-  //   if (DeactivateStore.fulfilled.match(result)) {
-  //     setDeactivateTarget(null);
-  //     // The deactivated store can't stay selected; clearing the selection
-  //     // lets the switcher's hydrate effect pick a valid one from the
-  //     // refreshed list.
-  //     if (code === selectedStore) dispatch(setSelectedStore(""));
-  //     dispatch(GetStores({}));
-  //     dispatch(FetchStoresList(request));
-  //   }
-  // };
+  // Deactivate or activate a store, then show it in both lists. A Shopify
+  // store comes back through Shopify's approval; one active in another
+  // account names that account.
+  const changeStatus = async (store: StoreListItem, active: boolean) => {
+    const result = await dispatch(SetStoreActive({ code: store.code, active }));
+    if (SetStoreActive.rejected.match(result)) {
+      if (result.payload?.holder) setTaken(result.payload.holder);
+      return;
+    }
+    setDeactivateTarget(null);
+    if (result.payload.authorizeUrl) {
+      goToShopify(result.payload.authorizeUrl);
+      return;
+    }
+    dispatch(GetStores({}));
+    dispatch(FetchStoresList(request));
+  };
 
   const columns = useMemo(
     () =>
@@ -160,11 +170,12 @@ export default function SettingsStore() {
         onGetWidgetScript: setScriptTarget,
         onPdpQuestions: setPdpTarget,
         onSelect: handleSelect,
-        // Store deactivation is hidden until the product allows users to deactivate stores.
-        // onDeactivate: setDeactivateTarget,
+        canChangeStatus,
+        onDeactivate: setDeactivateTarget,
+        onActivate: (store) => changeStatus(store, true),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [selectedStore],
+    [selectedStore, canChangeStatus, request],
   );
 
   const hasQuery = debouncedSearch.length > 0;
@@ -270,8 +281,6 @@ export default function SettingsStore() {
         onOpenChange={(open) => !open && setPdpTarget(null)}
       />
 
-      {/*
-      Store deactivation is hidden until the product allows users to deactivate stores.
       <AlertDialog
         open={Boolean(deactivateTarget)}
         onOpenChange={(open) => !open && setDeactivateTarget(null)}
@@ -282,29 +291,29 @@ export default function SettingsStore() {
               Deactivate {deactivateTarget?.name}?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              StoreSignal stops working on this store: its chat widget no longer
-              loads and the dashboard stops syncing its data. Contact support to
-              reactivate it.
+              The chat turns off, and its Shopify updates and syncs stop. Its
+              plan won&apos;t renew: it runs to the end of the period you paid
+              for. Its data stays here, view only. You can activate it again at
+              any time, or connect it to another StoreSignal account.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              className={buttonVariants({ variant: "destructive" })}
-              disabled={DeactivateStoreIsLoading}
+              variant="destructive"
+              disabled={SetStoreActiveIsLoading}
               onClick={(event) => {
                 event.preventDefault();
-                confirmDeactivate();
+                if (deactivateTarget) changeStatus(deactivateTarget, false);
               }}
             >
-              {DeactivateStoreIsLoading
-                ? "Deactivating..."
-                : "Deactivate Store"}
+              {SetStoreActiveIsLoading ? "Deactivating..." : "Deactivate Store"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      */}
+
+      <StoreTakenDialog holder={taken} onClose={() => setTaken(null)} />
     </div>
   );
 }

@@ -4,6 +4,14 @@ import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { toast } from "sonner";
 import { isAxiosError } from "axios";
 
+export type SettingsSectionHandle = {
+  validate: () => Promise<boolean>;
+  save: () => Promise<boolean>;
+  discard: () => void;
+  isDirty: () => boolean;
+  isLoading: () => boolean;
+};
+
 export type WidgetQuickAction = {
   id?: number;
   name: string;
