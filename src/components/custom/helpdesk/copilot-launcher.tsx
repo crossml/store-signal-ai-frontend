@@ -10,7 +10,6 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { usePlanFeature } from "@/hooks/use-plan-feature";
 import { cn } from "@/lib/utils";
 import Image from "next/image";
-<Image src="/copilot-logo.svg" alt="" width={20} height={20} />;
 export function CopilotLauncher({
   storeCode,
   ticketId,
