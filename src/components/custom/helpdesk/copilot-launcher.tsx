@@ -85,7 +85,9 @@ export function CopilotLauncher({
       aria-label="Open Copilot"
       onClick={() => setOpen(true)}
       className={cn(
-        "fixed right-4 bottom-20 z-40 h-11 gap-2 rounded-full border-2 border-primary/40 bg-background px-5 text-base font-semibold text-primary shadow-lg hover:bg-primary/5 hover:text-primary md:right-6 md:bottom-6",
+        "fixed right-4 bottom-20 z-40 h-10 gap-2 rounded-full border-2 border-primary/40 bg-background px-4 text-sm font-semibold text-primary shadow-lg hover:bg-primary/5 hover:text-primary",
+        "md:bottom-24 md:right-6 md:h-9 md:px-3 md:text-sm",
+        "xl:bottom-6 xl:h-11 xl:px-5 xl:text-base",
         className,
       )}
     >
