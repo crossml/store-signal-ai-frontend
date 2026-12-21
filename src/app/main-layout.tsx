@@ -5,6 +5,7 @@ import { MobileTopBar } from "@/components/custom/mobile-nav";
 import { OnboardingDrawer } from "@/components/custom/onboarding-drawer";
 import { PortalTour } from "@/components/custom/portal-tour";
 import { ShopifyOauthReturn } from "@/components/custom/shopify-oauth-return";
+import { StoreDeactivatedBanner } from "@/components/custom/store-deactivated-banner";
 import { StorePaused } from "@/components/custom/store-paused";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import {
@@ -224,6 +225,7 @@ export default function MainLayout({
               <SubSidebarContext.Provider
                 value={{ hidden: subSidebarHidden, toggle: toggleSubSidebar }}
               >
+                {!GetStoresIsLoading && <StoreDeactivatedBanner />}
                 {GetStoresIsLoading ? (
                   <StoreLoading />
                 ) : pausedPage ? (
