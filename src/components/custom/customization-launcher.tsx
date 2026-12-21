@@ -84,7 +84,7 @@ export default function CustomizationLauncher({
 }: CustomizationLauncherProps) {
   return (
     <SectionCard
-      title="Chat button"
+      title="Chat Button"
       description="Where the chat button sits on your storefront and how it looks."
     >
       <Field className="gap-2">

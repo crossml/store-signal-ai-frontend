@@ -207,7 +207,7 @@ export default function CustomizationLivePreview({
                             <img
                               src={logoUrl}
                               alt=""
-                              className="size-9 rounded-full bg-white object-contain"
+                              className="size-9 rounded-full object-contain"
                             />
                           )}
                           <div className="min-w-0 text-white">

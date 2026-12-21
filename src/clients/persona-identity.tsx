@@ -39,7 +39,7 @@ import {
   type PersonaIdentityData,
 } from "@/redux/api-slice/brand-voice-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
-import type { SettingsSectionHandle } from "@/types/settings-section";
+import type { SettingsSectionHandle } from "@/redux/api-slice/customization-slice";
 import { formikErrorsFromZod, applyServerFieldErrors } from "@/lib/form-errors";
 import {
   AGENT_BACKSTORY_MAX_LENGTH,

@@ -30,7 +30,7 @@ export default function BrandVoiceTonePresetSelector({
 }: BrandVoiceTonePresetSelectorProps) {
   return (
     <SectionCard
-      title="Tone preset"
+      title="Tone Preset"
       description="Pick a starter voice. If the store already has a saved profile, the preview will stay synced to that data."
     >
       {/* Controlled, not `defaultValue`: an uncontrolled group reads its

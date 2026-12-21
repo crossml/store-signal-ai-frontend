@@ -138,14 +138,14 @@ export default function CustomizationChatSuggestions({
 
   return (
     <SectionCard
-      title="Chat suggestions"
+      title="Chat Suggestions"
       description="Show suggested questions above the chat button."
       className="@container"
     >
       <Field orientation="horizontal" className="items-center gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <FieldLabel htmlFor="chat-suggestions-switch">
-            Show suggestions
+            Show Suggestions
           </FieldLabel>
           <FieldDescription>
             They show only while the chat is closed, and hide when it opens.
@@ -176,6 +176,27 @@ export default function CustomizationChatSuggestions({
           <PagePreview withSuggestions={false} primary={primary} />
         </StateCard>
       </div>
+      <Field orientation="horizontal" className="items-center gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <FieldLabel htmlFor="hesitation-help-switch">
+            Help Unsure Shoppers
+          </FieldLabel>
+          <FieldDescription>
+            On a product page, a short note above the chat button offers help
+            when a shopper seems unsure, for example switching sizes or opening
+            the size chart. It replaces the product page&apos;s timed pop-up.
+          </FieldDescription>
+        </div>
+        <Typography variant="small">
+          {hesitationEnabled ? "On" : "Off"}
+        </Typography>
+        <Switch
+          id="hesitation-help-switch"
+          checked={hesitationEnabled}
+          onCheckedChange={onHesitationChange}
+          aria-label="Help unsure shoppers on product pages"
+        />
+      </Field>
     </SectionCard>
   );
 }

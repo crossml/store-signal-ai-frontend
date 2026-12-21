@@ -53,7 +53,7 @@ import type {
 } from "@/components/custom/customization-types";
 import PersonaIdentity from "@/clients/persona-identity";
 import BrandVoiceToneStyleEditor from "@/clients/tone";
-import type { SettingsSectionHandle } from "@/types/settings-section";
+import type { SettingsSectionHandle } from "@/redux/api-slice/customization-slice";
 
 const DEFAULT_PRIMARY = "#6c5ce7";
 const DEFAULT_SECONDARY = "#f3f4f6";
@@ -772,7 +772,7 @@ export default function Customization() {
     launcherTexts: formik.values.launcher_texts,
     personaName,
     storeLabel,
-    logoUrl,
+    logoUrl: logoUrl || "/Store_Signal_AI.svg",
     welcomeMessage,
     greetingMessage,
     themeColor,
