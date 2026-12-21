@@ -239,7 +239,7 @@ export default function Threads() {
     <div className="flex flex-col gap-6 p-4">
       <PageHeading
         title="Threads"
-        description="Every conversation your AI assistant has handled — search, filter, and open any thread for its full transcript."
+        description="Search every conversation your AI assistant has handled, and open any thread to read the full transcript."
       />
       <ThreadFilteration
         filters={filters}

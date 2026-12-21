@@ -175,7 +175,7 @@ function SetupCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Forward {channel.email} To Store Signal</CardTitle>
+        <CardTitle>Forward {channel.email} To StoreSignal</CardTitle>
         <CardDescription>
           Add this address as a forwarding destination in your mailbox.
         </CardDescription>

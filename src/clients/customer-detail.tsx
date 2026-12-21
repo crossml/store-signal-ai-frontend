@@ -627,7 +627,9 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
             <IconArrowLeft />
           </Link>
         </Button>
-        <h1 className="text-xl font-bold">Customer</h1>
+        <h1 className="font-heading text-xl font-semibold tracking-tight">
+          Customer Details
+        </h1>
       </div>
       <nav aria-label="Breadcrumb" className="hidden text-sm lg:flex">
         <Link
@@ -645,7 +647,9 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
           <CustomerAvatar name={name} size="size-12" />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="truncate text-xl font-semibold">{name}</h2>
+              <h2 className="truncate font-heading text-xl font-semibold tracking-tight">
+                {name}
+              </h2>
               {badge ? <CustomerBadgeTag badge={badge} /> : null}
               <ReturningBadge summary={journeySummary} />
             </div>

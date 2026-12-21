@@ -13,7 +13,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { Typography } from "@/components/ui/typography";
 import { BADGE_TONE_STYLES } from "@/lib/badge-tones";
 import {
   KNOWLEDGE_FAQ_CAP,
@@ -68,6 +67,7 @@ import {
   type KnowledgeCategoryOption,
 } from "@/components/custom/knowledge/knowledge-category-picker";
 import { KnowledgeStorageNotice } from "@/components/custom/knowledge/knowledge-storage-notice";
+import { PageHeading } from "@/components/custom/page-heading";
 import { KnowledgeScopePanel } from "@/components/custom/knowledge/knowledge-scope-panel";
 import {
   DEFAULT_KNOWLEDGE_SCOPE,
@@ -657,9 +657,11 @@ export function NewKnowledgePage() {
           <IconArrowLeft className="size-4" />
           Knowledge
         </Button>
-        <Typography variant="h4" as="h1">
-          Add Knowledge
-        </Typography>
+        <PageHeading
+          title="Add Knowledge"
+          description="Add website pages, documents, articles, or questions and answers for your AI assistant to learn from."
+          descriptionClassName="max-sm:hidden"
+        />
       </div>
 
       <AddKnowledgeStepper step={step} />

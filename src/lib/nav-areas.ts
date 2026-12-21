@@ -103,7 +103,7 @@ export const NAV_AREAS = {
         description:
           "Every shopper this store has, with spend and contact details.",
         pageDescription:
-          "Who your best customers are and who is about to stop buying.",
+          "See who your best customers are and who is about to stop buying.",
         icon: IconUsersGroup,
       },
       {
@@ -112,7 +112,7 @@ export const NAV_AREAS = {
         description:
           "Shoppers who browsed without signing in, and what they did.",
         pageDescription:
-          "Every shopper who browsed without signing in: how often they came back, what they looked at and whether they chatted. Once a guest logs in or gives their email in a chat, they move to Customers.",
+          "See shoppers who browsed without signing in: how often they came back, what they looked at and whether they chatted. A guest moves to Customers once they log in or share their email in a chat.",
         icon: IconUserQuestion,
       },
       {
@@ -120,7 +120,7 @@ export const NAV_AREAS = {
         title: "Orders",
         description: "Every order placed, with payment and delivery state.",
         pageDescription:
-          "Every order this store has taken — what was paid, what shipped, and where it got to.",
+          "Track every order your store has taken, from payment to delivery.",
         icon: IconShoppingBag,
       },
     ],
@@ -184,7 +184,8 @@ export const NAV_AREAS = {
         href: "/settings/general",
         title: "General",
         description: "Company profile — name, logo, and identity details.",
-        pageDescription: "Your company's contact details, logo, and address.",
+        pageDescription:
+          "Manage your company's name, logo, contact details, and address.",
         icon: IconBuildingSkyscraper,
         ownerOnly: true,
       },
@@ -193,7 +194,7 @@ export const NAV_AREAS = {
         title: "Staff Management",
         description: "Invite teammates and choose what each one can do.",
         pageDescription:
-          "Manage your company's users and their roles. New staff receive an emailed temporary password.",
+          "Invite teammates and choose what each one can do. New teammates get a temporary password by email.",
         icon: IconUsers,
       },
       {
@@ -201,7 +202,7 @@ export const NAV_AREAS = {
         title: "Stores",
         description: "The stores connected to your company.",
         pageDescription:
-          "Every store connected to your company. Switch which one the dashboard works on, limit its widget to specific IPs, or deactivate it.",
+          "Manage the stores connected to your company. Choose which one you're working on, limit its chat widget to specific IP addresses, or deactivate it.",
         icon: IconBuildingStore,
       },
       {
@@ -209,7 +210,7 @@ export const NAV_AREAS = {
         title: "Helpdesk Tags",
         description: "The labels used to sort tickets.",
         pageDescription:
-          "Label support tickets so they can be grouped, filtered and found quickly.",
+          "Create the tags your team uses to group, filter, and find tickets.",
         icon: IconTags,
       },
       {
@@ -217,7 +218,7 @@ export const NAV_AREAS = {
         title: "SLA Policies",
         description: "How quickly tickets with a tag should be answered.",
         pageDescription:
-          "Set reply and resolution targets per tag. When a ticket has several tags, the policy with the shortest target decides its SLA.",
+          "Set how quickly tickets with each tag should get a reply and be resolved. When a ticket has several tags, the shortest target applies.",
         icon: IconClockHour4,
       },
       {
@@ -225,21 +226,22 @@ export const NAV_AREAS = {
         title: "Email Channel",
         description: "Turn your support mailbox into helpdesk tickets.",
         pageDescription:
-          "Forward your support mailbox to Store Signal and every customer email becomes a ticket you can answer from the helpdesk.",
+          "Forward your support mailbox to StoreSignal so every customer email becomes a ticket you can answer from the helpdesk.",
         icon: IconMail,
       },
       {
         href: "/settings/integrations",
         title: "Integrations",
         description:
-          "Connect the tools you already use, and manage them in one place.",
+          "Connect the tools you already use and manage them in one place.",
         icon: IconPlugConnected,
       },
       {
         href: "/settings/ai-usage",
         title: "AI Usage",
         description: "Balance left, your plan cycle, and where it went.",
-        pageDescription: "AI usage cost for this store by day and capability.",
+        pageDescription:
+          "See what your AI assistant has cost this store, by day and by capability.",
         icon: IconChartBar,
         ownerOnly: true,
       },
@@ -250,7 +252,7 @@ export const NAV_AREAS = {
         // No payment provider named here: Shopify merchants must never see
         // another checkout (App Store rule 1.2.1); the dialogs name theirs.
         pageDescription:
-          "Your current plan, every plan you can move to, extra balance and past payments.",
+          "See your current plan, change plans, add balance, and review past payments.",
         icon: IconCreditCard,
         ownerOnly: true,
       },
@@ -259,7 +261,7 @@ export const NAV_AREAS = {
         title: "Payment History",
         description: "Every payment, with invoices and retries.",
         pageDescription:
-          "Every payment on your account, newest first. Download an invoice for a paid one, or retry a failed one.",
+          "Review every payment on your account, newest first. Download an invoice or retry a failed payment.",
         icon: IconReceipt,
         ownerOnly: true,
       },
@@ -269,7 +271,7 @@ export const NAV_AREAS = {
         description:
           "Connected accounts, and how the AI answers comments and DMs.",
         pageDescription:
-          "The Facebook and Instagram accounts connected to Store Signal AI, and the rules the AI follows when it answers on them.",
+          "Connect your Facebook and Instagram accounts and choose how your AI assistant answers on them.",
         icon: IconBrandMeta,
         items: [
           {
@@ -278,7 +280,7 @@ export const NAV_AREAS = {
             description:
               "Facebook and Instagram accounts connected to Store Signal AI.",
             pageDescription:
-              "Manage the Facebook and Instagram accounts connected to Store Signal AI.",
+              "Connect and manage the Facebook and Instagram accounts your AI assistant answers on.",
             icon: IconSocial,
           },
           // {
@@ -322,7 +324,7 @@ export const NAV_AREAS = {
         title: "AI Workflows",
         description: "Turn the AI's workflows on or off for this store.",
         pageDescription:
-          "Everything your Sales AI and Support AI can do for your customers. Turn one off and the AI stops answering those questions for this store only; workflows that depend on it turn off with it.",
+          "Choose what your Sales AI and Support AI can do for your customers. Turning a workflow off stops it for this store only, along with any workflow that depends on it.",
         icon: IconAutomaticGearbox,
         // Order rule screens, switched off for now:
         // items: [
@@ -370,15 +372,14 @@ export const NAV_AREAS = {
         title: "Persona",
         description: "Who the AI is — its name, role, and how it signs off.",
         pageDescription:
-          "Who the assistant is when it talks to your customers.",
+          "Set who your AI assistant is when it talks to your customers: its name, role, and sign-off.",
         icon: IconUserHexagon,
       },
       {
         href: "/brand-voice/tone-and-style",
         title: "Tone & Style",
         description: "Presets, tone dials, and writing preferences.",
-        pageDescription:
-          "Define how your assistant communicates. Choose a preset and fine-tune the tone to match your brand and customers.",
+        pageDescription: "Pick how the assistant sounds, then fine-tune it.",
         icon: IconAdjustmentsSpark,
       },
       // {
@@ -405,16 +406,16 @@ export const NAV_AREAS = {
         description:
           "Manage the transparency notice shown to shoppers when they interact with your AI assistant.",
         pageDescription:
-          "Manage the notice that lets shoppers know they're interacting with an AI assistant.",
+          "Manage the notice that tells shoppers they're chatting with an AI assistant.",
         icon: IconShield,
       },
       {
         href: "/brand-voice/customisation",
-        title: "Widget Customisation",
+        title: "Widget Customization",
         description:
           "Colors, logo, messages, and quick links for the chat widget.",
         pageDescription:
-          "How the chat widget looks on your storefront — colors, branding, messages, and quick links.",
+          "Customize how the chat widget looks on your storefront: colors, branding, messages, and quick links.",
         icon: IconImageGeneration,
       },
     ],
@@ -470,11 +471,11 @@ export const NAV_AREAS = {
     sections: [
       {
         href: "/campaign/post-sale",
-        title: "Post Sale Templates",
+        title: "Post-Sale Templates",
         description:
           "Import ready-made templates for order placed, shipped, delivered, and review requests.",
         pageDescription:
-          "Import Meta-ready WhatsApp templates for your order lifecycle — placed, shipped, delivered, and review requests. Once imported, they go through the same review process as any other template and show up in WhatsApp Templates.",
+          "Import ready-made WhatsApp templates for order updates: placed, shipped, delivered, and review requests. Imported templates go to Meta for review, then appear in WhatsApp Templates.",
         icon: IconPackage,
       },
       {
@@ -482,7 +483,7 @@ export const NAV_AREAS = {
         title: "WhatsApp Templates",
         description: "Message templates approved for sending on WhatsApp.",
         pageDescription:
-          "Manage the message templates Meta has approved — or is reviewing — for your connected WhatsApp number.",
+          "Create and manage the message templates for your connected WhatsApp number, and track Meta's review of each one.",
         icon: IconBrandWhatsapp,
       },
       // {

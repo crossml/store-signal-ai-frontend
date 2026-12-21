@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Inter } from "next/font/google";
 import "@/app/globals.css";
 import { cn } from "@/lib/utils";
+import { PRODUCT_NAME } from "@/lib/brand";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import MainLayout from "@/app/main-layout";
 import { Toaster } from "@/components/ui/sonner";
@@ -22,8 +23,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    template: "%s | Store Signals AI Analytics",
-    default: "Store Signals AI Analytics",
+    template: `%s | ${PRODUCT_NAME}`,
+    default: PRODUCT_NAME,
   },
   description:
     "Store Signals AI Analytics is a master dashboard for all your store's analytics needs. It provides insights into sales, customer behavior, and inventory management, helping you make informed decisions to grow your business.",

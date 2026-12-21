@@ -811,7 +811,9 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
           <IntegrationLogo integration={integration} className="size-16" />
           <div className="flex flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold">{integration.name}</h1>
+              <h1 className="font-heading text-xl font-semibold tracking-tight">
+                {integration.name}
+              </h1>
               {connection && <StatusBadge status={connection.status} />}
             </div>
             <p className="text-sm text-muted-foreground">

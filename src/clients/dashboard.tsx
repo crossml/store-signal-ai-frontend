@@ -611,7 +611,7 @@ export default function Dashboard() {
     <div className="flex flex-col gap-6 p-4">
       <PageHeading
         title="Dashboard"
-        description="How your AI assistant is performing — engagement, efficiency, sentiment, and conversions at a glance."
+        description="See how your AI assistant is performing: engagement, efficiency, sentiment, and conversions."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <DashboardFilters
