@@ -1067,7 +1067,7 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
           >
             <IconArrowLeft />
           </Button>
-          <h1 className="ml-3 font-heading text-xl font-semibold tracking-tight">
+          <h1 className="ml-3 text-xl font-semibold tracking-tight">
             Thread Details
           </h1>
         </div>
@@ -1096,7 +1096,7 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
                 {getInitials(customerName) ?? "?"}
               </span>
               <div className="min-w-0">
-                <h1 className="truncate font-heading text-xl font-semibold tracking-tight">
+                <h1 className="truncate text-xl font-semibold tracking-tight">
                   {customerName}
                 </h1>
                 <div className="mt-2 flex flex-wrap items-center gap-2">

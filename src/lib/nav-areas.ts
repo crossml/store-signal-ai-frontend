@@ -190,9 +190,9 @@ export const NAV_AREAS = {
       {
         href: "/settings/staff-management",
         title: "Staff Management",
-        description: "Invite teammates and choose what each one can do.",
+        description: "Invite staffs and choose what each one can do.",
         pageDescription:
-          "Invite teammates and choose what each one can do. New teammates get a temporary password by email.",
+          "Invite staffs and choose what each one can do. New staffs get a temporary password by email.",
         icon: IconUsers,
       },
       {
@@ -365,21 +365,6 @@ export const NAV_AREAS = {
       "Everything that shapes how the AI sounds and looks to your customers.",
     icon: IconVolume,
     sections: [
-      {
-        href: "/brand-voice/persona-identity",
-        title: "Persona",
-        description: "Who the AI is — its name, role, and how it signs off.",
-        pageDescription:
-          "Set who your AI assistant is when it talks to your customers: its name, role, and sign-off.",
-        icon: IconUserHexagon,
-      },
-      {
-        href: "/brand-voice/tone-and-style",
-        title: "Tone & Style",
-        description: "Presets, tone dials, and writing preferences.",
-        pageDescription: "Pick how the assistant sounds, then fine-tune it.",
-        icon: IconAdjustmentsSpark,
-      },
       // {
       //   href: "/brand-voice/vocabulary",
       //   title: "Vocabulary",
