@@ -491,11 +491,11 @@ const queues = [
 // picked one gets its own tab next to Open and Reopen until the filter is
 // cleared.
 const statusFilterOptions = [
+  // Not a status: lists tickets of every status. First, as the widest choice.
+  { key: "all", label: "All" },
   { key: "waiting_for_customer", label: "Waiting" },
   { key: "resolved", label: "Resolved" },
   { key: "closed", label: "Closed" },
-  // Not a status: lists tickets of every status.
-  { key: "all", label: "All" },
 ] as const;
 
 const DEFAULT_SORT_ORDER: SupportTicketOrdering = "last_updated";
