@@ -628,6 +628,9 @@ export const CreateKnowledgeItemsBulk = createAsyncThunk(
       publish?: boolean;
       /** Skip the success toast, for a save the user didn't ask for by name. */
       silent?: boolean;
+      /** Skip the error toast, for a screen that shows the reason itself, on
+       * the field it belongs to or in a banner. */
+      quietErrors?: boolean;
     },
     thunkAPI,
   ) => {
@@ -712,9 +715,11 @@ export const CreateKnowledgeItemsBulk = createAsyncThunk(
       // server fault's details are not for the merchant: its message only.
       const itemError =
         (response?.status ?? 500) < 500 ? extractErrorMessage(data?.data) : "";
-      toast.error("Couldn't add knowledge.", {
-        description: itemError || data?.message || "Please try again later.",
-      });
+      if (!input.quietErrors) {
+        toast.error("Couldn't add knowledge.", {
+          description: itemError || data?.message || "Please try again later.",
+        });
+      }
       return thunkAPI.rejectWithValue(data || "Couldn't add knowledge.");
     }
   },
