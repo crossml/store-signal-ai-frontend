@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { IconCrown, IconSparkles, IconX } from "@tabler/icons-react";
+import { IconCrown, IconX } from "@tabler/icons-react";
 
 import { Button } from "@/components/ui/button";
 import { TicketCopilotPanel } from "@/components/custom/ticket-copilot-panel";
@@ -9,7 +9,8 @@ import { useCan } from "@/hooks/use-can";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePlanFeature } from "@/hooks/use-plan-feature";
 import { cn } from "@/lib/utils";
-
+import Image from "next/image";
+<Image src="/copilot-logo.svg" alt="" width={20} height={20} />;
 export function CopilotLauncher({
   storeCode,
   ticketId,
@@ -51,7 +52,7 @@ export function CopilotLauncher({
     >
       <header className="flex h-12 shrink-0 items-center justify-between border-b px-4">
         <p className="flex items-center gap-2 text-sm font-semibold">
-          <IconSparkles className="size-4 text-primary" />
+          <Image src="/copilot-logo.svg" alt="" width={20} height={20} />
           Copilot
         </p>
         <Button
@@ -85,18 +86,26 @@ export function CopilotLauncher({
       aria-label="Open Copilot"
       onClick={() => setOpen(true)}
       className={cn(
-        "fixed right-4 bottom-20 z-40 h-10 gap-2 rounded-full border-2 border-primary/40 bg-background px-4 text-sm font-semibold text-primary shadow-lg hover:bg-primary/5 hover:text-primary",
-        "md:bottom-24 md:right-6 md:h-9 md:px-3 md:text-sm",
-        "xl:bottom-6 xl:h-11 xl:px-5 xl:text-base",
+        "fixed right-4 bottom-20 z-40 size-14 shrink-0 rounded-full border-2 border-primary/40 bg-background p-0 shadow-lg hover:bg-primary/5",
+        "md:right-6 md:bottom-56",
+        "xl:bottom-6",
         className,
       )}
     >
       {planIncluded ? (
-        <IconSparkles className="size-5" fill="currentColor" />
+        <Image
+          src="/copilot-logo.svg"
+          alt=""
+          width={28}
+          height={28}
+          className="size-7 shrink-0"
+        />
       ) : (
-        <IconCrown className="size-5" aria-label="Needs a plan upgrade" />
+        <IconCrown
+          className="size-6 text-primary"
+          aria-label="Needs a plan upgrade"
+        />
       )}
-      Copilot
     </Button>
   );
 }
