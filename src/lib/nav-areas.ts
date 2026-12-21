@@ -1,7 +1,6 @@
 import type { ComponentType } from "react";
 
 import {
-  IconAdjustmentsSpark,
   IconAutomaticGearbox,
   // IconBrandFacebook,
   // IconBrandInstagram,
@@ -27,7 +26,6 @@ import {
   IconPlugConnected,
   IconSpeakerphone,
   IconTags,
-  IconUserHexagon,
   IconUsers,
   IconUserCheck,
   // IconFlag,

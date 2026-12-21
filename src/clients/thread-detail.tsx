@@ -757,7 +757,7 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
     ? "—"
     : handlerNames.length
       ? `AI Agent + ${handlerNames.join(", ")}`
-      : "AI Agent Only";
+      : "AI Agent";
 
   const transcript = (
     <ConversationTranscript

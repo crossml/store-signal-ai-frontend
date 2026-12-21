@@ -92,20 +92,18 @@ export const ENDPOINTS = {
   resetStaffPassword: (id: number) => `/tenancy/staff/${id}/reset-password/`,
 
   // Store Management
-  fetchStoresList: () => "/store/list",
-  // Same list straight from Django — the full store records, for the
-  // Settings → Stores screen (GET needs useBackend). The local route above
-  // is the ported read the store switcher uses.
+  // Every store of the company from Django (GET needs useBackend): the
+  // store switcher and the Settings → Stores screen.
   fetchStoresDirectory: () => "/store/list/",
   // The store's widget key, for showing its embed script after onboarding.
   storeWidgetInit: () => "/store/widget-init/",
   // Whether a store's widget is live (Shopify app stores: read from the
   // live theme), for the install steps.
   storeWidgetStatus: () => "/store/widget-status/",
-  // Detail route for one store; PATCH { is_active: false } deactivates it.
-  // NOTE: endpoint is still being finalised by the backend dev; adjust the
-  // path here once it's confirmed.
-  storeDetail: (code: string) => `/store/${code}/`,
+  // PATCH { is_active } deactivates a store, or activates it again (owner
+  // only). Activating a Shopify store answers with Shopify's authorize URL.
+  storeStatus: (code: string) =>
+    `/store/status/?store_code=${encodeURIComponent(code)}`,
   // Shopify connect (Django, OAuth). Start returns the consent URL to send
   // the browser to; Shopify then redirects back to this app with
   // code/shop/state/hmac/timestamp, which the callback GET forwards verbatim

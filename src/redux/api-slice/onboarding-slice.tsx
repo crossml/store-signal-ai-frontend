@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { bestErrorMessage, errorEnvelope } from "@/lib/api-errors";
 import { ENDPOINTS } from "@/lib/config";
+import type { StoreHolder } from "@/redux/api-slice/stores-slice";
 import { axiosInstance } from "../axios-config";
 
 export type ShopifyConnectedStore = {
@@ -153,7 +154,10 @@ export const StartShopifyOauth = createAsyncThunk<
   { authorize_url: string | null },
   { launch: Record<string, string>; redirectToSetting?: boolean },
   // The HTTP status tells the caller whether the session ran out (401).
-  { rejectValue: { status?: number; message?: string } }
+  // A 409 names the other account the store is active in.
+  {
+    rejectValue: { status?: number; message?: string; holder?: StoreHolder };
+  }
 >(
   "StartShopifyOauth",
   async (
@@ -186,6 +190,14 @@ export const StartShopifyOauth = createAsyncThunk<
         errorEnvelope(error),
         "Please try again later.",
       );
+      // Active in another account: the caller shows who holds it.
+      if (response?.status === 409) {
+        return thunkAPI.rejectWithValue({
+          status: 409,
+          message,
+          holder: response.data?.data,
+        });
+      }
       // A 401 signs the user out (axios interceptor); no error toast then.
       if (response?.status !== 401) {
         // A launch that fails its signature or is too old says so in a
@@ -223,6 +235,13 @@ export const CompleteShopifyOauth = createAsyncThunk(
     } catch (error) {
       const response = isAxiosError(error) ? error.response : undefined;
       const data = response?.data;
+      // Active in another account: the caller shows who holds it.
+      if (response?.status === 409) {
+        return thunkAPI.rejectWithValue({
+          message: data?.message,
+          holder: data?.data as StoreHolder,
+        });
+      }
       toast.error("Couldn't finish the Shopify connection", {
         description:
           data?.message || "Shopify didn't complete the handshake. Try again.",

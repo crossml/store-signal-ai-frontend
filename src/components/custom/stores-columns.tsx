@@ -7,7 +7,8 @@ import {
   IconDotsVertical,
   IconCode,
   IconMessageQuestion,
-  // IconPlugOff,
+  IconPlugConnected,
+  IconPlugOff,
   IconShieldLock,
 } from "@tabler/icons-react";
 
@@ -32,8 +33,10 @@ export type StoreRowActions = {
   onGetWidgetScript: (store: StoreListItem) => void;
   onPdpQuestions: (store: StoreListItem) => void;
   onSelect: (store: StoreListItem) => void;
-  // Store deactivation is hidden until the product allows users to deactivate stores.
-  // onDeactivate: (store: StoreListItem) => void;
+  /** Owner only: Deactivate / Activate are shown. */
+  canChangeStatus: boolean;
+  onDeactivate: (store: StoreListItem) => void;
+  onActivate: (store: StoreListItem) => void;
 };
 
 export function getStoreColumns({
@@ -42,7 +45,9 @@ export function getStoreColumns({
   onGetWidgetScript,
   onPdpQuestions,
   onSelect,
-  // onDeactivate,
+  canChangeStatus,
+  onDeactivate,
+  onActivate,
 }: StoreRowActions): ColumnDef<StoreListItem>[] {
   return [
     {
@@ -144,7 +149,7 @@ export function getStoreColumns({
             variant="outline"
             className={cn(BADGE_TONE_STYLES[active ? "success" : "danger"])}
           >
-            {active ? "Active" : "Inactive"}
+            {active ? "Active" : "Deactivated"}
           </Badge>
         );
       },
@@ -196,17 +201,21 @@ export function getStoreColumns({
                   <IconBuildingStore />
                   {isSelected ? "Currently Selected" : "Work On This Store"}
                 </DropdownMenuItem>
-                {/*
-                Store deactivation is hidden until the product allows users to deactivate stores.
-                <DropdownMenuItem
-                  disabled={store.is_active === false}
-                  className="text-destructive focus:text-destructive"
-                  onSelect={() => onDeactivate(store)}
-                >
-                  <IconPlugOff />
-                  Deactivate
-                </DropdownMenuItem>
-                */}
+                {canChangeStatus &&
+                  (store.is_active === false ? (
+                    <DropdownMenuItem onSelect={() => onActivate(store)}>
+                      <IconPlugConnected />
+                      Activate
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onSelect={() => onDeactivate(store)}
+                    >
+                      <IconPlugOff />
+                      Deactivate
+                    </DropdownMenuItem>
+                  ))}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
