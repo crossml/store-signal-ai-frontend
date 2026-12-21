@@ -311,10 +311,20 @@ export const ENDPOINTS = {
   // NOTE: endpoint is still being finalised by the backend dev; adjust the path
   // here once it's confirmed.
   connectStoreIntegration: () => `/store/integrations/`,
+  // The helpdesk accounts the company's other stores already use.
+  storeIntegrationAccounts: () => `/store/integrations/accounts/`,
+  // The groups of a connected helpdesk account, and the store's choice.
+  storeIntegrationGroupsOf: (id: number) => `/store/integrations/${id}/groups/`,
+  // A helpdesk account's groups, looked up before it is connected.
+  storeIntegrationGroups: () => `/store/integrations/groups/`,
   // Detail route — disconnect targets a StoreIntegration by its own object id.
   storeIntegrationDetail: (id: number) => `/store/integrations/${id}/`,
   storeIntegrationSettings: (id: number) =>
     `/store/integrations/${id}/settings/`,
+  // Progress of a helpdesk's ticket import, and a count of what one would bring in.
+  storeIntegrationImport: (id: number) => `/store/integrations/${id}/import/`,
+  storeIntegrationImportPreview: (id: number) =>
+    `/store/integrations/${id}/import-preview/`,
 
   // Brand Voice reads use the local DB-backed chat routes; writes go straight to
   // Django's upsert endpoints.

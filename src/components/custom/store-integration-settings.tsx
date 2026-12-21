@@ -1,10 +1,15 @@
 "use client";
 
 import {
+  FetchHelpdeskImport,
+  FetchHelpdeskImportPreview,
   FetchIntegrationSyncSettings,
+  StartHelpdeskImport,
   UpdateIntegrationSyncSettings,
   type ConnectedStoreIntegration,
   type HelpdeskCreateMode,
+  type HelpdeskImportPreview,
+  type HelpdeskImportRun,
   type HelpdeskTicketType,
   type Integration,
   type IntegrationSyncSettings,
@@ -12,7 +17,7 @@ import {
 } from "@/redux/api-slice/integrations-slice";
 
 import { useAppDispatch } from "@/redux/hooks";
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useFormik } from "formik";
 import { IconCheck } from "@tabler/icons-react";
 import { InfoIcon } from "@/components/custom/info-icon";
@@ -26,6 +31,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Progress } from "@/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Select,
@@ -191,8 +197,27 @@ function SwitchSetting({
 
 type Settings = SavedIntegrationSyncSettings;
 
+/** How far back existing tickets are imported, by the setting's value. */
+const IMPORT_PERIODS: Record<Settings["import_tickets"], string> = {
+  none: "Don't import",
+  "30_days": "Last 30 days",
+  "60_days": "Last 60 days",
+  "90_days": "Last 90 days",
+  all: "All tickets",
+};
+
+/** An import in this state is still moving, so its progress is polled. */
+const IMPORT_ACTIVE: HelpdeskImportRun["status"][] = ["pending", "in_progress"];
+const IMPORT_POLL_MS = 5000;
+
+const tickets = (count: number) =>
+  `${count.toLocaleString()} ticket${count === 1 ? "" : "s"}`;
+
 const CREATES_HERE: HelpdeskCreateMode[] = ["from_helpdesk", "two_way"];
 const CREATES_THERE: HelpdeskCreateMode[] = ["to_helpdesk", "two_way"];
+
+/** Ticket types chosen when the store first sets up, so the defaults can be saved. */
+const DEFAULT_CREATE_TYPES: HelpdeskTicketType[] = ["ai", "agent"];
 
 /** What is kept in step. Fixed for now: it follows where tickets are created. */
 const SYNC_CHECKLIST = [
@@ -327,12 +352,170 @@ function FieldError({ children }: { children?: React.ReactNode }) {
   );
 }
 
+type ImportCount =
+  | { preview: HelpdeskImportPreview; error?: undefined }
+  | { error: string; preview?: undefined };
+
+/**
+ * Counts what saving the chosen period would bring in, on the helpdesk, as soon
+ * as the period is picked. `period` is null for one that is already saved,
+ * since saving it again imports nothing.
+ *
+ * @returns The count, null while it is being made, and whether it is.
+ */
+function useImportCount(
+  period: Settings["import_tickets"] | null,
+  count: (period: Settings["import_tickets"]) => Promise<ImportCount>,
+) {
+  const [counted, setCounted] = useState<{
+    period: Settings["import_tickets"];
+    result: ImportCount;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!period) return;
+    let stale = false;
+    count(period).then((result) => {
+      if (!stale) setCounted({ period, result });
+    });
+    return () => {
+      stale = true;
+    };
+  }, [period, count]);
+
+  const result = period && counted?.period === period ? counted.result : null;
+
+  return { result, counting: !!period && !result };
+}
+
+/** What saving the chosen period would bring in; see `useImportCount`. */
+function ImportPreview({
+  active,
+  result,
+  name,
+}: {
+  /** Whether a period is being previewed at all. */
+  active: boolean;
+  result: ImportCount | null;
+  name: string;
+}) {
+  if (!active) return null;
+  const preview = result?.preview;
+  const more = preview?.capped ? "+" : "";
+
+  return (
+    <div
+      role="status"
+      className={cn(
+        "my-3 rounded-md border px-3 py-2 text-sm",
+        result?.error
+          ? "border-destructive/40 bg-destructive/5 text-destructive"
+          : "border-primary/30 bg-primary/5",
+      )}
+    >
+      {!result && (
+        <span className="flex items-center gap-2 text-muted-foreground">
+          <Spinner className="size-3.5" />
+          {`Counting the tickets in ${name}…`}
+        </span>
+      )}
+      {result?.error}
+      {preview &&
+        (preview.to_import ? (
+          <>
+            <strong className="font-semibold">{`${preview.to_import.toLocaleString()}${more} ticket${preview.to_import === 1 && !more ? "" : "s"}`}</strong>
+            {" will be imported when you save."}
+          </>
+        ) : (
+          <strong className="font-semibold">No new tickets to import.</strong>
+        ))}
+      {preview?.already_here ? (
+        <span className="text-muted-foreground">
+          {` ${preview.already_here.toLocaleString()}${more} already in StoreSignal will be left as they are.`}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * How far the latest import has got, as a bar above the rest of the page.
+ * Imported and failed over the total give the percentage, so the figures never
+ * disagree. A failed import says why and can be started again.
+ */
+function ImportProgress({
+  run,
+  canRestart,
+  restarting,
+  onRestart,
+}: {
+  run: HelpdeskImportRun;
+  /** The connection is on, so an import can be started again. */
+  canRestart: boolean;
+  restarting: boolean;
+  onRestart: () => void;
+}) {
+  const done = run.imported + run.failed;
+  const percent =
+    run.status === "completed"
+      ? 100
+      : run.total
+        ? Math.round((done / run.total) * 100)
+        : 0;
+  const notImported = run.failed
+    ? ` · ${run.failed.toLocaleString()} couldn't be imported`
+    : "";
+
+  if (run.status === "failed") {
+    return (
+      <div
+        role="alert"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm"
+      >
+        <span className="font-medium text-destructive">
+          {run.last_error || "The import failed."}
+          <span className="font-normal text-muted-foreground">
+            {` ${run.imported.toLocaleString()} of ${run.total.toLocaleString()} imported${notImported}.`}
+          </span>
+        </span>
+        {canRestart && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={restarting}
+            onClick={onRestart}
+          >
+            {restarting && <Spinner data-icon="inline-start" />}
+            Import again
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  const label =
+    run.status === "pending"
+      ? "Counting tickets to import…"
+      : run.status === "completed"
+        ? `Import complete · ${run.imported.toLocaleString()} of ${run.total.toLocaleString()} imported${notImported}`
+        : `Importing tickets… ${done.toLocaleString()} of ${run.total.toLocaleString()} (${percent}%) · ${run.remaining.toLocaleString()} left`;
+
+  return (
+    <div className="flex flex-col gap-1.5" aria-live="polite">
+      <p className="text-sm font-medium">{label}</p>
+      <Progress value={percent} aria-label="Import progress" />
+    </div>
+  );
+}
+
 function SyncSettingsForm({
   name,
   saved,
   paused,
   setup,
   onSave,
+  countImport,
 }: {
   name: string;
   saved: Settings;
@@ -342,17 +525,20 @@ function SyncSettingsForm({
   setup: boolean;
   /** Saves the given choices. Resolves once the request has finished. */
   onSave: (changes: Partial<IntegrationSyncSettings>) => Promise<void>;
+  /** Counts what importing a period would bring in. */
+  countImport: (period: Settings["import_tickets"]) => Promise<ImportCount>;
 }) {
   const formik = useFormik<Settings>({
-    initialValues: saved,
+    initialValues:
+      setup && !saved.create_types.length
+        ? { ...saved, create_types: DEFAULT_CREATE_TYPES }
+        : saved,
     enableReinitialize: true,
     validateOnMount: true,
-    // Creating on the helpdesk alone does nothing without a type to create.
+    // Creating tickets in the helpdesk does nothing without a type to create.
     validate: (next) =>
-      next.create_mode === "helpdesk_only" && !next.create_types.length
-        ? {
-            create_types: `Select at least one type. Without one, nothing is created in ${name}.`,
-          }
+      next.create_mode !== "from_helpdesk" && !next.create_types.length
+        ? { create_types: `Select at least one type to create in ${name}.` }
         : {},
     onSubmit: (values) => {
       // Only what was changed, so a save never re-sends a choice that
@@ -372,6 +558,17 @@ function SyncSettingsForm({
   const helpdeskOnly = mode === "helpdesk_only";
   const createsHere = CREATES_HERE.includes(mode);
   const createsThere = CREATES_THERE.includes(mode);
+  // Only a period that is not saved yet starts an import, so only it is counted.
+  const previewPeriod =
+    createsHere &&
+    values.import_tickets !== "none" &&
+    values.import_tickets !== saved.import_tickets
+      ? values.import_tickets
+      : null;
+  const { result: importCount, counting } = useImportCount(
+    previewPeriod,
+    countImport,
+  );
   const syncOn = values.data_sync && !helpdeskOnly;
   const typeError =
     typeof formik.errors.create_types === "string"
@@ -520,13 +717,6 @@ function SyncSettingsForm({
                 ))}
               </div>
               <FieldError>{typeError}</FieldError>
-              {!helpdeskOnly && !values.create_types.length && (
-                <Notice>
-                  {mode === "two_way"
-                    ? `No type selected, so StoreSignal tickets are not created in ${name}. Only ${name} tickets are created here.`
-                    : `No type selected, so StoreSignal tickets are not created in ${name}.`}
-                </Notice>
-              )}
             </div>
           )}
         </Section>
@@ -605,13 +795,15 @@ function SyncSettingsForm({
               value={values.import_tickets}
               disabled={!createsHere}
               onChange={(value) => choose({ import_tickets: value })}
-              options={[
-                { value: "none", label: "Don't import" },
-                { value: "30_days", label: "Last 30 days" },
-                { value: "60_days", label: "Last 60 days" },
-                { value: "90_days", label: "Last 90 days" },
-                { value: "all", label: "All tickets" },
-              ]}
+              options={Object.entries(IMPORT_PERIODS).map(([value, label]) => ({
+                value: value as Settings["import_tickets"],
+                label,
+              }))}
+            />
+            <ImportPreview
+              active={!!previewPeriod}
+              result={importCount}
+              name={name}
             />
             <SwitchSetting
               title="Close on auto-close"
@@ -667,6 +859,7 @@ function SyncSettingsForm({
           type="submit"
           disabled={
             paused ||
+            counting ||
             formik.isSubmitting ||
             !formik.isValid ||
             !(setup || formik.dirty)
@@ -721,6 +914,39 @@ export function SyncSettingsSection({
     };
   }, [dispatch, connectionId, storeCode]);
 
+  // The latest import, polled while it is moving. Bumping `importCheck` reads
+  // it again at once, as after a save or a restart, which can start one.
+  const [importRun, setImportRun] = useState<HelpdeskImportRun | null>(null);
+  const [importCheck, setImportCheck] = useState(0);
+  const [restarting, setRestarting] = useState(false);
+  // Whether an import was seen moving on this page. One that finished earlier
+  // is not shown again; one that finishes while it is watched shows as done
+  // until the page is left or refreshed.
+  const watchedImport = useRef(false);
+
+  useEffect(() => {
+    let stale = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = async () => {
+      const result = await dispatch(
+        FetchHelpdeskImport({ store_code: storeCode, id: connectionId }),
+      );
+      if (stale || !FetchHelpdeskImport.fulfilled.match(result)) return;
+      const run = result.payload;
+      const active = !!run && IMPORT_ACTIVE.includes(run.status);
+      watchedImport.current ||= active;
+      setImportRun(
+        run?.status === "completed" && !watchedImport.current ? null : run,
+      );
+      if (active) timer = setTimeout(load, IMPORT_POLL_MS);
+    };
+    load();
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [dispatch, connectionId, storeCode, importCheck]);
+
   const save = async (changes: Partial<IntegrationSyncSettings>) => {
     const result = await dispatch(
       UpdateIntegrationSyncSettings({
@@ -731,8 +957,41 @@ export function SyncSettingsSection({
     );
     if (UpdateIntegrationSyncSettings.fulfilled.match(result)) {
       setSaved(result.payload);
+      // A save can start an import, whose end the store is waiting to see.
+      watchedImport.current = true;
+      setImportCheck((count) => count + 1);
     }
   };
+
+  const restartImport = async () => {
+    setRestarting(true);
+    const result = await dispatch(
+      StartHelpdeskImport({ store_code: storeCode, id: connectionId }),
+    );
+    setRestarting(false);
+    if (StartHelpdeskImport.fulfilled.match(result)) {
+      setImportRun(result.payload);
+      watchedImport.current = true;
+      setImportCheck((count) => count + 1);
+    }
+  };
+
+  const countImport = useCallback(
+    async (period: Settings["import_tickets"]): Promise<ImportCount> => {
+      const result = await dispatch(
+        FetchHelpdeskImportPreview({
+          store_code: storeCode,
+          id: connectionId,
+          import_tickets: period,
+        }),
+      );
+
+      return FetchHelpdeskImportPreview.fulfilled.match(result)
+        ? { preview: result.payload }
+        : { error: result.payload ?? "Couldn't count the tickets." };
+    },
+    [dispatch, storeCode, connectionId],
+  );
 
   if (!saved && !error) {
     return (
@@ -749,6 +1008,14 @@ export function SyncSettingsSection({
 
   return (
     <>
+      {!setup && importRun && (
+        <ImportProgress
+          run={importRun}
+          canRestart={connection.status === "connected"}
+          restarting={restarting}
+          onRestart={restartImport}
+        />
+      )}
       {!setup && webhook}
       <Card>
         <CardHeader>
@@ -769,6 +1036,7 @@ export function SyncSettingsSection({
               paused={connection.status !== "connected"}
               setup={setup}
               onSave={save}
+              countImport={countImport}
             />
           ) : (
             <p className="text-sm text-destructive">{error}</p>
