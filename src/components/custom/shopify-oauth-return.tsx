@@ -15,6 +15,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { StoreTakenDialog } from "@/components/custom/store-taken-dialog";
 import { can } from "@/lib/access-rules";
 import {
   SHOPIFY_INSTALL_FROM_SETTINGS_KEY,
@@ -32,10 +33,10 @@ import {
   resetStartShopifyOauth,
   StartShopifyOauth,
 } from "@/redux/api-slice/onboarding-slice";
-import { GetStores } from "@/redux/api-slice/stores-slice";
+import { GetStores, type StoreHolder } from "@/redux/api-slice/stores-slice";
 
 /** Leave for Shopify's authorize page, noting we did. */
-function goToShopify(authorizeUrl: string) {
+export function goToShopify(authorizeUrl: string) {
   // The app is already installed, so Shopify answers the authorize hop
   // straight away with a code and the return below runs.
   sessionStorage.setItem(SHOPIFY_OAUTH_PENDING_KEY, "1");
@@ -62,7 +63,9 @@ function hasShopifyQuery() {
  * 2. Return: Shopify sends the browser back with code/shop/state/hmac. This
  *    forwards that query to the backend callback (which only accepts the
  *    user who started the connect), then refreshes the session and stores.
- * Both strip their query from the URL. Also tells the user when they come
+ * Both strip their query from the URL. A store active in another account
+ * is not connected: a dialog names that account instead (after the confirm,
+ * when one is asked). Also tells the user when they come
  * back from Shopify without finishing. Mounted in MainLayout — NOT in the
  * onboarding drawer — because connecting another store from Settings →
  * Stores comes back here too, long after onboarding is over.
@@ -75,8 +78,12 @@ export function ShopifyOauthReturn() {
   const searchParams = useSearchParams();
   const [confirm, setConfirm] = useState<{
     shop: string;
-    authorizeUrl: string;
+    authorizeUrl: string | null;
+    // Set when the store is active in another account.
+    holder: StoreHolder | null;
   } | null>(null);
+  // The other account the store is active in, shown in its own dialog.
+  const [taken, setTaken] = useState<StoreHolder | null>(null);
   // Separate from `confirm`, so the title keeps the shop while it closes.
   const [confirmOpen, setConfirmOpen] = useState(false);
   // Set when the user confirms: the page is leaving for Shopify, so closing
@@ -150,13 +157,19 @@ export function ShopifyOauthReturn() {
           redirectToSetting: fromSettings,
         }),
       ).then((result) => {
+        let authorizeUrl: string | null = null;
+        let holder: StoreHolder | null = null;
         if (StartShopifyOauth.rejected.match(result)) {
           if (result.payload?.status !== 401) forgetLaunch();
-          return;
+          // Active in another account: the flow goes on as usual (the
+          // confirm is still asked), then names that account.
+          holder = result.payload?.holder ?? null;
+          if (!holder) return;
+        } else {
+          forgetLaunch();
+          authorizeUrl = result.payload.authorize_url;
         }
-        forgetLaunch();
-        const authorizeUrl = result.payload.authorize_url;
-        if (!authorizeUrl) {
+        if (!authorizeUrl && !holder) {
           // Already live on the public app. Opened from the Shopify admin,
           // the user just stays here; from Settings → Connect Store, take
           // them back there and say so.
@@ -170,12 +183,17 @@ export function ShopifyOauthReturn() {
         const onboarding =
           session?.user?.onboarding_pending && session?.user?.is_staff;
         if (startedHere || fromSettings || onboarding) {
-          goToShopify(authorizeUrl);
+          if (holder) setTaken(holder);
+          else if (authorizeUrl) goToShopify(authorizeUrl);
           return;
         }
         setConfirm({
-          shop: new URLSearchParams(launchSearch).get("shop") ?? "this store",
+          shop:
+            holder?.store_name ||
+            new URLSearchParams(launchSearch).get("shop") ||
+            "this store",
           authorizeUrl,
+          holder,
         });
         setConfirmOpen(true);
       });
@@ -188,7 +206,12 @@ export function ShopifyOauthReturn() {
         // switcher's list so the new store shows up without a reload.
         update();
         dispatch(GetStores({}));
+        return;
       }
+      // Became active in another account while the user was on Shopify.
+      const holder = (result.payload as { holder?: StoreHolder } | undefined)
+        ?.holder;
+      if (holder) setTaken(holder);
     });
   }, [kind, search, pathname, status, session?.error]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -218,38 +241,46 @@ export function ShopifyOauthReturn() {
   }, [dispatch]);
 
   return (
-    <AlertDialog
-      open={confirmOpen}
-      onOpenChange={(open) => {
-        if (open) return;
-        setConfirmOpen(false);
-        if (!leaving.current) dispatch(resetStartShopifyOauth());
-      }}
-    >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="break-all">
-            Connect {confirm?.shop}?
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            This Shopify store will be connected to the StoreSignal workspace
-            you are logged in to. Its products, orders and customers will be
-            read by this workspace.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={() => {
-              if (!confirm) return;
-              leaving.current = true;
-              goToShopify(confirm.authorizeUrl);
-            }}
-          >
-            Connect
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <>
+      <AlertDialog
+        open={confirmOpen}
+        onOpenChange={(open) => {
+          if (open) return;
+          setConfirmOpen(false);
+          if (!leaving.current) dispatch(resetStartShopifyOauth());
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="break-all">
+              Connect {confirm?.shop}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This Shopify store will be connected to the StoreSignal workspace
+              you are logged in to. Its products, orders and customers will be
+              read by this workspace.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!confirm) return;
+                if (confirm.holder) {
+                  setTaken(confirm.holder);
+                  return;
+                }
+                if (!confirm.authorizeUrl) return;
+                leaving.current = true;
+                goToShopify(confirm.authorizeUrl);
+              }}
+            >
+              Connect
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <StoreTakenDialog holder={taken} onClose={() => setTaken(null)} />
+    </>
   );
 }

@@ -6,6 +6,7 @@ import {
 import { isAxiosError } from "axios";
 import { axiosInstance } from "@/redux/axios-config";
 import { toast } from "sonner";
+import { bestErrorMessage, errorEnvelope } from "@/lib/api-errors";
 import { ENDPOINTS } from "@/lib/config";
 import { toPaginatedList } from "@/lib/helpers";
 
@@ -23,6 +24,18 @@ export type Store = {
   url?: string;
   /** ISO 4217 code the store's prices are in (e.g. INR). */
   currency?: string;
+  /** False once the store is deactivated: chat off, pages view only. */
+  is_active?: boolean;
+};
+
+/** The other StoreSignal account a Shopify store is active in. */
+export type StoreHolder = {
+  shop: string;
+  /** The store's name in that account (the shop address when unknown). */
+  store_name?: string;
+  company_name: string;
+  /** Hidden like a****@g****.com. */
+  owner_email: string;
 };
 
 export const SELECTED_STORE_KEY = "selectedStore";
@@ -35,7 +48,8 @@ export const GetStores = createAsyncThunk<Store[], GetStoresArgs>(
   ) => {
     try {
       const response = await axiosInstance.get(
-        `${ENDPOINTS.fetchStoresList()}?search=${searchvalue}&page=${page}&limit=${limit}`,
+        `${ENDPOINTS.fetchStoresDirectory()}?search=${searchvalue}&page=${page}&limit=${limit}`,
+        { useBackend: true },
       );
       const data = response.data.data;
 
@@ -156,27 +170,42 @@ export const FetchWidgetStatus = createAsyncThunk<
   },
 );
 
-export const DeactivateStore = createAsyncThunk(
-  "DeactivateStore",
-  async ({ code, name }: { code: string; name: string }, thunkAPI) => {
-    try {
-      await axiosInstance.patch(ENDPOINTS.storeDetail(code), {
-        is_active: false,
-      });
-      toast.success("Store deactivated", {
-        description: `StoreSignal has stopped working on ${name}.`,
-      });
-      return { code };
-    } catch (error) {
-      const response = isAxiosError(error) ? error.response : undefined;
-      const data = response?.data;
-      toast.error("Couldn't deactivate the store", {
-        description: data?.message || "Try again in a moment.",
-      });
-      return thunkAPI.rejectWithValue(data || "Couldn't deactivate the store");
+/**
+ * Deactivate a store, or activate it again (owner only). A Shopify store
+ * comes back through Shopify's approval: the caller sends the browser to
+ * `authorizeUrl`. A 409 names the other account the store is active in.
+ */
+export const SetStoreActive = createAsyncThunk<
+  { code: string; authorizeUrl: string | null },
+  { code: string; active: boolean },
+  { rejectValue: { holder?: StoreHolder; message?: string } }
+>("SetStoreActive", async ({ code, active }, thunkAPI) => {
+  try {
+    const response = await axiosInstance.patch(ENDPOINTS.storeStatus(code), {
+      is_active: active,
+    });
+    const authorizeUrl = response.data?.data?.authorize_url ?? null;
+    if (!authorizeUrl) toast.success(response.data?.message);
+    return { code, authorizeUrl };
+  } catch (error) {
+    const response = isAxiosError(error) ? error.response : undefined;
+    const data = response?.data;
+    // Active in another account: the caller shows who holds it.
+    if (response?.status === 409) {
+      return thunkAPI.rejectWithValue({ holder: data?.data });
     }
-  },
-);
+    // A billing provider's refusal comes as a field error; it says why.
+    const message = bestErrorMessage(
+      errorEnvelope(error),
+      "Try again in a moment.",
+    );
+    toast.error(
+      active ? "Couldn't activate the store" : "Couldn't deactivate the store",
+      { description: message },
+    );
+    return thunkAPI.rejectWithValue({ message });
+  }
+});
 
 const StoresSlice = createSlice({
   name: "Stores",
@@ -203,11 +232,7 @@ const StoresSlice = createSlice({
     WidgetLive: {} as Record<string, boolean | null>,
     // Store codes with a widget check in flight.
     WidgetLiveChecking: {} as Record<string, boolean>,
-    DeactivateStoreState: {
-      DeactivateStoreIsLoading: false,
-      DeactivateStoreIsSuccess: false,
-      DeactivateStoreIsError: null as null | string | object,
-    },
+    SetStoreActiveIsLoading: false,
     // Single source of truth for the currently selected store code.
     // Kept empty on the server so SSR and the first client render match;
     // it is hydrated from localStorage after mount (see NavMain).
@@ -284,20 +309,14 @@ const StoresSlice = createSlice({
         // Keep an earlier answer; else stop showing "Checking".
         state.WidgetLive[action.meta.arg] ??= null;
       })
-      .addCase(DeactivateStore.pending, (state) => {
-        state.DeactivateStoreState.DeactivateStoreIsLoading = true;
-        state.DeactivateStoreState.DeactivateStoreIsSuccess = false;
-        state.DeactivateStoreState.DeactivateStoreIsError = null;
+      .addCase(SetStoreActive.pending, (state) => {
+        state.SetStoreActiveIsLoading = true;
       })
-      .addCase(DeactivateStore.fulfilled, (state) => {
-        state.DeactivateStoreState.DeactivateStoreIsLoading = false;
-        state.DeactivateStoreState.DeactivateStoreIsSuccess = true;
+      .addCase(SetStoreActive.fulfilled, (state) => {
+        state.SetStoreActiveIsLoading = false;
       })
-      .addCase(DeactivateStore.rejected, (state, action) => {
-        state.DeactivateStoreState.DeactivateStoreIsLoading = false;
-        state.DeactivateStoreState.DeactivateStoreIsError = action.payload as
-          | string
-          | object;
+      .addCase(SetStoreActive.rejected, (state) => {
+        state.SetStoreActiveIsLoading = false;
       });
   },
 });
