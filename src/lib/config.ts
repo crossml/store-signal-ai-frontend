@@ -307,13 +307,16 @@ export const ENDPOINTS = {
   searchCollections: () => `/products/collections/search/`,
 
   // Integrations
-  fetchIntegrations: () => `/integrations`,
+  // The catalogue of active integrations (Django; GET needs useBackend).
+  fetchIntegrations: () => `/core/integrations/`,
   // Write — connecting a store to an integration stays on the Django backend.
   // NOTE: endpoint is still being finalised by the backend dev; adjust the path
   // here once it's confirmed.
   connectStoreIntegration: () => `/store/integrations/`,
   // Detail route — disconnect targets a StoreIntegration by its own object id.
   storeIntegrationDetail: (id: number) => `/store/integrations/${id}/`,
+  storeIntegrationSettings: (id: number) =>
+    `/store/integrations/${id}/settings/`,
 
   // Brand Voice reads use the local DB-backed chat routes; writes go straight to
   // Django's upsert endpoints.
@@ -380,6 +383,8 @@ export const ENDPOINTS = {
   // POST — raise a ticket with no conversation behind it: an agent logging
   // a problem that reached them by phone, email or in person.
   createSupportTicket: () => createAPIUrl("/support/tickets/", "django"),
+  helpdeskOnlyTicket: () =>
+    createAPIUrl("/support/tickets/helpdesk-only/", "django"),
   // POST — raise a ticket from a live-chat conversation. The counterpart
   // of metaCreateSupportTicket: same fields, same payload, addressed by
   // the thread behind it rather than a social contact.
@@ -455,6 +460,9 @@ export const ENDPOINTS = {
     createAPIUrl(`/support/tickets/${ticket_id}/status/`, "django"),
   supportTicketPriorityUpdate: (ticket_id: number) =>
     createAPIUrl(`/support/tickets/${ticket_id}/priority/`, "django"),
+  // PUT { order: <id> } to link or change the order, { order: null } to unlink.
+  supportTicketOrderUpdate: (ticket_id: number) =>
+    createAPIUrl(`/support/tickets/${ticket_id}/order/`, "django"),
   supportTicketActivity: (ticket_id: number) =>
     createAPIUrl(`/support/tickets/${ticket_id}/activity/`, "django"),
   supportTicketLanguageSentimentUpdate: (ticket_id: number) =>
@@ -1261,9 +1269,12 @@ export const LAUNCHER_ICON_TYPES = [
   "image/svg+xml",
   "image/webp",
 ];
-
+// The largest icon the chat button accepts, the same as the logo's, used in AI Disclaimer and the chat button upload.
 export const DEFAULT_PRIMARY = "#6c5ce7";
 export const DEFAULT_SECONDARY = "#f3f4f6";
 export const DEFAULT_TERTIARY = "#dfe6e9";
 export const DEFAULT_WELCOME = "What are you shopping for today?";
 export const DEFAULT_GREETING = "Hi there! How can I help you today?";
+
+/** What one billed AI call takes from the store's AI balance. */
+export const AI_CALL_COST_LABEL = "$ 0.10";

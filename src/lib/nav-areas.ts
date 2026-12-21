@@ -24,6 +24,7 @@ import {
   IconSettings,
   IconShield,
   IconBuildingStore,
+  IconPlugConnected,
   IconSpeakerphone,
   IconTags,
   IconUserHexagon,
@@ -227,12 +228,13 @@ export const NAV_AREAS = {
           "Forward your support mailbox to Store Signal and every customer email becomes a ticket you can answer from the helpdesk.",
         icon: IconMail,
       },
-      // {
-      //   href: "/settings/integrations",
-      //   title: "Integrations",
-      //   description: "Connect your store and third-party platforms.",
-      //   icon: IconPlugConnected,
-      // },
+      {
+        href: "/settings/integrations",
+        title: "Integrations",
+        description:
+          "Connect the tools you already use, and manage them in one place.",
+        icon: IconPlugConnected,
+      },
       {
         href: "/settings/ai-usage",
         title: "AI Usage",

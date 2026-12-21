@@ -121,18 +121,24 @@ function StateCard({
 type CustomizationChatSuggestionsProps = {
   enabled: boolean;
   onChange: (value: boolean) => void;
+  /** Help for shoppers who seem unsure on a product page (SA-662). */
+  hesitationEnabled: boolean;
+  onHesitationChange: (value: boolean) => void;
   /** The widget's primary colour as typed in the form; may not be valid yet. */
   primaryColor: string;
 };
 
 /**
  * The on/off switch for the suggested questions the widget shows above its
- * closed chat button, with a picture of both states. Saved with the rest of
- * the form.
+ * closed chat button, with a picture of both states, and the switch for the
+ * help offered to shoppers who seem unsure on a product page. Saved with the
+ * rest of the form.
  */
 export default function CustomizationChatSuggestions({
   enabled,
   onChange,
+  hesitationEnabled,
+  onHesitationChange,
   primaryColor,
 }: CustomizationChatSuggestionsProps) {
   const primary = normalizeHex(primaryColor) ?? DEFAULT_PRIMARY;
@@ -184,6 +190,29 @@ export default function CustomizationChatSuggestions({
             <PagePreview withSuggestions={false} primary={primary} />
           </StateCard>
         </div>
+
+        <Field orientation="horizontal" className="items-center gap-4">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <FieldLabel htmlFor="hesitation-help-switch">
+              Help Unsure Shoppers
+            </FieldLabel>
+            <FieldDescription>
+              On a product page, a short note above the chat button offers help
+              when a shopper seems unsure, for example switching sizes or
+              opening the size chart. It replaces the product page&apos;s timed
+              pop-up.
+            </FieldDescription>
+          </div>
+          <Typography variant="small">
+            {hesitationEnabled ? "On" : "Off"}
+          </Typography>
+          <Switch
+            id="hesitation-help-switch"
+            checked={hesitationEnabled}
+            onCheckedChange={onHesitationChange}
+            aria-label="Help unsure shoppers on product pages"
+          />
+        </Field>
       </CardContent>
     </Card>
   );

@@ -23,9 +23,12 @@ import type {
 export type SupportTicketStatus =
   | "open"
   | "snoozed"
+  | "waiting_for_customer"
   | "resolved"
   | "closed"
   | "reopen";
+/** The help desk's selected tab: a status, or "all" for every status. */
+export type HelpdeskQueue = SupportTicketStatus | "all";
 export type SupportTicketPriority = "low" | "normal" | "high" | "urgent";
 export type SupportTicketChannel =
   | "web"
@@ -55,7 +58,11 @@ export type SupportSocketPayload = {
     | "customer_message"
     | "ticket_updated"
     // Only the ticket's SLA changed (an agent replied, the status moved).
-    | "ticket_sla_updated";
+    | "ticket_sla_updated"
+    // A message already in the conversation changed (a reply's delivery).
+    | "message_updated"
+    // The status or priority was changed on the store's own helpdesk.
+    | "ticket_fields_updated";
   ticket?: SupportTicket;
   message?: SupportTicketMessage;
 };
@@ -225,6 +232,12 @@ export type SupportTicketMessage = {
       language_name: string;
       language_code: string;
     };
+    // Set on replies to a ticket that came from the store's own helpdesk.
+    helpdesk_delivery?: {
+      status: "sending" | "sent" | "failed";
+      platform: string;
+      error: string;
+    };
   };
   attachments: SupportTicketMessageAttachments[];
   pendingFiles?: File[];
@@ -241,14 +254,23 @@ export type SupportTicketDraftMessage = {
 /** Who or what opened a ticket. */
 export type SupportTicketCreatedBy = "agent" | "ai" | "email";
 
+export type HelpdeskPlatform = "freshdesk" | "zendesk" | "gorgias" | "intercom";
+
 export type SupportTicket = {
   id: number;
   ticket_id: string;
+  /** The store's own helpdesk the ticket came from; null if raised here. */
+  helpdesk_platform?: HelpdeskPlatform | null;
+  /** False if the store only receives this ticket from its helpdesk. */
+  helpdesk_can_reply?: boolean;
   created_by_type?: SupportTicketCreatedBy;
   /** The agent who raised it; null when the AI or a rule did. */
   created_by?: SupportTicketAssignee | null;
   language?: TicketLanguage;
   sentiment?: TicketSentiment;
+  /** The linked order's id; sent by the ticket's details only. */
+  order?: number | null;
+  /** The linked order's number, e.g. "1042". */
   order_id?: string | null;
   /** The linked order's total and currency; sent by the ticket list only. */
   order_total?: string | null;
@@ -300,11 +322,14 @@ export type SupportTicket = {
 };
 
 export type SupportTicketStatusCounts = {
+  /** Tickets of every status. */
+  all: number;
   closed: number;
   open: number;
   reopen: number;
   resolved: number;
   snoozed: number;
+  waiting_for_customer: number;
 };
 
 /** One channel in use, with how many tickets came through it. */
@@ -645,6 +670,79 @@ export const CreateSupportTicket = createAsyncThunk(
           "Please check the form and try again.",
       });
       return thunkAPI.rejectWithValue(data || "Couldn't link the customer");
+    }
+  },
+);
+
+/** Whether tickets can be created on the store's helpdesk alone, and which. */
+export type HelpdeskOnlyOptions = { enabled: boolean; platform: string };
+
+export type HelpdeskOnlyTicketPayload = Pick<
+  CreateSupportTicketPayload,
+  "customer" | "subject" | "description" | "priority"
+> & { tags: string[] };
+
+/** Asked once per form: a failure just means the choice is not offered. */
+export const FetchHelpdeskOnlyOptions = createAsyncThunk<
+  HelpdeskOnlyOptions,
+  { storeCode: string }
+>("FetchHelpdeskOnlyOptions", async ({ storeCode }, thunkAPI) => {
+  try {
+    const response = await axiosInstance.get(ENDPOINTS.helpdeskOnlyTicket(), {
+      params: { store_code: storeCode },
+      useBackend: true,
+    });
+    return response.data.data;
+  } catch {
+    return thunkAPI.rejectWithValue(null);
+  }
+});
+
+/**
+ * Create a ticket on the helpdesk alone. Nothing is kept in StoreSignal, so
+ * there is no ticket to open: the toast says where it went.
+ */
+export const CreateHelpdeskOnlyTicket = createAsyncThunk(
+  "CreateHelpdeskOnlyTicket",
+  async (
+    {
+      storeCode,
+      payload,
+    }: { storeCode: string; payload: HelpdeskOnlyTicketPayload },
+    thunkAPI,
+  ) => {
+    try {
+      const response = await axiosInstance.post(
+        `${ENDPOINTS.helpdeskOnlyTicket()}?store_code=${storeCode}`,
+        payload,
+        { useBackend: true },
+      );
+      const created = response.data.data as {
+        ticket_id: string;
+        url: string;
+        platform: string;
+      };
+      toast.success(response.data.message || "Ticket created.", {
+        description: "It is not saved in StoreSignal.",
+        action: created.url
+          ? {
+              label: `Open in ${created.platform}`,
+              onClick: () =>
+                window.open(created.url, "_blank", "noopener,noreferrer"),
+            }
+          : undefined,
+      });
+      return created;
+    } catch (error) {
+      const response = isAxiosError(error) ? error.response : undefined;
+      const data = response?.data;
+      toast.error("Couldn't create ticket", {
+        description:
+          getApiErrorMessage(data?.data) ||
+          data?.message ||
+          "Please check the form and try again.",
+      });
+      return thunkAPI.rejectWithValue(data);
     }
   },
 );
@@ -1132,13 +1230,66 @@ export const SupportTicketPriorityUpdate = createAsyncThunk(
   },
 );
 
-/** A change to a ticket's priority, language, sentiment or tags. */
+/** The ticket's order after linking, changing or unlinking it. */
+export type SupportTicketOrderUpdateData = {
+  order: number | null;
+};
+
+/**
+ * Link, change or unlink the order a ticket is about. `order` is the
+ * order's id, or null to unlink. The server only accepts one of the
+ * ticket customer's own orders, not one another active ticket already has.
+ */
+export const SupportTicketOrderUpdate = createAsyncThunk(
+  "SupportTicketOrderUpdate",
+  async (
+    {
+      storeCode,
+      ticketId,
+      order,
+    }: {
+      storeCode: string;
+      ticketId: number;
+      order: number | null;
+    },
+    thunkAPI,
+  ) => {
+    try {
+      const response = await axiosInstance.put(
+        `${ENDPOINTS.supportTicketOrderUpdate(ticketId)}?store_code=${storeCode}`,
+        { order },
+      );
+      return response.data.data as SupportTicketOrderUpdateData;
+    } catch (error) {
+      const response = isAxiosError(error) ? error.response : undefined;
+      const data = response?.data;
+      // The reason (another customer's order, one already on an active
+      // ticket, a closed ticket) comes back as a field or form error.
+      const reason =
+        data?.data?.order ?? data?.data?.non_field_errors ?? data?.message;
+
+      toast.error(
+        order === null
+          ? "Couldn't unlink the order."
+          : "Couldn't link the order.",
+        { description: reason || "Please try again later." },
+      );
+
+      return thunkAPI.rejectWithValue(data || "Couldn't update ticket order.");
+    }
+  },
+);
+
+/** A change to a ticket's priority, language, sentiment, tags or order. */
 export const SUPPORT_TICKET_CHANGE_TYPES = {
   PRIORITY_CHANGED: "priority_changed",
   LANGUAGE_CHANGED: "language_changed",
   SENTIMENT_CHANGED: "sentiment_changed",
   TAG_ADDED: "tag_added",
   TAG_REMOVED: "tag_removed",
+  ORDER_LINKED: "order_linked",
+  ORDER_CHANGED: "order_changed",
+  ORDER_UNLINKED: "order_unlinked",
 } as const;
 
 export type SupportTicketChangeType =
@@ -1373,6 +1524,7 @@ const ticketChangeThunks = isAnyOf(
   SupportTicketStatusUpdate.fulfilled,
   SupportTicketPriorityUpdate.fulfilled,
   SupportTicketLanguageSentimentUpdate.fulfilled,
+  SupportTicketOrderUpdate.fulfilled,
 );
 
 const SupportTicketsSlice = createSlice({
@@ -1380,7 +1532,7 @@ const SupportTicketsSlice = createSlice({
   initialState: {
     // The status tab the list is on. Lives here, not in the screen, because
     // the left panel counts only the tickets of that tab.
-    HelpdeskQueue: DEFAULT_HELPDESK_QUEUE as SupportTicketStatus,
+    HelpdeskQueue: DEFAULT_HELPDESK_QUEUE as HelpdeskQueue,
     // Bumped whenever a ticket changes; the left panel refetches on it.
     FilterCountsRefreshKey: 0,
     FetchSupportTicketFilterCountsState: {
@@ -1408,8 +1560,10 @@ const SupportTicketsSlice = createSlice({
         previous: null,
         results: [],
         status_counts: {
+          all: 0,
           open: 0,
           snoozed: 0,
+          waiting_for_customer: 0,
           resolved: 0,
           closed: 0,
           reopen: 0,
@@ -1559,6 +1713,12 @@ const SupportTicketsSlice = createSlice({
         sentiment?: TicketSentiment;
       },
     },
+    SupportTicketOrderUpdateState: {
+      SupportTicketOrderUpdateIsLoading: false,
+      SupportTicketOrderUpdateIsSuccess: false,
+      SupportTicketOrderUpdateIsError: null as null | string | object | unknown,
+      SupportTicketOrderUpdateData: null as SupportTicketOrderUpdateData | null,
+    },
     SupportTicketActivityFetchState: {
       SupportTicketActivityFetchIsLoading: false,
       SupportTicketActivityFetchIsSuccess: false,
@@ -1597,7 +1757,7 @@ const SupportTicketsSlice = createSlice({
     },
   },
   reducers: {
-    setHelpdeskQueue: (state, action: PayloadAction<SupportTicketStatus>) => {
+    setHelpdeskQueue: (state, action: PayloadAction<HelpdeskQueue>) => {
       state.HelpdeskQueue = action.payload;
     },
     // For changes the screen only learns of from the ticket socket.
@@ -2054,6 +2214,24 @@ const SupportTicketsSlice = createSlice({
           state.SupportTicketLanguageSentimentUpdateState.SupportTicketLanguageSentimentUpdateIsSuccess = false;
         },
       )
+      .addCase(SupportTicketOrderUpdate.pending, (state) => {
+        state.SupportTicketOrderUpdateState.SupportTicketOrderUpdateIsLoading = true;
+        state.SupportTicketOrderUpdateState.SupportTicketOrderUpdateIsError =
+          null;
+        state.SupportTicketOrderUpdateState.SupportTicketOrderUpdateIsSuccess = false;
+      })
+      .addCase(SupportTicketOrderUpdate.fulfilled, (state, action) => {
+        state.SupportTicketOrderUpdateState.SupportTicketOrderUpdateIsLoading = false;
+        state.SupportTicketOrderUpdateState.SupportTicketOrderUpdateData =
+          action.payload;
+        state.SupportTicketOrderUpdateState.SupportTicketOrderUpdateIsSuccess = true;
+      })
+      .addCase(SupportTicketOrderUpdate.rejected, (state, action) => {
+        state.SupportTicketOrderUpdateState.SupportTicketOrderUpdateIsLoading = false;
+        state.SupportTicketOrderUpdateState.SupportTicketOrderUpdateIsError =
+          action.payload;
+        state.SupportTicketOrderUpdateState.SupportTicketOrderUpdateIsSuccess = false;
+      })
       .addCase(SupportTicketActivityFetch.pending, (state) => {
         state.SupportTicketActivityFetchState.SupportTicketActivityFetchIsLoading = true;
         state.SupportTicketActivityFetchState.SupportTicketActivityFetchIsError =

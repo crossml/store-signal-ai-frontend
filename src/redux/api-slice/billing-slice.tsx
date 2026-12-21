@@ -85,6 +85,8 @@ export type BillingPlan = {
   /** What the card lists: only what is new or better than `previous_plan`. */
   added_features: PlanCardRow[];
   choices: { monthly: PlanChoice | null; yearly: PlanChoice | null } | null;
+  /** The active yearly discount, e.g. "10.00", for the "Save X%" badge; null when not sold yearly. */
+  yearly_discount_percent: string | null;
 };
 
 /** A credit pack the company can buy. */
