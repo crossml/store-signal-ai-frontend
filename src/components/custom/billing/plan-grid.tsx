@@ -29,35 +29,15 @@ const FEATURES_PREVIEW = 5;
 /** StoreSignal contact page. */
 const CONTACT_US_URL = "https://storesignal.ai/contact-us/";
 
-/** Get the monthly price, preferring the backend choice amount. */
-function getMonthlyPrice(plan: BillingPlan): number {
-  return Number(plan.choices?.monthly?.amount ?? plan.monthly_price ?? 0);
-}
-
-/** Get the yearly price, preferring the backend choice amount. */
-function getYearlyPrice(plan: BillingPlan): number {
-  return Number(plan.choices?.yearly?.amount ?? plan.yearly_price ?? 0);
-}
-
-/** Calculate the yearly saving for an individual plan. */
-function getYearlySaving(plan: BillingPlan): number {
-  const monthlyPrice = getMonthlyPrice(plan);
-  const yearlyPrice = getYearlyPrice(plan);
-
-  if (monthlyPrice <= 0 || yearlyPrice <= 0) {
-    return 0;
-  }
-
-  return Math.max(0, monthlyPrice * 12 - yearlyPrice);
-}
-
-/** Calculate the biggest yearly saving across plans. */
-function bestYearlySaving(plans: BillingPlan[]): number {
-  const savings = plans
-    .filter((plan) => getMonthlyPrice(plan) > 0 && getYearlyPrice(plan) > 0)
-    .map((plan) => 1 - getYearlyPrice(plan) / (getMonthlyPrice(plan) * 12));
-
-  return Math.round(Math.max(0, ...savings) * 100);
+/**
+ * The "Save X%" badge: the active yearly discount the backend sends with each
+ * plan sold yearly. 0 hides the badge.
+ */
+function yearlyDiscountPercent(plans: BillingPlan[]): number {
+  const percent = plans.find(
+    (plan) => plan.yearly_discount_percent,
+  )?.yearly_discount_percent;
+  return Number(percent ?? 0);
 }
 
 /**
@@ -86,7 +66,7 @@ export default function PlanGrid({
 }) {
   // One switch for every card, so cards expand and collapse together.
   const [expanded, setExpanded] = useState(false);
-  const savingPercentage = bestYearlySaving(plans);
+  const savingPercentage = yearlyDiscountPercent(plans);
   const shown = plans.filter((plan) => plan.choices?.[cycle]);
   // "Recommended" only helps a store picking its first plan.
   const onPaidPlan = plans.some(
@@ -158,7 +138,6 @@ export default function PlanGrid({
           // Always use the backend-provided selected-cycle price.
           const price = Number(choice.amount);
           const yearly = cycle === "yearly";
-          const yearlySaving = getYearlySaving(plan);
           // Enterprise keeps its original price.
           // Only its action button changes.
           const enterprise = plan.code === ENTERPRISE_PLAN_CODE;

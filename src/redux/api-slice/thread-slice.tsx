@@ -71,6 +71,8 @@ export type Customer = {
   email: string;
   phone?: string | null;
   registered_at?: string | null;
+  /** Our row's date; "customer since" falls back to it when not synced. */
+  created_at?: string;
   total_spent?: string | number | null;
   orders_count?: number | null;
   past_threads_count?: number;
@@ -393,6 +395,7 @@ export type ViewedProduct = {
 export type TicketStatus =
   | "open"
   | "snoozed"
+  | "waiting_for_customer"
   | "resolved"
   | "closed"
   | "reopen";

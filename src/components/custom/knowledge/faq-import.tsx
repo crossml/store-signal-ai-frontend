@@ -92,7 +92,9 @@ export function readFaqRows(
       problem:
         room === 0
           ? `You already have ${KNOWLEDGE_FAQ_CAP} questions here, the most that can be added at a time. Add these first, then import more.`
-          : `This has ${plural(parsed.rows.length, "question")}, but you can add ${room} more at a time (${KNOWLEDGE_FAQ_CAP} in all). Split it into smaller files.`,
+          : room === KNOWLEDGE_FAQ_CAP
+            ? `This file has ${plural(parsed.rows.length, "question")}. You can add up to ${KNOWLEDGE_FAQ_CAP} questions at a time. Split it into smaller files.`
+            : `This file has ${plural(parsed.rows.length, "question")}, but only ${plural(room, "more question")} can be added right now (${KNOWLEDGE_FAQ_CAP} at a time at most). Split it into smaller files.`,
     };
   }
 
@@ -348,6 +350,43 @@ function rowProblems(
   };
 }
 
+/** A typed or imported row with anything wrong in it. */
+function rowNeedsFixing(
+  row: FaqRow,
+  problems: ReturnType<typeof rowProblems>,
+): boolean {
+  return (
+    !isBlankFaqRow(row) &&
+    Boolean(
+      problems.questionError || problems.answerError || problems.categoryError,
+    )
+  );
+}
+
+/**
+ * The rows that can't be added as they are: filled in, with a problem the
+ * table marks (a bad question or answer, a repeat, a missing or unknown
+ * category, or something the server refused).
+ */
+export function faqRowsToFix(
+  rows: FaqRow[],
+  serverErrors: RowErrors,
+  defaultCategories: number[],
+): FaqRow[] {
+  const sameAs = repeatedQuestionOf(rows);
+  return rows.filter((row, index) =>
+    rowNeedsFixing(
+      row,
+      rowProblems(
+        row,
+        serverErrors[row.localId] ?? null,
+        defaultCategories,
+        sameAs[index],
+      ),
+    ),
+  );
+}
+
 /** The columns of the table, from the width at which it is one. */
 const COLUMNS =
   "@3xl:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1.2fr)_12rem_4rem]";
@@ -408,20 +447,12 @@ export function FaqTable({
       defaultCategories,
       sameAs[index],
     );
-    const filled = !isBlankFaqRow(row);
     return {
       ...problems,
-      filled,
-      needsFixing:
-        filled &&
-        Boolean(
-          problems.questionError ||
-          problems.answerError ||
-          problems.categoryError,
-        ),
+      needsFixing: rowNeedsFixing(row, problems),
       // What a row says is wrong waits until it was left, or an add was tried.
       show:
-        filled &&
+        !isBlankFaqRow(row) &&
         (showErrors ||
           touched.has(row.localId) ||
           Boolean(serverErrors[row.localId])),

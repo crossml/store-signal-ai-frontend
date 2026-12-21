@@ -27,6 +27,7 @@ import {
   ViewedProductsCard,
 } from "@/components/custom/thread-detail-panels";
 import { useCan } from "@/hooks/use-can";
+import { formatDate } from "@/lib/helpers";
 import { cn } from "@/lib/utils";
 import type {
   CartDataResponse,
@@ -35,16 +36,6 @@ import type {
   ThreadTicketData,
   UserMetadata,
 } from "@/redux/api-slice/thread-slice";
-
-function formatCustomerSince(value?: string | null) {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString(undefined, {
-    month: "short",
-    year: "numeric",
-  });
-}
 
 /**
  * Opens the details as a sheet. Shown only below `xl`, where the docked
@@ -142,7 +133,10 @@ export function CustomerDetailsPanel({
   const [tab, setTab] = useState<"details" | "copilot">("details");
   const canUseCopilot = useCan("copilot");
   const showCopilot = Boolean(copilot) && canUseCopilot;
-  const customerSince = formatCustomerSince(customerData?.registered_at);
+  // Same rule and format as the Catalog customer page: their signup on the
+  // store, or our row's date if not synced.
+  const sinceValue = customerData?.registered_at ?? customerData?.created_at;
+  const customerSince = sinceValue ? formatDate(sinceValue) : null;
 
   // Rows styled like Help Desk's customer card. No customer addresses
   // reach this pane, so the place is the newest order's.
@@ -152,7 +146,7 @@ export function CustomerDetailsPanel({
     .join(", ");
   const overviewRows = [
     place ? { icon: IconMapPin, text: place } : null,
-    customerSince !== "—"
+    customerSince
       ? { icon: IconClockHour4, text: `Customer since ${customerSince}` }
       : null,
   ].filter((row) => row !== null);
