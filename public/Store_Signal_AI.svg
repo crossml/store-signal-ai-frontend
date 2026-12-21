@@ -1,0 +1,10 @@
+<svg width="448" height="448" viewBox="0 0 448 448" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g clip-path="url(#clip0_10_2)">
+<path fill-rule="evenodd" clip-rule="evenodd" d="M256 0L192 64V128L128 64V192H0L64 256H128L64 320H192V448L256 384V320L320 384V256H448L384 192H320L384 128H256V0ZM192 128L256 192H320L256 256V320L192 256H128L192 192V128Z" fill="black"/>
+</g>
+<defs>
+<clipPath id="clip0_10_2">
+<rect width="448" height="448" fill="white"/>
+</clipPath>
+</defs>
+</svg>

@@ -1,7 +1,6 @@
 import type { ComponentType } from "react";
 
 import {
-  IconAdjustmentsSpark,
   IconAutomaticGearbox,
   // IconBrandFacebook,
   // IconBrandInstagram,
@@ -27,7 +26,6 @@ import {
   IconPlugConnected,
   IconSpeakerphone,
   IconTags,
-  IconUserHexagon,
   IconUsers,
   IconUserCheck,
   // IconFlag,
@@ -365,22 +363,6 @@ export const NAV_AREAS = {
       "Everything that shapes how the AI sounds and looks to your customers.",
     icon: IconVolume,
     sections: [
-      {
-        href: "/brand-voice/persona-identity",
-        title: "Persona",
-        description: "Who the AI is — its name, role, and how it signs off.",
-        pageDescription:
-          "Who the assistant is when it talks to your customers.",
-        icon: IconUserHexagon,
-      },
-      {
-        href: "/brand-voice/tone-and-style",
-        title: "Tone & Style",
-        description: "Presets, tone dials, and writing preferences.",
-        pageDescription:
-          "Define how your assistant communicates. Choose a preset and fine-tune the tone to match your brand and customers.",
-        icon: IconAdjustmentsSpark,
-      },
       // {
       //   href: "/brand-voice/vocabulary",
       //   title: "Vocabulary",

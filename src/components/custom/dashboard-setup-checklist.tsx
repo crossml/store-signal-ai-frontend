@@ -548,7 +548,7 @@ export function DashboardSetupChecklist() {
                     )}
                     {step.done && key === "brand_voice" && (
                       <Link
-                        href="/brand-voice/persona-identity"
+                        href="/brand-voice/customisation"
                         className={doneActionClass}
                         onClick={() => setOpen(false)}
                       >
@@ -609,14 +609,9 @@ export function DashboardSetupChecklist() {
                           className="border-primary text-primary hover:bg-primary/5 hover:text-primary"
                           asChild
                         >
-                          {/* Agent Name already saved → send them straight to
-                              the tone page instead of back through persona. */}
+                          {/* Persona Identity and Tone & Style are now part of Widget Customisation. */}
                           <Link
-                            href={
-                              step.persona_done
-                                ? "/brand-voice/tone-and-style"
-                                : "/brand-voice/persona-identity"
-                            }
+                            href="/brand-voice/customisation"
                             onClick={() => setOpen(false)}
                           >
                             {step.persona_done
