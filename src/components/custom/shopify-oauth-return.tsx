@@ -199,6 +199,12 @@ export function ShopifyOauthReturn() {
 
     dispatch(CompleteShopifyOauth(search)).then((result) => {
       if (CompleteShopifyOauth.fulfilled.match(result)) {
+        // A reinstall: Shopify asks the owner to approve the store's plan
+        // again, then sends them back to Billing.
+        if (result.payload.plan_approval_url) {
+          window.location.assign(result.payload.plan_approval_url);
+          return;
+        }
         // Session first (onboarding step / accessible stores), then the
         // switcher's list so the new store shows up without a reload.
         update();

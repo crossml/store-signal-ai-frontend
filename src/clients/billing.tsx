@@ -222,10 +222,8 @@ export default function Billing({
             description: `${name} starts on ${formatDate(starts_on)}. Until then you keep your current plan.`,
           });
         } else if (result === "pending") {
-          toast.info("Shopify hasn't confirmed the charge yet.", {
-            description:
-              "It will show here in a minute. Please don't buy again.",
-          });
+          // Shopify confirms an approval a few seconds late: the page
+          // checks again by itself, with no message.
           RECHECK_AFTER_MS.forEach((delay) => setTimeout(refresh, delay));
         } else if (result === "declined") {
           toast.warning("The charge wasn't approved on Shopify.", {
