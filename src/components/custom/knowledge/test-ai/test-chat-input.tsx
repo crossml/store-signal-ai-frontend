@@ -141,8 +141,13 @@ export function TestChatInput({
           </Typography>
         ) : (
           <Typography variant="muted" as="p" className="hidden sm:block">
-            Enter to send · Shift + Enter for a new line · 
-            <span className={cn("hidden text-xs font-normal xl:inline", AI_CALL_COST_CLASS)}>
+            Enter to send · Shift + Enter for a new line ·
+            <span
+              className={cn(
+                "hidden text-xs font-normal xl:inline",
+                AI_CALL_COST_CLASS,
+              )}
+            >
               {AI_CALL_COST_LABEL}
             </span>
           </Typography>

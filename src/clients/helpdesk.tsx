@@ -173,10 +173,7 @@ import {
   startOfDay,
 } from "@/lib/helpers";
 
-import { 
-  AI_CALL_COST_LABEL,
-  AI_CALL_COST_CLASS
- } from "@/lib/config";
+import { AI_CALL_COST_LABEL, AI_CALL_COST_CLASS } from "@/lib/config";
 
 const RichTextArea = dynamic(
   () => import("@/components/custom/rich-text-area"),
@@ -1240,7 +1237,12 @@ function ConversationPanel({
           ? `Translated To ${translatedLanguage.name}`
           : "Translate"}
       </span>
-      <span className={cn("hidden text-xs font-normal xl:inline", AI_CALL_COST_CLASS)}>
+      <span
+        className={cn(
+          "hidden text-xs font-normal xl:inline",
+          AI_CALL_COST_CLASS,
+        )}
+      >
         {AI_CALL_COST_LABEL}
       </span>
     </Button>,
@@ -1328,7 +1330,12 @@ function ConversationPanel({
                 <span className="flex-1">
                   <span className="block text-sm">{option.label}</span>
                   {option.credit ? (
-                    <span className={cn("hidden text-xs font-normal xl:inline", AI_CALL_COST_CLASS)}>
+                    <span
+                      className={cn(
+                        "hidden text-xs font-normal xl:inline",
+                        AI_CALL_COST_CLASS,
+                      )}
+                    >
                       {AI_CALL_COST_LABEL}
                     </span>
                   ) : null}
