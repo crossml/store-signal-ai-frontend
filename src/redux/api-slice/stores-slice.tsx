@@ -26,6 +26,8 @@ export type Store = {
   currency?: string;
   /** False once the store is deactivated: chat off, pages view only. */
   is_active?: boolean;
+  /** shopify, custom or magento. */
+  platform?: string;
 };
 
 /** The other StoreSignal account a Shopify store is active in. */
@@ -36,6 +38,8 @@ export type StoreHolder = {
   company_name: string;
   /** Hidden like a****@g****.com. */
   owner_email: string;
+  /** The store's Apps page in the Shopify admin, to uninstall our app. */
+  uninstall_url?: string;
 };
 
 export const SELECTED_STORE_KEY = "selectedStore";
@@ -172,11 +176,14 @@ export const FetchWidgetStatus = createAsyncThunk<
 
 /**
  * Deactivate a store, or activate it again (owner only). A Shopify store
- * comes back through Shopify's approval: the caller sends the browser to
- * `authorizeUrl`. A 409 names the other account the store is active in.
+ * goes through Shopify both ways: activating sends the browser to
+ * `authorizeUrl` (Shopify's approval), deactivating to `uninstallUrl` (the
+ * store's Apps page, where the app is uninstalled; the uninstall is what
+ * deactivates it). A `holder` in the answer names the other account the
+ * store is active in.
  */
 export const SetStoreActive = createAsyncThunk<
-  { code: string; authorizeUrl: string | null },
+  { code: string; authorizeUrl: string | null; uninstallUrl: string | null },
   { code: string; active: boolean },
   { rejectValue: { holder?: StoreHolder; message?: string } }
 >("SetStoreActive", async ({ code, active }, thunkAPI) => {
@@ -184,16 +191,16 @@ export const SetStoreActive = createAsyncThunk<
     const response = await axiosInstance.patch(ENDPOINTS.storeStatus(code), {
       is_active: active,
     });
-    const authorizeUrl = response.data?.data?.authorize_url ?? null;
-    if (!authorizeUrl) toast.success(response.data?.message);
-    return { code, authorizeUrl };
-  } catch (error) {
-    const response = isAxiosError(error) ? error.response : undefined;
-    const data = response?.data;
+    const data = response.data?.data;
     // Active in another account: the caller shows who holds it.
-    if (response?.status === 409) {
-      return thunkAPI.rejectWithValue({ holder: data?.data });
+    if (data?.holder) {
+      return thunkAPI.rejectWithValue({ holder: data.holder as StoreHolder });
     }
+    const authorizeUrl = data?.authorize_url ?? null;
+    const uninstallUrl = data?.uninstall_url ?? null;
+    if (!authorizeUrl && !uninstallUrl) toast.success(response.data?.message);
+    return { code, authorizeUrl, uninstallUrl };
+  } catch (error) {
     // A billing provider's refusal comes as a field error; it says why.
     const message = bestErrorMessage(
       errorEnvelope(error),

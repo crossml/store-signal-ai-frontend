@@ -6,6 +6,7 @@ import { OnboardingDrawer } from "@/components/custom/onboarding-drawer";
 import { PortalTour } from "@/components/custom/portal-tour";
 import { ShopifyOauthReturn } from "@/components/custom/shopify-oauth-return";
 import { StoreDeactivatedBanner } from "@/components/custom/store-deactivated-banner";
+import { StoreNotConnected } from "@/components/custom/store-not-connected";
 import { StorePaused } from "@/components/custom/store-paused";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import {
@@ -18,6 +19,7 @@ import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { useSession } from "next-auth/react";
 import { useIsBelowLg, useIsBelowXl } from "@/hooks/use-narrow-viewport";
 import { useStorePaused } from "@/hooks/use-plan-feature";
+import { useStoreConnection } from "@/hooks/use-store-connection";
 import { SubSidebarContext } from "@/hooks/use-sub-sidebar";
 import {
   Empty,
@@ -38,6 +40,16 @@ const noopSubscribe = () => () => {};
 // 2026-12-10): the dashboard, threads, Catalog (customers and orders), the
 // stores list, company info, staff (no new staff), AI usage, plans and
 // payment history. Django refuses the rest.
+// Pages that work before the account has any store: connecting one, and
+// the account itself. Every other page waits for a store, so its data
+// calls never run (and never fail) before there is one.
+const OPEN_WITHOUT_STORE = [
+  "/settings/store",
+  "/settings/general",
+  "/settings/staff-management",
+  "/settings/billing",
+];
+
 const OPEN_WHILE_PAUSED = [
   "/",
   "/settings/general",
@@ -110,6 +122,13 @@ export default function MainLayout({
     () => false,
   );
   // A paused store shows its paused page instead of every other page.
+  const connection = useStoreConnection();
+  const notConnectedPage =
+    hydrated &&
+    connection === "none" &&
+    !OPEN_WITHOUT_STORE.some(
+      (path) => pathname === path || pathname?.startsWith(`${path}/`),
+    );
   const paused = useStorePaused();
   const pausedPage =
     hydrated &&
@@ -226,8 +245,10 @@ export default function MainLayout({
                 value={{ hidden: subSidebarHidden, toggle: toggleSubSidebar }}
               >
                 {!GetStoresIsLoading && <StoreDeactivatedBanner />}
-                {GetStoresIsLoading ? (
+                {GetStoresIsLoading || connection === "loading" ? (
                   <StoreLoading />
+                ) : notConnectedPage ? (
+                  <StoreNotConnected />
                 ) : pausedPage ? (
                   <StorePaused />
                 ) : (
