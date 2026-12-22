@@ -14,6 +14,7 @@ import {
   IconClockHour4,
   IconClockShield,
   IconImageGeneration,
+  IconHome,
   IconHeadset,
   IconInbox,
   IconMessageCircle,
@@ -389,6 +390,15 @@ export const NAV_AREAS = {
         pageDescription:
           "Manage the notice that lets shoppers know they're interacting with an AI assistant.",
         icon: IconShield,
+      },
+      {
+        href: "/brand-voice/home-page-builder",
+        title: "Homepage Builder",
+        description:
+          "Configure the homepage experience shown when shoppers open your widget.",
+        pageDescription:
+          "Choose whether shoppers see your homepage or go straight to chat.",
+        icon: IconHome,
       },
       {
         href: "/brand-voice/customisation",

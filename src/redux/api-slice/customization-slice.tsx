@@ -43,6 +43,9 @@ export type LauncherPosition =
 export type DisplayStyle = "icon_text" | "icon_only" | "text_only";
 
 export type UpdateWidgetCustomizationPayload = {
+  is_home_page_enabled?: boolean;
+  is_quick_actions_enabled?: boolean;
+  is_quick_links_enabled?: boolean;
   store?: number;
   primary_color?: string;
   secondary_color?: string;
@@ -65,6 +68,9 @@ export type UpdateWidgetCustomizationPayload = {
 };
 
 export type WidgetCustomizationDataResponse = {
+  is_home_page_enabled?: boolean;
+  is_quick_actions_enabled?: boolean;
+  is_quick_links_enabled?: boolean;
   id: number;
   store: number;
   primary_color: string | null;
@@ -161,6 +167,38 @@ export const UpdateWidgetCustomization = createAsyncThunk(
   },
 );
 
+export const UpdateHomePageEnabled = createAsyncThunk(
+  "customization/updateHomePageEnabled",
+  async (
+    { storeId, enabled }: { storeId: number; enabled: boolean },
+    thunkAPI,
+  ) => {
+    try {
+      const response = await axiosInstance.patch(
+        `${ENDPOINTS.widgetCustomization(storeId)}`,
+        {
+          store: storeId,
+          is_home_page_enabled: enabled,
+        },
+        { useBackend: true },
+      );
+
+      return response.data.data;
+    } catch (error) {
+      const response = isAxiosError(error) ? error.response : undefined;
+      const data = response?.data;
+
+      toast.error("Couldn't update homepage settings.", {
+        description: data?.message || "Please try again later.",
+      });
+
+      return thunkAPI.rejectWithValue(
+        data || "Couldn't update homepage settings.",
+      );
+    }
+  },
+);
+
 export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
   "customization/updateWidgetCustomizationWithImage",
   async (
@@ -186,6 +224,8 @@ export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
 
       const scalarKeys = [
         "store",
+        "is_quick_actions_enabled",
+        "is_quick_links_enabled",
         "primary_color",
         "secondary_color",
         "tertiary_color",
