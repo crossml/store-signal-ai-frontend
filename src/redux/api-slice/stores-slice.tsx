@@ -35,8 +35,7 @@ export type StoreHolder = {
   shop: string;
   /** The store's name in that account (the shop address when unknown). */
   store_name?: string;
-  company_name: string;
-  /** Hidden like a****@g****.com. */
+  /** The account owner's email, masked like gu***et@crossml.com. */
   owner_email: string;
   /** The store's Apps page in the Shopify admin, to uninstall our app. */
   uninstall_url?: string;
