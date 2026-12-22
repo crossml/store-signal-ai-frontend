@@ -242,8 +242,10 @@ div#markdown-message-bubble a {
 }
 
 /* A table in an AI reply (copied from the store's knowledge): bordered
-   cells, and a wide one scrolls sideways inside the bubble. */
-div#markdown-message-bubble table {
+   cells, and a wide one scrolls sideways inside the bubble. Copilot, the
+   ticket thread and the reply box take it with `markdown-tables`. */
+div#markdown-message-bubble table,
+.markdown-tables table {
   display: block;
   max-width: 100%;
   overflow-x: auto;
@@ -252,15 +254,22 @@ div#markdown-message-bubble table {
   font-size: 0.875rem;
 }
 div#markdown-message-bubble th,
-div#markdown-message-bubble td {
+div#markdown-message-bubble td,
+.markdown-tables th,
+.markdown-tables td {
   border: 1px solid var(--border);
   padding: 0.25rem 0.5rem;
   text-align: start;
   white-space: nowrap;
 }
-div#markdown-message-bubble th {
+div#markdown-message-bubble th,
+.markdown-tables th {
   background: var(--muted);
   font-weight: 600;
+}
+/* The reply box wraps each cell's text in a paragraph. */
+.markdown-tables :is(th, td) > p {
+  margin: 0;
 }
 
 /* ---------------------------------------------------------------------------

@@ -36,6 +36,7 @@ import {
 } from "@tabler/icons-react";
 import { DateRangePicker } from "@/components/custom/date-range-picker";
 import ReactMarkdown from "react-markdown";
+import { remarkTables } from "@/lib/remark-tables";
 
 import {
   AlertDialog,
@@ -1527,8 +1528,9 @@ function ConversationPanel({
                     attachments={message.attachments}
                     pendingFiles={message.pendingFiles}
                   />
-                  <div className="rich-text-render text-[15px] leading-6 [overflow-wrap:anywhere] text-foreground">
+                  <div className="rich-text-render markdown-tables text-[15px] leading-6 [overflow-wrap:anywhere] text-foreground">
                     <ReactMarkdown
+                      remarkPlugins={[remarkTables]}
                       components={{
                         // A note's mentions read as names, in the accent colour.
                         strong: ({ children }) => {
@@ -1557,8 +1559,8 @@ function ConversationPanel({
                         Sent in{" "}
                         {message.metadata.translated_message.language_name}
                       </p>
-                      <div className="rich-text-render text-[15px] leading-6 [overflow-wrap:anywhere] text-foreground">
-                        <ReactMarkdown>
+                      <div className="rich-text-render markdown-tables text-[15px] leading-6 [overflow-wrap:anywhere] text-foreground">
+                        <ReactMarkdown remarkPlugins={[remarkTables]}>
                           {message.metadata.translated_message.message}
                         </ReactMarkdown>
                       </div>
@@ -1779,6 +1781,7 @@ function ConversationPanel({
               maxLength={TICKET_REPLY_MAX_LENGTH}
               onLengthChange={setReplyLength}
               useMarkdown
+              tables
               toolbar="compact"
               toolbarEnd={attachButton}
               disabled={composerDisabled}

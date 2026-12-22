@@ -14,6 +14,7 @@ import {
   IconThumbDown,
   IconThumbUp,
 } from "@tabler/icons-react";
+import ReactMarkdown from "react-markdown";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +38,7 @@ import {
 } from "@/redux/api-slice/support-ticket-slice";
 import { usePlanFeature } from "@/hooks/use-plan-feature";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import { remarkTables } from "@/lib/remark-tables";
 import { cn } from "@/lib/utils";
 
 const ACTION_ICONS: Record<CopilotAction, typeof IconSparkles> = {
@@ -302,7 +304,7 @@ function AnswerCard({
         ) : message.action === "draft" ? (
           <DraftBody message={message} onInsertDraft={onInsertDraft} />
         ) : (
-          <p className="whitespace-pre-wrap">{message.message}</p>
+          <AnswerMarkdown text={message.message} />
         )}
       </div>
 
@@ -330,6 +332,15 @@ function AnswerCard({
           </Button>
         }
       />
+    </div>
+  );
+}
+
+/** An answer's Markdown. A single line break stays a line break. */
+function AnswerMarkdown({ text }: { text: string }) {
+  return (
+    <div className="rich-text-render markdown-tables min-w-0 break-words [&_p]:whitespace-pre-line">
+      <ReactMarkdown remarkPlugins={[remarkTables]}>{text}</ReactMarkdown>
     </div>
   );
 }
@@ -509,9 +520,9 @@ function DraftBody({
   return (
     <>
       <p>Here is a draft reply. Review it, then insert it into the editor.</p>
-      <p className="rounded-lg border bg-background p-2.5 whitespace-pre-wrap">
-        {message.message}
-      </p>
+      <div className="rounded-lg border bg-background p-2.5">
+        <AnswerMarkdown text={message.message} />
+      </div>
       <div className="flex flex-wrap gap-1.5">
         <Button
           type="button"
