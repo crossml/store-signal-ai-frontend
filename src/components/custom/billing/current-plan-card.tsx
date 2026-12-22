@@ -91,14 +91,18 @@ export function CurrentPlanCard({
   credits,
   overview,
   busy,
+  deactivated,
   onTurnOff,
   canKeep,
   onKeepPlan,
   onActivate,
+  onKeepTrial,
 }: {
   credits: CreditStatus | null;
   overview: BillingOverview | null;
   busy: boolean;
+  /** The store is deactivated: its own banner says why the chat is off. */
+  deactivated: boolean;
   onTurnOff: () => void;
   /** The plan in force can be bought again to go on (backend: "renew"). */
   canKeep: boolean;
@@ -106,6 +110,8 @@ export function CurrentPlanCard({
   onKeepPlan: () => void;
   /** Start the trial's plan today (only given during the free trial). */
   onActivate?: () => void;
+  /** Keep the trial's plan from the trial's end, after it was cancelled. */
+  onKeepTrial?: () => void;
 }) {
   if (!credits || !overview) {
     return <Skeleton className="h-44 rounded-xl desktop:col-span-2" />;
@@ -224,7 +230,7 @@ export function CurrentPlanCard({
                   </Badge>
                 )}
               </div>
-              {!credits.has_quota && (
+              {!credits.has_quota && !deactivated && (
                 <p className="flex items-center gap-1.5 text-xs text-destructive">
                   <span
                     className="size-2 shrink-0 rounded-full bg-destructive"
@@ -275,14 +281,26 @@ export function CurrentPlanCard({
               : "Online payments are not set up yet. Contact support to change your plan."}
           </Notice>
         )}
-        {/* Free trial: the owner can start the plan today. */}
+        {/* Free trial: the owner can start the plan today, or keep it
+            from the trial's end once nothing follows the trial. */}
         {trial && onActivate && (
           <Notice tone="info" icon={IconSparkles}>
             <span>
               {trialRenews
                 ? `${planLabel} starts when the trial ends. Activate it now to pay today and get its full balance.`
-                : `Want ${planLabel}? Activate it now to pay today and get its full balance.`}
+                : `${planLabel} won't start after the trial. Keep it, or activate it now to pay today.`}
             </span>
+            {!trialRenews && onKeepTrial && (
+              <Button
+                variant="link"
+                size="sm"
+                className="h-auto p-0 text-inherit underline"
+                disabled={busy || !overview.payments_enabled}
+                onClick={onKeepTrial}
+              >
+                Keep {credits.plan?.name}
+              </Button>
+            )}
             <Button
               size="sm"
               className="-my-1 h-7"
