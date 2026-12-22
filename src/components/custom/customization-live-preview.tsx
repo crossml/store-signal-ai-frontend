@@ -53,6 +53,9 @@ type CustomizationLivePreviewProps = {
   aiDisclaimer?: AiDisclaimer | null;
   /** Old prop name, still accepted until the parent page is updated. */
   aiInfo?: AiDisclaimer | null;
+  initialTab?: "home" | "messages";
+  homeOnly?: boolean;
+  whiteHomeHeader?: boolean;
 };
 
 export default function CustomizationLivePreview({
@@ -72,8 +75,11 @@ export default function CustomizationLivePreview({
   launcherTexts = [],
   aiDisclaimer,
   aiInfo,
+  initialTab = "messages",
+  homeOnly = false,
+  whiteHomeHeader = false,
 }: CustomizationLivePreviewProps) {
-  const [previewTab, setPreviewTab] = useState<"home" | "messages">("messages");
+  const [previewTab, setPreviewTab] = useState<"home" | "messages">(initialTab);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [previewMode, setPreviewMode] = useState<"chat" | "button">("chat");
   const [inputMessage, setInputMessage] = useState("");
@@ -110,9 +116,11 @@ export default function CustomizationLivePreview({
               <div
                 className={`relative mx-auto flex h-[calc(60vh+120px)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-gray-100 shadow-sm ${device === "mobile" ? "max-w-[280px]" : "w-full"}`}
               >
-                {previewTab === "home" ? (
+                {homeOnly || previewTab === "home" ? (
                   <>
-                    <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-2">
+                    <div
+                      className={`flex items-center justify-between gap-3 px-4 pt-4 pb-2 ${whiteHomeHeader ? "bg-white" : ""}`}
+                    >
                       {logoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -125,7 +133,9 @@ export default function CustomizationLivePreview({
                           <IconHeadphones className="size-5 text-[var(--cb-primary)]" />
                         </div>
                       )}
-                      <IconX className="size-5 text-white" />
+                      <IconX
+                        className={`size-5 ${whiteHomeHeader ? "text-slate-700" : "text-white"}`}
+                      />
                     </div>
 
                     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
@@ -146,7 +156,9 @@ export default function CustomizationLivePreview({
                               <button
                                 key={`${button.id ?? "new"}-${index}`}
                                 type="button"
-                                onClick={() => setPreviewTab("messages")}
+                                onClick={() => {
+                                  if (!homeOnly) setPreviewTab("messages");
+                                }}
                                 className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium transition hover:bg-slate-50"
                               >
                                 <span className="flex items-center gap-2">
@@ -347,16 +359,25 @@ export default function CustomizationLivePreview({
                   </div>
                 )}
 
-                <div className="grid shrink-0 grid-cols-1 border-t border-slate-200 bg-gray-100">
-                  <button
-                    type="button"
-                    onClick={() => setPreviewTab("messages")}
-                    className={`flex flex-col items-center gap-1 px-3 py-3 text-xs font-medium transition hover:bg-slate-50 ${previewTab === "messages" ? "text-[var(--cb-primary)]" : "text-slate-500"}`}
-                  >
-                    <IconMessage className="size-5" />
-                    <span>Messages</span>
-                  </button>
-                </div>
+                {!homeOnly && (
+                  <div className="grid shrink-0 grid-cols-2 border-t border-slate-200 bg-gray-100">
+                    <div
+                      aria-disabled="true"
+                      className="pointer-events-none flex select-none flex-col items-center gap-1 px-3 py-3 text-xs font-medium text-slate-500"
+                    >
+                      <IconHome className="size-5" />
+                      <span>Home</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewTab("messages")}
+                      className={`flex flex-col items-center gap-1 px-3 py-3 text-xs font-medium transition hover:bg-slate-50 ${previewTab === "messages" ? "text-[var(--cb-primary)]" : "text-slate-500"}`}
+                    >
+                      <IconMessage className="size-5" />
+                      <span>Messages</span>
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
