@@ -66,10 +66,6 @@ function openUninstallPage(url: string, tab: Window | null) {
   // Shopify's page gets no handle back to the portal.
   tab.opener = null;
   tab.location.href = url;
-  toast.info("Uninstall StoreSignal in the Shopify tab", {
-    description:
-      "On the Apps page, open the menu next to StoreSignal and choose Uninstall. The store will show as Deactivated here once it is removed.",
-  });
 }
 
 export default function SettingsStore() {
@@ -350,7 +346,7 @@ export default function SettingsStore() {
                     <ul className="flex list-disc flex-col gap-1 pl-5">
                       <li>The chat goes offline on your store.</li>
                       <li>Orders and products stop syncing from Shopify.</li>
-                      <li>Your plan won&apos;t renew. Your data is kept.</li>
+                      <li>Your plan won&apos;t renew.</li>
                     </ul>
                   </div>
                 </div>
@@ -361,8 +357,7 @@ export default function SettingsStore() {
                 <span className="font-medium text-foreground">
                   {deactivateTarget?.name}
                 </span>
-                ? Its chat turns off and the plan won&apos;t renew. Its data is
-                kept.
+                ? Its chat turns off and the plan won&apos;t renew.
               </AlertDialogDescription>
             )}
           </AlertDialogHeader>
