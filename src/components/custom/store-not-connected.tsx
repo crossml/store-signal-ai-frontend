@@ -22,8 +22,8 @@ import { can } from "@/lib/access-rules";
  */
 export function StoreNotConnected() {
   const { data: session } = useSession();
-  // The first store is part of onboarding, which is the owner's.
-  const canConnect = can(session?.user, undefined);
+  // Connecting a store needs setup rights.
+  const canConnect = can(session?.user, "setup", { write: true });
 
   return (
     <Empty className="w-full h-full">
