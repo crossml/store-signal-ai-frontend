@@ -2,9 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
-  IconArrowBackUp,
   IconArrowsDiagonal,
-  IconTruckDelivery,
   IconChevronRight,
   IconClick,
   IconDeviceFloppy,
@@ -15,7 +13,6 @@ import {
   IconLock,
   IconMessage,
   IconPhoto,
-  IconUserCircle,
   IconX,
 } from "@tabler/icons-react";
 import { toast } from "sonner";
@@ -51,12 +48,6 @@ type PreviewProps = {
   actions: { name: string; message?: string }[];
   links: { label: string; url: string }[];
 };
-
-function getActionIcon(name: string) {
-  if (/track/i.test(name)) return IconTruckDelivery;
-  if (/return/i.test(name)) return IconArrowBackUp;
-  return IconUserCircle;
-}
 
 function HomePagePreview({
   storeName,
@@ -114,10 +105,14 @@ function HomePagePreview({
                         className="flex size-9 shrink-0 items-center justify-center rounded-lg"
                         style={{ color: primary, backgroundColor: tint }}
                       >
-                        {(() => {
-                          const ActionIcon = getActionIcon(action.name);
-                          return <ActionIcon className="size-[18px]" />;
-                        })()}
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="currentColor"
+                          aria-hidden="true"
+                          className="size-5"
+                        >
+                          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z" />
+                        </svg>
                       </span>
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate text-[13px] font-semibold">
