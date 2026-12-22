@@ -25,7 +25,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { StoreSetupForm } from "@/components/custom/store-setup-form";
-import { ShopifyConnectProgress } from "@/components/custom/shopify-connect-progress";
 import { DataTable } from "@/components/custom/data-table";
 import { PAGE_SIZE_OPTIONS } from "@/components/custom/threads-data-table-pagination";
 import { SearchInput } from "@/components/custom/search-input";
@@ -303,8 +302,6 @@ export default function SettingsStore() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      <ShopifyConnectProgress />
 
       <StoreAllowedIpsDrawer
         store={ipsTarget}

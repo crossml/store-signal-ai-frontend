@@ -18,9 +18,16 @@ import {
   sidebarMenus,
   SubSidebarMenuItem,
 } from "@/lib/sidebar-navs";
-import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useSession } from "next-auth/react";
 import { useIsBelowLg, useIsBelowXl } from "@/hooks/use-narrow-viewport";
+import { useOnReturn } from "@/hooks/use-on-return";
 import { useStorePaused } from "@/hooks/use-plan-feature";
 import { useStoreConnection } from "@/hooks/use-store-connection";
 import { SubSidebarContext } from "@/hooks/use-sub-sidebar";
@@ -130,12 +137,10 @@ export default function MainLayout({
   // banner and Billing show the store as it is now.
   const dispatch = useAppDispatch();
   const signedIn = status === "authenticated" && !authPage;
-  useEffect(() => {
-    if (!signedIn) return;
-    const refresh = () => dispatch(GetStores({ silent: true }));
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [dispatch, signedIn]);
+  const refreshStores = useCallback(() => {
+    dispatch(GetStores({ silent: true }));
+  }, [dispatch]);
+  useOnReturn(refreshStores, signedIn);
   const notConnectedPage = hydrated && connection === "none";
   const deactivatedPage =
     hydrated &&
