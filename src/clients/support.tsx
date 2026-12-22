@@ -1596,6 +1596,10 @@ export default function Support() {
     [activeReadFilter, visibleThreads],
   );
 
+  // Bumped to re-fetch the chat list with the filters in use, e.g. when a
+  // shopper logs in mid-chat and their chat's customer changes.
+  const [threadsRefreshKey, setThreadsRefreshKey] = useState(0);
+
   useEffect(() => {
     if (!storeCode) return;
 
@@ -1618,7 +1622,13 @@ export default function Support() {
         },
       }),
     );
-  }, [appliedThreadFilters, dispatch, storeCode, debouncedThreadSearch]);
+  }, [
+    appliedThreadFilters,
+    dispatch,
+    storeCode,
+    debouncedThreadSearch,
+    threadsRefreshKey,
+  ]);
 
   useEffect(() => {
     const timeout = setTimeout(
@@ -2460,28 +2470,16 @@ export default function Support() {
         return;
       }
 
-      // The shopper logged in mid-chat. Their new customer id also
-      // Reloads this chat's orders, tickets and cart (the thread data effect).
-      if (data?.success && data?.action_type === "customer_updated") {
-        const threadId = activeThreadIdRef.current;
-        const { customer, customer_segment } = data.final_update ?? {};
-        if (!customer) return;
-        setLocalThreads((prev) =>
-          prev.map((thread) =>
-            thread.id === threadId
-              ? {
-                  ...thread,
-                  customer_segment: customer_segment ?? thread.customer_segment,
-                  customer: { ...thread.customer, ...customer },
-                }
-              : thread,
-          ),
-        );
+      // The shopper logged in mid-chat. Re-fetch the chat list, which carries
+      // each chat's customer; the new customer id then reloads this chat's
+      // orders, tickets and cart (the thread data effect).
+      if (data?.success && data?.action_type === "refresh_customer") {
+        setThreadsRefreshKey((key) => key + 1);
         return;
       }
 
       // The shopper's cart changed on the storefront.
-      if (data?.success && data?.action_type === "cart_updated") {
+      if (data?.success && data?.action_type === "refresh_cart") {
         const threadId = activeThreadIdRef.current;
         if (threadId) dispatch(FetchCart(threadId));
         return;
