@@ -2460,6 +2460,33 @@ export default function Support() {
         return;
       }
 
+      // The shopper logged in mid-chat. Their new customer id also
+      // Reloads this chat's orders, tickets and cart (the thread data effect).
+      if (data?.success && data?.action_type === "customer_updated") {
+        const threadId = activeThreadIdRef.current;
+        const { customer, customer_segment } = data.final_update ?? {};
+        if (!customer) return;
+        setLocalThreads((prev) =>
+          prev.map((thread) =>
+            thread.id === threadId
+              ? {
+                  ...thread,
+                  customer_segment: customer_segment ?? thread.customer_segment,
+                  customer: { ...thread.customer, ...customer },
+                }
+              : thread,
+          ),
+        );
+        return;
+      }
+
+      // The shopper's cart changed on the storefront.
+      if (data?.success && data?.action_type === "cart_updated") {
+        const threadId = activeThreadIdRef.current;
+        if (threadId) dispatch(FetchCart(threadId));
+        return;
+      }
+
       if (data?.success && data?.action_type === "handler_change") {
         const nextAgentName =
           data?.chat_handler === "human" && data?.chat_handler_user
