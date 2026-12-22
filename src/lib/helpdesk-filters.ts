@@ -29,7 +29,7 @@ import type {
 
 /**
  * The statuses the list's tabs show. The panel's counts always cover these,
- * plus any resolved or closed ones picked in the filter.
+ * plus any waiting, resolved or closed ones picked in the filter.
  */
 export const HELPDESK_ACTIVE_STATUSES: SupportTicketStatus[] = [
   "open",

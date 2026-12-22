@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { useFormik } from "formik";
 import z from "zod";
 import { IconDeviceFloppy } from "@tabler/icons-react";
@@ -39,6 +39,7 @@ import {
   type PersonaIdentityData,
 } from "@/redux/api-slice/brand-voice-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import type { SettingsSectionHandle } from "@/redux/api-slice/customization-slice";
 import { formikErrorsFromZod, applyServerFieldErrors } from "@/lib/form-errors";
 import {
   AGENT_BACKSTORY_MAX_LENGTH,
@@ -113,8 +114,6 @@ const FIELD_LABEL = {
   name: "Name",
   role_description: "Role",
   self_reference: "Speaks as",
-  backstory: "Backstory",
-  email_signature: "Email sign-off",
 } as const satisfies Partial<Record<keyof PersonaIdentityData, string>>;
 
 const PERSONA_STEPS = Object.keys(FIELD_LABEL) as (keyof typeof FIELD_LABEL)[];
@@ -160,333 +159,330 @@ function DescriptionWithCount({
   );
 }
 
-export default function PersonaIdentity() {
-  const dispatch = useAppDispatch();
-  const storeCode = useAppSelector(
-    (state) => state.GetStoresReducer.selectedStore,
-  );
+type PersonaIdentityProps = {
+  embedded?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
+  onNameChange?: (name: string) => void;
+};
 
-  const { FetchPersonaIdentityData, FetchPersonaIdentityIsLoading } =
-    useAppSelector(
-      (state) => state.GetBrandVoiceReducer.FetchPersonaIdentityState,
+const PersonaIdentity = forwardRef<SettingsSectionHandle, PersonaIdentityProps>(
+  function PersonaIdentity(
+    { embedded = false, onDirtyChange, onNameChange },
+    ref,
+  ) {
+    const dispatch = useAppDispatch();
+    const storeCode = useAppSelector(
+      (state) => state.GetStoresReducer.selectedStore,
     );
-  const { CreatePersonaIdentityIsLoading } = useAppSelector(
-    (state) => state.GetBrandVoiceReducer.CreatePersonaIdentityState,
-  );
 
-  useEffect(() => {
-    if (storeCode) dispatch(fetchPersonaIdentity(storeCode));
-  }, [dispatch, storeCode]);
-
-  const formik = useFormik<PersonaIdentityData>({
-    initialValues: { ...initialValues, ...FetchPersonaIdentityData },
-    enableReinitialize: true,
-
-    // Validation using Zod schema
-    validate: (values) => {
-      const result = validationSchema.safeParse(values);
-      if (result.success) return {};
-      return formikErrorsFromZod(result.error.issues);
-    },
-
-    // Handle form submission
-    onSubmit: async (values) => {
-      // Guard against submitting without a store code
-      if (!storeCode) return;
-
-      // Trim whitespace from string fields before sending to the API
-      const payload = {
-        ...values,
-        name: values.name.trim(),
-        role_description: values.role_description.trim(),
-        email_signature: values.email_signature.trim(),
-        backstory: values.backstory.trim(),
-      };
-
-      // Dispatch the createPersonaIdentity action and handle the result
-      const result = await dispatch(
-        createPersonaIdentity({ storeCode, payload }),
+    const { FetchPersonaIdentityData, FetchPersonaIdentityIsLoading } =
+      useAppSelector(
+        (state) => state.GetBrandVoiceReducer.FetchPersonaIdentityState,
       );
+    const { CreatePersonaIdentityIsLoading } = useAppSelector(
+      (state) => state.GetBrandVoiceReducer.CreatePersonaIdentityState,
+    );
 
-      // If the action is fulfilled, reset the form with the new values
-      if (createPersonaIdentity.fulfilled.match(result)) {
-        formik.resetForm({ values: result.payload });
-      }
+    const saveSucceededRef = useRef(false);
 
-      if (createPersonaIdentity.rejected.match(result)) {
-        applyServerFieldErrors(formik, result.payload);
-      }
-      return createPersonaIdentity.fulfilled.match(result);
-    },
-  });
+    useEffect(() => {
+      if (storeCode) dispatch(fetchPersonaIdentity(storeCode));
+    }, [dispatch, storeCode]);
 
-  // Follows what is saved, not what is typed: the fetch fills this data and a
-  // successful save replaces it (see createPersonaIdentity.fulfilled), so a
-  // step only turns done once the server has accepted it. A failed save
-  // leaves it as it was.
-  const personaSteps: BrandVoiceStep[] = PERSONA_STEPS.map((field) => ({
-    key: field,
-    label: FIELD_LABEL[field],
-    done: (FetchPersonaIdentityData[field] ?? "").trim() !== "",
-  }));
-  const personaComplete = personaSteps.every((step) => step.done);
+    const formik = useFormik<PersonaIdentityData>({
+      initialValues: { ...initialValues, ...FetchPersonaIdentityData },
+      enableReinitialize: true,
 
-  return (
-    <div className="flex w-full flex-col gap-6">
-      {!FetchPersonaIdentityIsLoading && !personaComplete && (
-        <div className="hidden md:block">
-          <BrandVoiceProgressCard subject="Your persona" steps={personaSteps} />
-        </div>
-      )}
-      {FetchPersonaIdentityIsLoading ? (
-        <LoadingState label="Loading persona…" />
-      ) : (
-        <form
-          onSubmit={formik.handleSubmit}
-          className="grid grid-cols-1 gap-6 pb-20"
-        >
-          <div className="flex flex-col gap-6">
-            <Card>
-              <CardHeader className="border-b bg-card">
-                <CardTitle>Who is talking</CardTitle>
-                <CardDescription>
-                  Shoppers see this name and role in every conversation.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-6">
-                <Field className="gap-2">
-                  <FieldLabel htmlFor="agent-name">
-                    {FIELD_LABEL.name}
-                    <RequiredMark />
-                  </FieldLabel>
-                  <Input
-                    id="agent-name"
-                    name="name"
-                    value={formik.values.name ?? ""}
-                    onChange={formik.handleChange}
-                    onBlur={formik.handleBlur}
-                    placeholder="Ellie"
-                    maxLength={AGENT_NAME_MAX_LENGTH}
-                    aria-required
-                    aria-describedby="agent-name-count"
-                  />
-                  <DescriptionWithCount
-                    id="agent-name-count"
-                    length={(formik.values.name ?? "").length}
-                    max={AGENT_NAME_MAX_LENGTH}
-                  >
-                    A persona name feels like a teammate; your brand name sounds
-                    like the company.
-                  </DescriptionWithCount>
-                  {formik.touched.name && formik.errors.name && (
-                    <p className="text-xs text-destructive">
-                      {formik.errors.name}
-                    </p>
-                  )}
-                </Field>
+      // Validation using Zod schema
+      validate: (values) => {
+        const result = validationSchema.safeParse(values);
+        if (result.success) return {};
+        return formikErrorsFromZod(result.error.issues);
+      },
 
-                <Field className="gap-2">
-                  <FieldLabel htmlFor="role-description">
-                    {FIELD_LABEL.role_description}
-                    <RequiredMark />
-                  </FieldLabel>
-                  <Textarea
-                    id="role-description"
-                    name="role_description"
-                    value={formik.values.role_description ?? ""}
-                    onChange={formik.handleChange}
-                    onBlur={formik.handleBlur}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") event.preventDefault();
-                    }}
-                    placeholder="A friendly product expert who knows our catalog inside out"
-                    rows={1}
-                    className="min-h-9"
-                    maxLength={AGENT_ROLE_MAX_LENGTH}
-                    aria-required
-                    aria-describedby="role-description-count"
-                  />
-                  <DescriptionWithCount
-                    id="role-description-count"
-                    length={(formik.values.role_description ?? "").length}
-                    max={AGENT_ROLE_MAX_LENGTH}
-                  >
-                    One sentence about the job. It shapes how helpful and how
-                    pushy the assistant is.
-                  </DescriptionWithCount>
-                  {formik.touched.role_description &&
-                    formik.errors.role_description && (
+      // Handle form submission
+      onSubmit: async (values) => {
+        saveSucceededRef.current = false;
+
+        // Guard against submitting without a store code
+        if (!storeCode) return false;
+
+        // Trim whitespace from string fields before sending to the API
+        const payload = {
+          ...values,
+          name: values.name.trim(),
+          role_description: values.role_description.trim(),
+          email_signature: values.email_signature.trim(),
+          backstory: values.backstory.trim(),
+        };
+
+        // Dispatch the createPersonaIdentity action and handle the result
+        const result = await dispatch(
+          createPersonaIdentity({ storeCode, payload }),
+        );
+
+        // If the action is fulfilled, reset the form with the new values
+        if (createPersonaIdentity.fulfilled.match(result)) {
+          formik.resetForm({ values: result.payload });
+        }
+
+        if (createPersonaIdentity.rejected.match(result)) {
+          applyServerFieldErrors(formik, result.payload);
+        }
+
+        saveSucceededRef.current =
+          createPersonaIdentity.fulfilled.match(result);
+
+        return saveSucceededRef.current;
+      },
+    });
+
+    useImperativeHandle(ref, () => ({
+      validate: async () => {
+        const errors = await formik.validateForm();
+        const isValid = Object.keys(errors).length === 0;
+
+        if (!isValid) {
+          formik.setTouched({
+            name: true,
+            role_description: true,
+            self_reference: true,
+            email_signature: true,
+            backstory: true,
+          });
+        }
+
+        return isValid;
+      },
+      save: async () => {
+        saveSucceededRef.current = false;
+
+        try {
+          await formik.submitForm();
+          return saveSucceededRef.current;
+        } catch {
+          return false;
+        }
+      },
+      discard: () => formik.resetForm(),
+      isDirty: () => formik.dirty,
+      isLoading: () =>
+        FetchPersonaIdentityIsLoading || CreatePersonaIdentityIsLoading,
+    }));
+
+    useEffect(() => {
+      onDirtyChange?.(formik.dirty);
+    }, [formik.dirty, onDirtyChange]);
+
+    useEffect(() => {
+      onNameChange?.(formik.values.name ?? "");
+    }, [formik.values.name, onNameChange]);
+
+    // Follows what is saved, not what is typed: the fetch fills this data and a
+    // successful save replaces it (see createPersonaIdentity.fulfilled), so a
+    // step only turns done once the server has accepted it. A failed save
+    // leaves it as it was.
+    const personaSteps: BrandVoiceStep[] = PERSONA_STEPS.map((field) => ({
+      key: field,
+      label: FIELD_LABEL[field],
+      done: (FetchPersonaIdentityData[field] ?? "").trim() !== "",
+    }));
+    const personaComplete = personaSteps.every((step) => step.done);
+
+    return (
+      <div className="flex w-full flex-col gap-6">
+        {FetchPersonaIdentityIsLoading ? (
+          <LoadingState label="Loading persona…" />
+        ) : (
+          <form
+            onSubmit={formik.handleSubmit}
+            className={cn("grid grid-cols-1 gap-6", !embedded && "pb-20")}
+          >
+            <div className="flex flex-col gap-6">
+              <section className="flex flex-col gap-6">
+                <div className="flex flex-col gap-6">
+                  <Field className="gap-2">
+                    <FieldLabel htmlFor="agent-name">
+                      {FIELD_LABEL.name}
+                      <RequiredMark />
+                    </FieldLabel>
+                    <Input
+                      id="agent-name"
+                      name="name"
+                      value={formik.values.name ?? ""}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      placeholder="Ellie"
+                      maxLength={AGENT_NAME_MAX_LENGTH}
+                      aria-required
+                      aria-describedby="agent-name-count"
+                    />
+                    <DescriptionWithCount
+                      id="agent-name-count"
+                      length={(formik.values.name ?? "").length}
+                      max={AGENT_NAME_MAX_LENGTH}
+                    >
+                      A persona name feels like a teammate; your brand name
+                      sounds like the company.
+                    </DescriptionWithCount>
+                    {formik.touched.name && formik.errors.name && (
                       <p className="text-xs text-destructive">
-                        {formik.errors.role_description}
+                        {formik.errors.name}
                       </p>
                     )}
-                </Field>
+                  </Field>
 
-                <Field className="gap-2">
-                  <FieldLabel id="speaks-as-label">
-                    {FIELD_LABEL.self_reference}
-                  </FieldLabel>
-                  {/* Controlled, so Discard puts the selection back too. */}
-                  <RadioGroup
-                    value={formik.values.self_reference}
-                    aria-labelledby="speaks-as-label"
-                    className="grid w-full grid-cols-2 gap-3"
-                    onValueChange={(value) =>
-                      formik.setFieldValue("self_reference", value)
-                    }
-                  >
-                    {SELF_REFERENCE_OPTIONS.map((option) => (
-                      <FieldLabel
-                        htmlFor={`${option.value}-reference`}
-                        key={option.value}
-                      >
-                        <Field orientation="horizontal">
-                          <RadioGroupItem
-                            value={option.value}
-                            id={`${option.value}-reference`}
-                          />
-                          <FieldContent>
-                            <FieldTitle>{option.label}</FieldTitle>
-                            <FieldDescription>
-                              {option.description}
-                            </FieldDescription>
-                          </FieldContent>
-                        </Field>
-                      </FieldLabel>
-                    ))}
-                  </RadioGroup>
-                  <FieldDescription>
-                    Pick one and keep the backstory consistent with it.
-                  </FieldDescription>
-                </Field>
-              </CardContent>
-            </Card>
+                  <Field className="gap-2">
+                    <FieldLabel htmlFor="role-description">
+                      {FIELD_LABEL.role_description}
+                      <RequiredMark />
+                    </FieldLabel>
+                    <Textarea
+                      id="role-description"
+                      name="role_description"
+                      value={formik.values.role_description ?? ""}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") event.preventDefault();
+                      }}
+                      placeholder="A friendly product expert who knows our catalog inside out"
+                      rows={1}
+                      className="min-h-9"
+                      maxLength={AGENT_ROLE_MAX_LENGTH}
+                      aria-required
+                      aria-describedby="role-description-count"
+                    />
+                    <DescriptionWithCount
+                      id="role-description-count"
+                      length={(formik.values.role_description ?? "").length}
+                      max={AGENT_ROLE_MAX_LENGTH}
+                    >
+                      One sentence about the job. It shapes how helpful and how
+                      pushy the assistant is.
+                    </DescriptionWithCount>
+                    {formik.touched.role_description &&
+                      formik.errors.role_description && (
+                        <p className="text-xs text-destructive">
+                          {formik.errors.role_description}
+                        </p>
+                      )}
+                  </Field>
 
-            <Card>
-              <CardHeader className="border-b bg-card">
-                <CardTitle>Personality and sign-off</CardTitle>
-                <CardDescription>
-                  Background the assistant draws on, and how emails end.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-6">
-                <Field className="gap-2">
-                  <FieldLabel htmlFor="backstory">
-                    {FIELD_LABEL.backstory}
-                  </FieldLabel>
-                  <Textarea
-                    id="backstory"
-                    name="backstory"
-                    value={formik.values.backstory ?? ""}
-                    onChange={formik.handleChange}
-                    onBlur={formik.handleBlur}
-                    placeholder="Ellie has helped thousands of shoppers pick the right product. Warm and knowledgeable, she gives honest recommendations without the hard sell."
-                    rows={3}
-                    className="min-h-18"
-                    maxLength={AGENT_BACKSTORY_MAX_LENGTH}
-                    aria-describedby="backstory-count"
-                  />
-                  <DescriptionWithCount
-                    id="backstory-count"
-                    length={(formik.values.backstory ?? "").length}
-                    max={AGENT_BACKSTORY_MAX_LENGTH}
-                  >
-                    Optional. Write it in the same voice you picked above.
-                  </DescriptionWithCount>
-                  {formik.touched.backstory && formik.errors.backstory && (
-                    <p className="text-xs text-destructive">
-                      {formik.errors.backstory}
-                    </p>
-                  )}
-                </Field>
-
-                <Field className="gap-2">
-                  <FieldLabel htmlFor="email-signature">
-                    {FIELD_LABEL.email_signature}
-                  </FieldLabel>
-                  {/* One line tall like the inputs, but still a textarea: a
-                      sign-off can span lines, and an input would flatten a
-                      saved one. It grows with what is typed. */}
-                  <Textarea
-                    id="email-signature"
-                    name="email_signature"
-                    value={formik.values.email_signature ?? ""}
-                    onChange={formik.handleChange}
-                    onBlur={formik.handleBlur}
-                    placeholder="Warmly, Ellie — Care Team"
-                    rows={1}
-                    className="min-h-9"
-                    maxLength={AGENT_EMAIL_SIGNATURE_MAX_LENGTH}
-                    aria-describedby="email-signature-count"
-                  />
-                  <DescriptionWithCount
-                    id="email-signature-count"
-                    length={(formik.values.email_signature ?? "").length}
-                    max={AGENT_EMAIL_SIGNATURE_MAX_LENGTH}
-                  >
-                    Added to email replies only. Chat and WhatsApp skip it.
-                  </DescriptionWithCount>
-                  {formik.touched.email_signature &&
-                    formik.errors.email_signature && (
-                      <p className="text-xs text-destructive">
-                        {formik.errors.email_signature}
-                      </p>
-                    )}
-                </Field>
-              </CardContent>
-            </Card>
-          </div>
-          {/* Docked beside the form from `desktop`; below that it opens in
+                  <Field className="gap-2">
+                    <FieldLabel id="speaks-as-label">
+                      {FIELD_LABEL.self_reference}
+                    </FieldLabel>
+                    {/* Controlled, so Discard puts the selection back too. */}
+                    <RadioGroup
+                      value={formik.values.self_reference}
+                      aria-labelledby="speaks-as-label"
+                      className="grid w-full grid-cols-2 gap-3"
+                      onValueChange={(value) =>
+                        formik.setFieldValue("self_reference", value)
+                      }
+                    >
+                      {SELF_REFERENCE_OPTIONS.map((option) => (
+                        <FieldLabel
+                          htmlFor={`${option.value}-reference`}
+                          key={option.value}
+                        >
+                          <Field orientation="horizontal">
+                            <RadioGroupItem
+                              value={option.value}
+                              id={`${option.value}-reference`}
+                            />
+                            <FieldContent>
+                              <FieldTitle>{option.label}</FieldTitle>
+                              <FieldDescription>
+                                {option.description}
+                              </FieldDescription>
+                            </FieldContent>
+                          </Field>
+                        </FieldLabel>
+                      ))}
+                    </RadioGroup>
+                    <FieldDescription>
+                      Pick one and keep the backstory consistent with it.
+                    </FieldDescription>
+                  </Field>
+                </div>
+              </section>
+            </div>
+            {/* Docked beside the form from `desktop`; below that it opens in
               a modal from the Preview button in the save bar instead of
               sitting at the bottom of the page. */}
-          {/* <div className="hidden desktop:mr-4 desktop:block">
+            {/* <div className="hidden desktop:mr-4 desktop:block">
             <PersonaIdentityLivePreview
               name={formik.values.name}
               roleDescription={formik.values.role_description}
               selfReference={formik.values.self_reference}
             />
           </div> */}
-          {/* Flush with the bottom edge, so no content shows below it, and
+            {/* Flush with the bottom edge, so no content shows below it, and
               padded like the Tone & Style save bar so the buttons sit in
               its middle and above a phone's home indicator. */}
-          <div className="fixed right-0 bottom-0 left-0 z-[5] flex items-center gap-3 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-[left] duration-200 ease-linear md:left-[var(--sidebar-gap-width,var(--sidebar-width-icon))] desktop:pr-8">
-            {/* Left of the bar, and only below `desktop`, where the
+            {!embedded && (
+              <div
+                className={
+                  embedded
+                    ? "flex items-center gap-3 border-t border-border bg-background py-3"
+                    : "fixed right-0 bottom-0 left-0 z-[5] flex items-center gap-3 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-[left] duration-200 ease-linear md:left-[var(--sidebar-gap-width,var(--sidebar-width-icon))] desktop:pr-8"
+                }
+              >
+                {/* Left of the bar, and only below `desktop`, where the
                 summary isn't docked beside the form. */}
-            {/* <PreviewModalButton title="Persona summary" floating={false}>
+                {/* <PreviewModalButton title="Persona summary" floating={false}>
               <PersonaIdentityLivePreview
                 name={formik.values.name}
                 roleDescription={formik.values.role_description}
                 selfReference={formik.values.self_reference}
               />
             </PreviewModalButton> */}
-            <Button
-              type="submit"
-              size="lg"
-              className="ml-auto"
-              // Off until something changed, and while anything is invalid
-              // (Name or Role empty included).
-              disabled={
-                CreatePersonaIdentityIsLoading ||
-                !formik.dirty ||
-                !formik.isValid
-              }
-            >
-              {CreatePersonaIdentityIsLoading ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <IconDeviceFloppy data-icon="inline-start" />
-              )}
-              {CreatePersonaIdentityIsLoading ? "Saving..." : "Save changes"}
-            </Button>
-          </div>
-        </form>
-      )}
+                <Button
+                  type="submit"
+                  size="lg"
+                  className="ml-auto"
+                  // Off until something changed, and while anything is invalid
+                  // (Name or Role empty included).
+                  disabled={
+                    CreatePersonaIdentityIsLoading ||
+                    !formik.dirty ||
+                    !formik.isValid
+                  }
+                >
+                  {CreatePersonaIdentityIsLoading ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <IconDeviceFloppy data-icon="inline-start" />
+                  )}
+                  {CreatePersonaIdentityIsLoading
+                    ? "Saving..."
+                    : "Save changes"}
+                </Button>
+              </div>
+            )}
+          </form>
+        )}
 
-      <UnsavedChangesDialog
-        isDirty={formik.dirty}
-        isSaving={CreatePersonaIdentityIsLoading}
-        onSave={async () => (await formik.submitForm()) === true}
-      />
-    </div>
-  );
-}
+        {!embedded && (
+          <UnsavedChangesDialog
+            isDirty={formik.dirty}
+            isSaving={CreatePersonaIdentityIsLoading}
+            onSave={async () => {
+              saveSucceededRef.current = false;
+              try {
+                await formik.submitForm();
+                return saveSucceededRef.current;
+              } catch {
+                return false;
+              }
+            }}
+          />
+        )}
+      </div>
+    );
+  },
+);
+
+export default PersonaIdentity;

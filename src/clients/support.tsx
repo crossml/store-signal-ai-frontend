@@ -2460,6 +2460,31 @@ export default function Support() {
         return;
       }
 
+      // The shopper logged in mid-chat. Re-fetch the chat list, which carries
+      // each chat's customer; the new customer id then reloads this chat's
+      // orders, tickets and cart (the thread data effect).
+      if (data?.success && data?.action_type === "refresh_customer") {
+        const threadId = activeThreadIdRef.current;
+        if (threadId && storeCode) {
+          dispatch(
+            FetchThreads({
+              store_code: storeCode,
+              page: 1,
+              limit: 50,
+              filters: { is_active: true },
+            }),
+          );
+        }
+        return;
+      }
+
+      // The shopper's cart changed on the storefront.
+      if (data?.success && data?.action_type === "refresh_cart") {
+        const threadId = activeThreadIdRef.current;
+        if (threadId) dispatch(FetchCart(threadId));
+        return;
+      }
+
       if (data?.success && data?.action_type === "handler_change") {
         const nextAgentName =
           data?.chat_handler === "human" && data?.chat_handler_user

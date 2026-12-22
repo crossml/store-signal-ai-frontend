@@ -65,7 +65,13 @@ export function ShopifyConnectProgress() {
     return () => clearInterval(handle);
   }, [open, CompleteShopifyOauthIsLoading]);
 
-  if (!open) return null;
+  // A store active in another account gets its own dialog instead
+  // (StoreTakenDialog, from ShopifyOauthReturn).
+  const taken =
+    typeof CompleteShopifyOauthIsError === "object" &&
+    CompleteShopifyOauthIsError !== null &&
+    "holder" in CompleteShopifyOauthIsError;
+  if (!open || taken) return null;
 
   const finished = !CompleteShopifyOauthIsLoading;
   const failed = finished && !!CompleteShopifyOauthIsError;

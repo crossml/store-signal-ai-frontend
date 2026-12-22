@@ -1,7 +1,6 @@
 import type { ComponentType } from "react";
 
 import {
-  IconAdjustmentsSpark,
   IconAutomaticGearbox,
   // IconBrandFacebook,
   // IconBrandInstagram,
@@ -15,6 +14,7 @@ import {
   IconClockHour4,
   IconClockShield,
   IconImageGeneration,
+  IconHome,
   IconHeadset,
   IconInbox,
   IconMessageCircle,
@@ -24,9 +24,9 @@ import {
   IconSettings,
   IconShield,
   IconBuildingStore,
+  IconPlugConnected,
   IconSpeakerphone,
   IconTags,
-  IconUserHexagon,
   IconUsers,
   IconUserCheck,
   // IconFlag,
@@ -227,12 +227,13 @@ export const NAV_AREAS = {
           "Forward your support mailbox to Store Signal and every customer email becomes a ticket you can answer from the helpdesk.",
         icon: IconMail,
       },
-      // {
-      //   href: "/settings/integrations",
-      //   title: "Integrations",
-      //   description: "Connect your store and third-party platforms.",
-      //   icon: IconPlugConnected,
-      // },
+      {
+        href: "/settings/integrations",
+        title: "Integrations",
+        description:
+          "Connect the tools you already use, and manage them in one place.",
+        icon: IconPlugConnected,
+      },
       {
         href: "/settings/ai-usage",
         title: "AI Usage",
@@ -363,22 +364,6 @@ export const NAV_AREAS = {
       "Everything that shapes how the AI sounds and looks to your customers.",
     icon: IconVolume,
     sections: [
-      {
-        href: "/brand-voice/persona-identity",
-        title: "Persona",
-        description: "Who the AI is — its name, role, and how it signs off.",
-        pageDescription:
-          "Who the assistant is when it talks to your customers.",
-        icon: IconUserHexagon,
-      },
-      {
-        href: "/brand-voice/tone-and-style",
-        title: "Tone & Style",
-        description: "Presets, tone dials, and writing preferences.",
-        pageDescription:
-          "Define how your assistant communicates. Choose a preset and fine-tune the tone to match your brand and customers.",
-        icon: IconAdjustmentsSpark,
-      },
       // {
       //   href: "/brand-voice/vocabulary",
       //   title: "Vocabulary",
@@ -398,15 +383,6 @@ export const NAV_AREAS = {
       //   icon: IconBan,
       // },
       {
-        href: "/brand-voice/ai-disclaimer",
-        title: "AI Disclaimer",
-        description:
-          "Manage the transparency notice shown to shoppers when they interact with your AI assistant.",
-        pageDescription:
-          "Manage the notice that lets shoppers know they're interacting with an AI assistant.",
-        icon: IconShield,
-      },
-      {
         href: "/brand-voice/customisation",
         title: "Widget Customisation",
         description:
@@ -414,6 +390,24 @@ export const NAV_AREAS = {
         pageDescription:
           "How the chat widget looks on your storefront — colors, branding, messages, and quick links.",
         icon: IconImageGeneration,
+      },
+      {
+        href: "/brand-voice/home-page-builder",
+        title: "Homepage Builder",
+        description:
+          "Configure the homepage experience shown when shoppers open your widget.",
+        pageDescription:
+          "Choose whether shoppers see your homepage or go straight to chat.",
+        icon: IconHome,
+      },
+      {
+        href: "/brand-voice/ai-disclaimer",
+        title: "AI Disclaimer",
+        description:
+          "Manage the transparency notice shown to shoppers when they interact with your AI assistant.",
+        pageDescription:
+          "Manage the notice that lets shoppers know they're interacting with an AI assistant.",
+        icon: IconShield,
       },
     ],
   },

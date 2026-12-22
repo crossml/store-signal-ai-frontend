@@ -5,6 +5,11 @@ import { MobileTopBar } from "@/components/custom/mobile-nav";
 import { OnboardingDrawer } from "@/components/custom/onboarding-drawer";
 import { PortalTour } from "@/components/custom/portal-tour";
 import { ShopifyOauthReturn } from "@/components/custom/shopify-oauth-return";
+import {
+  StoreDeactivated,
+  StoreDeactivatedBanner,
+} from "@/components/custom/store-deactivated-banner";
+import { StoreNotConnected } from "@/components/custom/store-not-connected";
 import { StorePaused } from "@/components/custom/store-paused";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import {
@@ -17,6 +22,7 @@ import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { useSession } from "next-auth/react";
 import { useIsBelowLg, useIsBelowXl } from "@/hooks/use-narrow-viewport";
 import { useStorePaused } from "@/hooks/use-plan-feature";
+import { useStoreConnection } from "@/hooks/use-store-connection";
 import { SubSidebarContext } from "@/hooks/use-sub-sidebar";
 import {
   Empty,
@@ -37,6 +43,7 @@ const noopSubscribe = () => () => {};
 // 2026-12-10): the dashboard, threads, Catalog (customers and orders), the
 // stores list, company info, staff (no new staff), AI usage, plans and
 // payment history. Django refuses the rest.
+
 const OPEN_WHILE_PAUSED = [
   "/",
   "/settings/general",
@@ -44,6 +51,12 @@ const OPEN_WHILE_PAUSED = [
   "/settings/staff-management",
   "/settings/billing",
 ];
+
+// Full-screen inboxes: no deactivated banner over them (user, 2026-12-22).
+const HIDE_DEACTIVATED_BANNER = ["/support", "/helpdesk"];
+// Live chat has nothing to show while the app is uninstalled, so it gets
+// a full page instead (user, 2026-12-22).
+const DEACTIVATED_PAGE = "/support";
 
 function StoreLoading() {
   return (
@@ -108,6 +121,15 @@ export default function MainLayout({
     () => true,
     () => false,
   );
+  // No store yet: the company hasn't onboarded, so the owner gets the
+  // onboarding drawer and the page behind it makes no data calls.
+  const connection = useStoreConnection();
+  const notConnectedPage = hydrated && connection === "none";
+  const deactivatedPage =
+    hydrated &&
+    connection === "deactivated" &&
+    (pathname === DEACTIVATED_PAGE ||
+      !!pathname?.startsWith(`${DEACTIVATED_PAGE}/`));
   // A paused store shows its paused page instead of every other page.
   const paused = useStorePaused();
   const pausedPage =
@@ -224,8 +246,17 @@ export default function MainLayout({
               <SubSidebarContext.Provider
                 value={{ hidden: subSidebarHidden, toggle: toggleSubSidebar }}
               >
-                {GetStoresIsLoading ? (
+                {!GetStoresIsLoading &&
+                  !HIDE_DEACTIVATED_BANNER.some(
+                    (path) =>
+                      pathname === path || pathname?.startsWith(`${path}/`),
+                  ) && <StoreDeactivatedBanner />}
+                {GetStoresIsLoading || connection === "loading" ? (
                   <StoreLoading />
+                ) : notConnectedPage ? (
+                  <StoreNotConnected />
+                ) : deactivatedPage ? (
+                  <StoreDeactivated />
                 ) : pausedPage ? (
                   <StorePaused />
                 ) : (

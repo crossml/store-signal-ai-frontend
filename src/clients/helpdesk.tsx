@@ -142,6 +142,7 @@ import {
   SupportTicketCustomerLink,
   SupportTicketStatusUpdate,
   SupportTicketPriorityUpdate,
+  SupportTicketOrderUpdate,
   SupportTicketLanguageSentimentUpdate,
   SupportTicketMessagesTranslate,
   SupportTicketActivityFetch,
@@ -153,10 +154,12 @@ import {
   type SupportTicketCustomer,
   type SupportTicketOrdering,
   type SupportTicketStatus,
+  type HelpdeskQueue,
   type SupportTicketTagData,
   type SupportTicketFilterCounts,
   type SupportTicketFilters,
   type SupportTicketStatusCounts,
+  type HelpdeskPlatform,
   type SupportSocketPayload,
 } from "@/redux/api-slice/support-ticket-slice";
 import {
@@ -172,8 +175,31 @@ import {
   formatRelativeDateTime,
   startOfDay,
 } from "@/lib/helpers";
+import { CopilotLauncher } from "@/components/custom/helpdesk/copilot-launcher";
 
 import { AI_CALL_COST_LABEL, AI_CALL_COST_CLASS } from "@/lib/config";
+
+/** How a reply's delivery to the store's own helpdesk went. */
+function HelpdeskDelivery({
+  delivery,
+}: {
+  delivery: NonNullable<SupportTicketMessage["metadata"]["helpdesk_delivery"]>;
+}) {
+  const { status, platform, error } = delivery;
+  if (status === "failed") {
+    return (
+      <p role="alert" className="mt-1 text-right text-xs text-destructive">
+        Not sent to {platform}. {error}
+      </p>
+    );
+  }
+  return (
+    <p className="mt-1 flex items-center justify-end gap-1 text-xs text-muted-foreground">
+      {status === "sent" ? <IconCheck className="size-3.5" /> : null}
+      {status === "sent" ? `Sent to ${platform}` : `Sending to ${platform}…`}
+    </p>
+  );
+}
 
 const RichTextArea = dynamic(
   () => import("@/components/custom/rich-text-area"),
@@ -244,6 +270,31 @@ function RowChip({
       style={style}
     >
       {children}
+    </span>
+  );
+}
+
+const HELPDESK_PLATFORM_NAMES: Record<HelpdeskPlatform, string> = {
+  freshdesk: "Freshdesk",
+  zendesk: "Zendesk",
+  gorgias: "Gorgias",
+  intercom: "Intercom",
+};
+
+/** Which of the store's own helpdesks a ticket came from, if any. */
+function HelpdeskPlatformBadge({
+  platform,
+}: {
+  platform?: HelpdeskPlatform | null;
+}) {
+  if (!platform) return null;
+  const name = HELPDESK_PLATFORM_NAMES[platform];
+  return (
+    <span
+      title={`From ${name}`}
+      className="inline-flex h-4 shrink-0 items-center gap-1 rounded border bg-background px-1 text-[11px] leading-4 font-medium text-foreground/80"
+    >
+      {name}
     </span>
   );
 }
@@ -390,6 +441,7 @@ function TicketRow({
           </span>
           <span aria-hidden>·</span>
           <span className="shrink-0">{channelLabel(ticket.channel)}</span>
+          <HelpdeskPlatformBadge platform={ticket.helpdesk_platform} />
           <CustomerSegmentBadge
             segment={ticket.customer_segment}
             // The row's own chip size (RowChip), not the default badge's.
@@ -440,6 +492,9 @@ const queues = [
 // picked one gets its own tab next to Open and Reopen until the filter is
 // cleared.
 const statusFilterOptions = [
+  // Not a status: lists tickets of every status. First, as the widest choice.
+  { key: "all", label: "All" },
+  { key: "waiting_for_customer", label: "Waiting" },
   { key: "resolved", label: "Resolved" },
   { key: "closed", label: "Closed" },
 ] as const;
@@ -458,9 +513,10 @@ const SORT_OPTIONS: { key: SupportTicketOrdering; label: string }[] = [
  * reopened, and snoozed is set from the snooze control, never from here.
  */
 const STATUS_TRANSITIONS: Record<SupportTicketStatus, SupportTicketStatus[]> = {
-  open: ["resolved"],
-  reopen: ["resolved"],
+  open: ["waiting_for_customer", "resolved"],
+  reopen: ["waiting_for_customer", "resolved"],
   snoozed: ["resolved"],
+  waiting_for_customer: ["open", "resolved"],
   resolved: ["open", "closed"],
   closed: ["reopen"],
 };
@@ -475,6 +531,12 @@ const STATUS_CONFIRMATIONS = {
     description:
       "Are you sure you want to open this ticket? This will mark the ticket as open.",
     action: "Open Ticket",
+  },
+  waiting_for_customer: {
+    title: "Waiting for Customer",
+    description:
+      "Are you sure you want to mark this ticket as waiting for the customer? The SLA pauses, and the ticket opens again when the customer replies.",
+    action: "Mark as Waiting",
   },
   reopen: {
     title: "Reopen Ticket",
@@ -556,6 +618,7 @@ function TicketListPanel({
   activeTicketId,
   listStatuses,
   pickedStatuses,
+  activeQueue,
   activeFilter,
   filterCounts,
   onQueueChange,
@@ -584,12 +647,14 @@ function TicketListPanel({
   activeTicketId: number | null;
   /** The status of the selected tab; the list shows only these tickets. */
   listStatuses: SupportTicketStatus[];
+  /** The selected tab. */
+  activeQueue: HelpdeskQueue;
   /** The status picked in the filter, if any; it gets its own tab. */
-  pickedStatuses: SupportTicketStatus[];
+  pickedStatuses: HelpdeskQueue[];
   /** The left panel's view (`?filter=`), which names the list. */
   activeFilter: string;
   filterCounts: SupportTicketFilterCounts | null;
-  onQueueChange: (queue: SupportTicketStatus) => void;
+  onQueueChange: (queue: HelpdeskQueue) => void;
   sortOrder: SupportTicketOrdering;
   onSortChange: (order: SupportTicketOrdering) => void;
   onSelectTicket: (ticketId: number) => void;
@@ -614,7 +679,7 @@ function TicketListPanel({
   const isPhone = useIsMobile();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const title = helpdeskViewLabel(activeFilter, filterCounts);
-  // Open and Reopen always, plus a tab for the status picked in the filter.
+  // The queues always, plus a tab for the status picked in the filter.
   const tabs = [
     ...queues,
     ...statusFilterOptions.filter((option) =>
@@ -913,7 +978,7 @@ function TicketListPanel({
       <div className="shrink-0 px-4 pb-3">
         <div className="hidden gap-0.5 rounded-lg bg-muted p-1 md:flex">
           {tabs.map((queue) => {
-            const active = listStatuses.includes(queue.key);
+            const active = activeQueue === queue.key;
             return (
               <button
                 key={queue.key}
@@ -938,7 +1003,7 @@ function TicketListPanel({
         </div>
         <div className="flex gap-1.5 md:hidden">
           {tabs.map((queue) => {
-            const active = listStatuses.includes(queue.key);
+            const active = activeQueue === queue.key;
             return (
               <button
                 key={queue.key}
@@ -1086,6 +1151,10 @@ function ConversationPanel({
     "reply" | "customer_language" | "reply_and_resolve"
   >("reply_and_resolve");
   const [noteMode, setNoteMode] = useState(false);
+  // On a ticket synced one way the customer is answered on the helpdesk, so
+  // only internal notes can be written here.
+  const canReply = ticket.helpdesk_can_reply !== false;
+  const writingNote = noteMode || !canReply;
   // Opening another ticket goes back to replying, so a note meant for one
   // ticket is never sent to the next one's customer by mistake, or the reverse.
   const [noteTicketId, setNoteTicketId] = useState(ticket.id);
@@ -1137,21 +1206,25 @@ function ConversationPanel({
   const authorOf = (message: SupportTicketMessage) => {
     if (message.id < 0) return currentUser.name || "You";
     const member = staff.find((candidate) => candidate.id === message.agent);
-    return member
-      ? `${member.first_name} ${member.last_name}`.trim() || member.email
-      : "Agent";
+    if (member) {
+      return `${member.first_name} ${member.last_name}`.trim() || member.email;
+    }
+    // Support agents have no staff list; the message names its author.
+    const author = message.agent_details;
+    return author?.name?.trim() || author?.email || "Agent";
   };
   // Your own messages carry the accent colour; a teammate's are blue.
   const isMine = (message: SupportTicketMessage) =>
     message.id < 0 ||
     (Boolean(currentUser.email) &&
-      staff
-        .find((candidate) => candidate.id === message.agent)
-        ?.email?.toLowerCase() === currentUser.email?.toLowerCase());
+      (
+        staff.find((candidate) => candidate.id === message.agent)?.email ??
+        message.agent_details?.email
+      )?.toLowerCase() === currentUser.email?.toLowerCase());
   // A phone has room for first names only.
   const shortName = (name: string) => (isPhone ? name.split(" ")[0] : name);
 
-  const sendLabel = noteMode
+  const sendLabel = writingNote
     ? "Add Note"
     : effectiveSendMode === "customer_language"
       ? "Send In Customer's Language"
@@ -1160,7 +1233,7 @@ function ConversationPanel({
         : "Send";
   // Replies on a non-English ticket are always translated, so billed.
   const sendCostsCredit =
-    !noteMode &&
+    !writingNote &&
     (effectiveSendMode === "customer_language" ||
       ticketLanguage !== DEFAULT_TICKET_LANGUAGE);
   const composerDisabled = isSending || isClosed || isTranslating;
@@ -1268,7 +1341,7 @@ function ConversationPanel({
       <Button
         size="sm"
         className="h-9 min-w-0 px-3 @md/composer:px-3.5"
-        onClick={() => onSend(noteMode ? "note" : effectiveSendMode)}
+        onClick={() => onSend(writingNote ? "note" : effectiveSendMode)}
         disabled={composerDisabled || !canSend}
         title={sendCostsCredit ? "Charged from your balance" : undefined}
       >
@@ -1279,7 +1352,7 @@ function ConversationPanel({
         )}
         <span className="truncate">{isSending ? "Sending…" : sendLabel}</span>
       </Button>
-      {!noteMode ? (
+      {!writingNote ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -1366,6 +1439,7 @@ function ConversationPanel({
             {ticket.order_id ? ` · Order #${ticket.order_id}` : null}
             {" · "}
             <span className="truncate">{customerName}</span>
+            <HelpdeskPlatformBadge platform={ticket.helpdesk_platform} />
             <CustomerSegmentBadge
               segment={ticket.customer_segment}
               className="h-4 rounded px-1.5 text-[11px] leading-4"
@@ -1402,11 +1476,14 @@ function ConversationPanel({
             <h2 className="truncate text-base font-semibold">
               {ticket.subject}
             </h2>
-            <p className="truncate text-xs text-muted-foreground">
-              {ticketRef(ticket.ticket_id)}
-              {ticket.order_id ? ` · Order #${ticket.order_id}` : null} ·{" "}
-              {customerName}
-            </p>
+            <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="truncate">
+                {ticketRef(ticket.ticket_id)}
+                {ticket.order_id ? ` · Order #${ticket.order_id}` : null} ·{" "}
+                {customerName}
+              </span>
+              <HelpdeskPlatformBadge platform={ticket.helpdesk_platform} />
+            </div>
           </div>
           {translateButton}
           {/* Same button as the tablet header, so Details looks alike on
@@ -1588,6 +1665,11 @@ function ConversationPanel({
                           {body}
                         </div>
                       )}
+                      {message.metadata?.helpdesk_delivery ? (
+                        <HelpdeskDelivery
+                          delivery={message.metadata.helpdesk_delivery}
+                        />
+                      ) : null}
                     </div>
                     <span className="hidden md:block">
                       <Avatar className="size-9">
@@ -1666,7 +1748,8 @@ function ConversationPanel({
               // how compact its controls are. On an iPad the screen is
               // `md` but the composer, beside the list, is phone-narrow.
               "@container/composer overflow-hidden rounded-2xl border bg-background shadow-xs focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30 md:rounded-xl",
-              noteMode && "border-amber-300 bg-amber-50/40 dark:bg-amber-500/5",
+              writingNote &&
+                "border-amber-300 bg-amber-50/40 dark:bg-amber-500/5",
             )}
           >
             {attachments.length > 0 && (
@@ -1710,7 +1793,7 @@ function ConversationPanel({
               toolbarEnd={attachButton}
               disabled={composerDisabled}
               placeholder={
-                noteMode
+                writingNote
                   ? "Write an internal note…"
                   : `${isPhone ? "Reply" : "Write a reply"} to ${firstName}…`
               }
@@ -1753,9 +1836,9 @@ function ConversationPanel({
             <div className="flex items-center gap-1.5 px-2.5 pt-1 pb-3 @md/composer:gap-2 @md/composer:px-3">
               <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-sm @md/composer:gap-2">
                 <Switch
-                  checked={noteMode}
+                  checked={writingNote}
                   onCheckedChange={setNoteMode}
-                  disabled={composerDisabled}
+                  disabled={composerDisabled || !canReply}
                   aria-label="Internal note"
                 />
                 <span className="hidden @md/composer:inline">
@@ -1779,6 +1862,16 @@ function ConversationPanel({
               </div>
             </div>
           </div>
+          {!canReply ? (
+            <Typography
+              variant="caption"
+              as="p"
+              className="mt-1.5 px-1 text-muted-foreground"
+            >
+              This ticket syncs one way, so reply to {firstName} from your
+              helpdesk. You can still add internal notes here.
+            </Typography>
+          ) : null}
           {replyError ? (
             <Typography
               variant="caption"
@@ -1872,7 +1965,7 @@ export default function HelpDesk() {
   const activeQueue = useAppSelector(
     (state) => state.GetSupportTicketsReducer.HelpdeskQueue,
   );
-  const setActiveQueue = (queue: SupportTicketStatus) =>
+  const setActiveQueue = (queue: HelpdeskQueue) =>
     dispatch(setHelpdeskQueue(queue));
   // Back on "Open" next time, as it was when the tab was local to the screen.
   useEffect(
@@ -1929,6 +2022,13 @@ export default function HelpDesk() {
     id: number;
     name: string;
   } | null>(null);
+  // Unlinking an order waits for a yes; holds the order number shown.
+  const [pendingOrderUnlink, setPendingOrderUnlink] = useState<string | null>(
+    null,
+  );
+  const { SupportTicketOrderUpdateIsLoading: isOrderUpdating } = useAppSelector(
+    (state) => state.GetSupportTicketsReducer.SupportTicketOrderUpdateState,
+  );
 
   // The open ticket's history, for the Activity tab. Only shown once it is
   // this ticket's.
@@ -2025,9 +2125,11 @@ export default function HelpDesk() {
   // the one added by the filter.
   const listStatuses = useMemo<SupportTicketStatus[]>(
     () =>
-      appliedFilters.statuses.some((status) => status === activeQueue)
-        ? appliedFilters.statuses
-        : [activeQueue],
+      activeQueue === "all"
+        ? (Object.keys(STATUS_TRANSITIONS) as SupportTicketStatus[])
+        : appliedFilters.statuses.some((status) => status === activeQueue)
+          ? (appliedFilters.statuses as SupportTicketStatus[])
+          : [activeQueue],
     [appliedFilters.statuses, activeQueue],
   );
   // The socket reads them from here: reconnecting it on every tab switch
@@ -2120,7 +2222,9 @@ export default function HelpDesk() {
   const ticketTags = FetchSupportTicketTagsData?.results;
 
   const upsertSocketTicket = useCallback(
-    (incomingTicket: SupportTicket) => {
+    // `exactTags`: the event carries the ticket's tags as they are now, so
+    // none means none. Other events can come without them.
+    (incomingTicket: SupportTicket, exactTags = false) => {
       setTicketRows((currentRows) => {
         const existedIndex = currentRows.findIndex(
           (row) => row.id === incomingTicket.id,
@@ -2131,9 +2235,10 @@ export default function HelpDesk() {
           const updatedTicket = {
             ...existingTicket,
             ...incomingTicket,
-            tags: incomingTicket.tags.length
-              ? incomingTicket.tags
-              : existingTicket.tags,
+            tags:
+              exactTags || incomingTicket.tags.length
+                ? incomingTicket.tags
+                : existingTicket.tags,
             messages: incomingTicket.messages?.length
               ? incomingTicket.messages
               : existingTicket.messages,
@@ -2342,6 +2447,20 @@ export default function HelpDesk() {
           return;
         }
 
+        // A reply's delivery to the store's helpdesk succeeded or failed:
+        // only that message changes.
+        if (payload.event === "message_updated") {
+          const updated = payload.message;
+          if (updated) {
+            setSupportTicketMessages((current) =>
+              current.map((message) =>
+                message.id === updated.id ? updated : message,
+              ),
+            );
+          }
+          return;
+        }
+
         dispatch(refreshFilterCounts());
         // The tabs' counts too: the event may have added a ticket or moved
         // one to another status (a customer reply reopening a closed ticket).
@@ -2359,6 +2478,33 @@ export default function HelpDesk() {
 
         if (payload.event === "ticket_created") {
           upsertSocketTicket(payload.ticket);
+          return;
+        }
+
+        if (payload.event === "ticket_fields_updated") {
+          const {
+            id,
+            status,
+            priority,
+            tags,
+            internal_assignee,
+            helpdesk_platform,
+            helpdesk_can_reply,
+          } = payload.ticket;
+          upsertSocketTicket(payload.ticket, true);
+          setActiveSupportTicket((current) =>
+            current && current.id === id
+              ? {
+                  ...current,
+                  status,
+                  priority,
+                  tags,
+                  internal_assignee,
+                  helpdesk_platform,
+                  helpdesk_can_reply,
+                }
+              : current,
+          );
           return;
         }
 
@@ -2529,6 +2675,9 @@ export default function HelpDesk() {
         ? { created_to: endOfDay(appliedFilters.createdTo) }
         : {}),
     };
+    // The "all" tab sends no status, so the API returns tickets of every
+    // status.
+    if (activeQueue === "all") delete filters.status;
 
     // The sidebar view is the narrower of the two: it replaces, rather than
     // adds to, whatever the filter panel set for the same field.
@@ -2613,6 +2762,7 @@ export default function HelpDesk() {
     storeCode,
     page,
     listStatuses,
+    activeQueue,
     activeFilter,
     debouncedSearch,
     appliedFilters,
@@ -2862,7 +3012,7 @@ export default function HelpDesk() {
     setAttachmentSelection({ ticketId: null, files: [] });
   };
 
-  const handleQueueChange = (queue: SupportTicketStatus) => {
+  const handleQueueChange = (queue: HelpdeskQueue) => {
     // Switching tabs keeps the filter: its tab stays until the filter is
     // cleared.
     setActiveQueue(queue);
@@ -3465,6 +3615,41 @@ export default function HelpDesk() {
     }
   };
 
+  // Links one of the customer's orders to the open ticket, changes it, or
+  // (with null) unlinks it.
+  const handleSupportTicketOrderUpdate = async (orderId: number | null) => {
+    const ticketId = currentActiveSupportTicketIdRef.current;
+    if (!storeCode || !ticketId) return;
+    const customer = activeSupportTicket?.customer;
+    const customerOrders =
+      customer && typeof customer === "object" ? customer.orders : null;
+
+    try {
+      const updated = await dispatch(
+        SupportTicketOrderUpdate({ storeCode, ticketId, order: orderId }),
+      ).unwrap();
+      const linked = updated.order
+        ? findLinkedOrder(null, customerOrders, updated.order)
+        : null;
+
+      applyTicketRowUpdate(ticketId, { order: updated.order });
+      // The change is now part of the ticket's history.
+      if (currentActiveSupportTicketIdRef.current === ticketId) {
+        loadActivity(ticketId);
+      }
+
+      toast.success("Linked order", {
+        description: updated.order
+          ? linked?.order_number
+            ? `Order #${linked.order_number} linked to this ticket.`
+            : "Order linked to this ticket."
+          : "Order unlinked from this ticket.",
+      });
+    } catch {
+      // The thunk already showed why.
+    }
+  };
+
   // Addressed by the customer rather than the ticket: the ticket-scoped
   // route resolved to this same shopper before doing anything, and a ticket
   // raised by a guest has nobody to refresh.
@@ -3775,6 +3960,7 @@ export default function HelpDesk() {
           rows={ticketRows}
           activeTicketId={activeSupportTicket?.id ?? null}
           listStatuses={listStatuses}
+          activeQueue={activeQueue}
           pickedStatuses={appliedFilters.statuses}
           activeFilter={activeFilter}
           filterCounts={FetchSupportTicketFilterCountsData}
@@ -3966,6 +4152,11 @@ export default function HelpDesk() {
             onOrdersSync={handleCustomerOrderSync}
             orderSyncLoading={SyncCustomerOrdersIsLoading}
             ordersDisabled={ticketIsClosed}
+            onOrderChange={handleSupportTicketOrderUpdate}
+            onRequestOrderUnlink={() =>
+              setPendingOrderUnlink(activeSupportTicket.order_id ?? "")
+            }
+            orderUpdating={isOrderUpdating}
             otherTickets={otherCustomerTickets}
             otherTicketsLoading={FetchFreshdeskTicketIdIsLoading}
             onLinkCustomer={() => setIsLinkCustomerOpen(true)}
@@ -3978,6 +4169,15 @@ export default function HelpDesk() {
           />
         )}
       </div>
+
+      {storeCode && activeSupportTicket ? (
+        <CopilotLauncher
+          storeCode={storeCode}
+          ticketId={activeSupportTicket.id}
+          refreshKey={activeSupportTicket.status}
+          onInsertDraft={setReply}
+        />
+      ) : null}
 
       {storeCode ? (
         <LinkCustomerDialog
@@ -4086,6 +4286,39 @@ export default function HelpDesk() {
               }}
             >
               Remove Tag
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={pendingOrderUnlink !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingOrderUnlink(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Unlink This Order?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingOrderUnlink ? (
+                <span className="font-semibold text-foreground">
+                  Order #{pendingOrderUnlink}
+                </span>
+              ) : (
+                "The order"
+              )}{" "}
+              will no longer be linked to this ticket. You can link it, or
+              another of the customer&apos;s orders, again later.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => handleSupportTicketOrderUpdate(null)}
+            >
+              Unlink Order
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

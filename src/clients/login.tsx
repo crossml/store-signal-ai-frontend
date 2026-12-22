@@ -9,12 +9,14 @@ import { ShopifyInstallNotice } from "@/components/custom/shopify-install-notice
 export default function Login() {
   return (
     <AuthShell>
-      {/* Install from Shopify while logged out: says what happened. It
-          reads the URL's query, hence the Suspense boundary. */}
+      {/* Install from Shopify while logged out: a setup screen while it
+          runs, then says what happened above the form. It reads the URL's
+          query, hence the Suspense boundary. */}
       <Suspense fallback={null}>
-        <ShopifyInstallNotice />
+        <ShopifyInstallNotice>
+          <LoginForm />
+        </ShopifyInstallNotice>
       </Suspense>
-      <LoginForm />
     </AuthShell>
   );
 }

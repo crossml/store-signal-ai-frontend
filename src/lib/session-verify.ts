@@ -88,7 +88,7 @@ async function verifyAndCache(accessToken: string): Promise<boolean> {
  */
 const identityCache = new Map<
   string,
-  { identity: Identity; expires: number }
+  { identity: Identity; expires: number; startedAt: number }
 >();
 const identityInFlight = new Map<string, Promise<Identity | null>>();
 
@@ -103,17 +103,22 @@ export async function refreshIdentity(
   const cached = identityCache.get(accessToken);
   if (!fresh && cached && cached.expires > Date.now()) return cached.identity;
 
+  // A fresh read never joins one already running: that one may have left
+  // before the change it is asked to pick up.
   const existing = identityInFlight.get(accessToken);
-  if (existing) return existing;
+  if (existing && !fresh) return existing;
 
-  const pending = fetchIdentity(accessToken).finally(() =>
-    identityInFlight.delete(accessToken),
-  );
+  const pending = fetchIdentity(accessToken).finally(() => {
+    if (identityInFlight.get(accessToken) === pending) {
+      identityInFlight.delete(accessToken);
+    }
+  });
   identityInFlight.set(accessToken, pending);
   return pending;
 }
 
 async function fetchIdentity(accessToken: string): Promise<Identity | null> {
+  const startedAt = Date.now();
   try {
     const res = await fetch(ENDPOINTS.profile(), {
       method: "GET",
@@ -148,10 +153,15 @@ async function fetchIdentity(accessToken: string): Promise<Identity | null> {
       identity.onboarding_step = d.onboarding_step ?? null;
     }
 
+    // An older read finishing late must not replace a newer one (the
+    // onboarding step would go back).
+    const newer = identityCache.get(accessToken);
+    if (newer && newer.startedAt > startedAt) return newer.identity;
     if (identityCache.size >= MAX_CACHE_ENTRIES) identityCache.clear();
     identityCache.set(accessToken, {
       identity,
       expires: Date.now() + VERIFY_TTL_MS,
+      startedAt,
     });
     return identity;
   } catch {

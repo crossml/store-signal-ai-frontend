@@ -33,9 +33,6 @@ import { AssigneeSelect } from "@/components/custom/assignee-select";
 import { CustomerAvatar } from "@/components/custom/customer-avatar";
 import { LoadingState } from "@/components/custom/loading-state";
 import { SearchInput } from "@/components/custom/search-input";
-import { TicketCopilotPanel } from "@/components/custom/ticket-copilot-panel";
-import { usePlanFeature } from "@/hooks/use-plan-feature";
-import { useCan } from "@/hooks/use-can";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import {
@@ -59,7 +56,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ticketRef } from "@/components/custom/ticket-priority-bar";
 import { useNow } from "@/hooks/use-now";
-import { capitalizeText } from "@/lib/helpers";
+import { capitalizeText, formatDate } from "@/lib/helpers";
 import { formatCountdown, slaDueLabel } from "@/lib/sla";
 import {
   CHANNEL_META,
@@ -101,6 +98,10 @@ export const STATUS_META: Record<
   open: { label: "Open", text: "text-blue-600" },
   reopen: { label: "Reopen", text: "text-pink-600" },
   snoozed: { label: "Snoozed", text: "text-amber-600" },
+  waiting_for_customer: {
+    label: "Waiting for Customer",
+    text: "text-violet-600",
+  },
   resolved: { label: "Resolved", text: "text-emerald-600" },
   closed: { label: "Closed", text: "text-zinc-500" },
 };
@@ -122,6 +123,7 @@ export const SENTIMENT_META: Record<TicketSentiment, { text: string }> = {
 const STATUS_MENU: SupportTicketStatus[] = [
   "open",
   "reopen",
+  "waiting_for_customer",
   "resolved",
   "closed",
 ];
@@ -202,12 +204,22 @@ function formatSpan(minutes: number, trim = false) {
   return `${mins}m`;
 }
 
-/** The ticket's order among the customer's, matched on its number. */
+/**
+ * The ticket's order among the customer's: by its id when the ticket's
+ * details sent one, else matched on its number (the ticket list sends only
+ * the number).
+ */
 export function findLinkedOrder(
   orderId: string | null | undefined,
   orders: OrderData[] | null | undefined,
+  orderPk?: number | null,
 ) {
-  if (!orderId || !orders?.length) return null;
+  if (!orders?.length) return null;
+  if (orderPk) {
+    const byPk = orders.find((order) => order.id === orderPk);
+    if (byPk) return byPk;
+  }
+  if (!orderId) return null;
   const wanted = String(orderId).replace(/^#/, "").trim();
   return (
     orders.find(
@@ -721,21 +733,187 @@ function OrderCard({
   );
 }
 
+/**
+ * Pick one of the customer's orders for the ticket. The list is the one
+ * the sidebar already holds, searched here by order number.
+ */
+function OrderPicker({
+  orders,
+  linkedId,
+  loading,
+  disabled,
+  onPick,
+  children,
+}: {
+  orders: OrderData[];
+  linkedId: number | null;
+  loading?: boolean;
+  disabled?: boolean;
+  onPick: (orderId: number) => void;
+  /** The trigger button. */
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const wanted = search.trim().replace(/^#/, "").toLowerCase();
+  const shown = wanted
+    ? orders.filter((order) =>
+        String(order.order_number ?? "")
+          .replace(/^#/, "")
+          .toLowerCase()
+          .includes(wanted),
+      )
+    : orders;
+
+  return (
+    // Modal: below `xl` the panel is a drawer, which locks scrolling and
+    // taps outside itself, and a popover is drawn outside it.
+    <Popover
+      modal
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setSearch("");
+      }}
+    >
+      <PopoverTrigger asChild disabled={disabled}>
+        {children}
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="max-h-(--radix-popover-content-available-height) w-80 p-0"
+      >
+        <div className="p-2">
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search by order number"
+            label="Search orders"
+          />
+        </div>
+        <div className="max-h-72 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1 pb-1">
+          {loading ? (
+            <LoadingState label="Loading orders…" className="py-6" />
+          ) : shown.length === 0 ? (
+            <p className="px-2 py-4 text-center text-sm text-muted-foreground">
+              {wanted ? "No orders found." : "This customer has no orders."}
+            </p>
+          ) : (
+            shown.map((order) => {
+              const linked = order.id === linkedId;
+              const badge = fulfillmentBadge(order.fulfillment_status);
+              return (
+                <button
+                  key={order.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={linked}
+                  disabled={linked}
+                  className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent"
+                  onClick={() => {
+                    setOpen(false);
+                    setSearch("");
+                    onPick(order.id);
+                  }}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2">
+                      <span className="font-semibold">
+                        #{String(order.order_number ?? "").replace(/^#/, "")}
+                      </span>
+                      <span
+                        className={cn(
+                          "rounded px-1.5 py-0.5 text-[11px] font-medium",
+                          badge.className,
+                        )}
+                      >
+                        {badge.label}
+                      </span>
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                      {formatTicketDate(order.created_at)} · {itemCount(order)}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-medium">
+                    {formatMoney(order.total_price, order.currency)}
+                  </span>
+                  {linked ? (
+                    <IconCheck className="size-4 shrink-0 text-primary" />
+                  ) : null}
+                </button>
+              );
+            })
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function LinkedOrderSection({
   ticket,
   orders,
   onOrdersSync,
   orderSyncLoading,
   ordersDisabled,
+  ordersLoading,
+  canEdit,
+  orderUpdating,
+  onOrderChange,
+  onRequestOrderUnlink,
 }: {
   ticket: SupportTicket;
   orders?: OrderData[] | null;
   onOrdersSync: () => void;
   orderSyncLoading?: boolean;
   ordersDisabled?: boolean;
+  ordersLoading?: boolean;
+  /** Open ticket with a customer: the order can be linked, changed or removed. */
+  canEdit: boolean;
+  orderUpdating?: boolean;
+  onOrderChange?: (orderId: number) => void;
+  /** Asks first, then unlinks. */
+  onRequestOrderUnlink?: () => void;
 }) {
-  const order = findLinkedOrder(ticket.order_id, orders);
+  const order = findLinkedOrder(ticket.order_id, orders, ticket.order);
   const phone = useContext(PhoneLayout);
+  const editable = canEdit && Boolean(onOrderChange);
+  const linkedId = order?.id ?? ticket.order ?? null;
+
+  const picker = (label: string, icon: Icon) => {
+    const PickerIcon = icon;
+    return (
+      <OrderPicker
+        orders={orders ?? []}
+        linkedId={linkedId}
+        loading={ordersLoading}
+        disabled={orderUpdating}
+        onPick={(orderId) => onOrderChange?.(orderId)}
+      >
+        <Button variant="outline" size="sm" disabled={orderUpdating}>
+          <PickerIcon data-icon="inline-start" />
+          {label}
+        </Button>
+      </OrderPicker>
+    );
+  };
+
+  const actions =
+    editable && ticket.order_id ? (
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {picker("Change Order", IconPencil)}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-destructive hover:text-destructive"
+          disabled={orderUpdating}
+          onClick={onRequestOrderUnlink}
+        >
+          <IconX data-icon="inline-start" />
+          Remove
+        </Button>
+      </div>
+    ) : null;
 
   return (
     <Section
@@ -778,8 +956,14 @@ function LinkedOrderSection({
           </Button>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">No order linked.</p>
+        <>
+          <p className="text-sm text-muted-foreground">No order linked.</p>
+          {editable ? (
+            <div className="mt-3">{picker("Link Order", IconPlus)}</div>
+          ) : null}
+        </>
       )}
+      {actions}
     </Section>
   );
 }
@@ -831,6 +1015,11 @@ export type TicketDetailsProps = TagProps & {
   onOrdersSync: () => void;
   orderSyncLoading?: boolean;
   ordersDisabled?: boolean;
+  /** Links the ticket to one of its customer's orders, or changes it. */
+  onOrderChange?: (orderId: number) => void;
+  /** Asks first, then unlinks the ticket's order. */
+  onRequestOrderUnlink?: () => void;
+  orderUpdating?: boolean;
   otherTickets: ThreadTicketData[];
   otherTicketsLoading?: boolean;
   onLinkCustomer: () => void;
@@ -1172,6 +1361,13 @@ function TicketTab(props: TicketDetailsProps) {
       onOrdersSync={props.onOrdersSync}
       orderSyncLoading={props.orderSyncLoading}
       ordersDisabled={props.ordersDisabled}
+      ordersLoading={props.ordersLoading}
+      // Only the ticket customer's orders can be linked, and a resolved or
+      // closed ticket is read-only.
+      canEdit={!isClosed && Boolean(props.customer)}
+      orderUpdating={props.orderUpdating}
+      onOrderChange={props.onOrderChange}
+      onRequestOrderUnlink={props.onRequestOrderUnlink}
     />
   );
 
@@ -1243,7 +1439,7 @@ function CustomerTab({
   onLinkCustomer,
 }: TicketDetailsProps) {
   const orders = useMemo(() => customer?.orders ?? [], [customer?.orders]);
-  const linked = findLinkedOrder(ticket.order_id, orders);
+  const linked = findLinkedOrder(ticket.order_id, orders, ticket.order);
 
   if (!customer) {
     return (
@@ -1283,7 +1479,10 @@ function CustomerTab({
     0,
   );
   const otherOpen = otherTickets.filter(
-    (item) => item.status === "open" || item.status === "reopen",
+    (item) =>
+      item.status === "open" ||
+      item.status === "reopen" ||
+      item.status === "waiting_for_customer",
   ).length;
   const others = orders.filter((order) => order.id !== linked?.id);
   const shownOrders = others.slice(0, VISIBLE_OTHER_ORDERS);
@@ -1352,13 +1551,8 @@ function CustomerTab({
             <IconClockHour4 className="size-4 shrink-0 text-muted-foreground" />
             <span className="truncate">
               Customer since{" "}
-              {/* Their signup on the store; our row's date if not synced. */}
-              {new Date(
-                customer.registered_at ?? customer.created_at,
-              ).toLocaleDateString("en-GB", {
-                month: "short",
-                year: "numeric",
-              })}
+              {/* Same rule and format as the Catalog customer page. */}
+              {formatDate(customer.registered_at ?? customer.created_at)}
             </span>
           </div>
         </div>
@@ -1464,7 +1658,8 @@ function CustomerTab({
                   <span className="block truncate text-xs text-muted-foreground">
                     {ticketRef(item.ticket_id)} ·{" "}
                     {formatShortDate(item.created_at)} ·{" "}
-                    {capitalizeText(item.status)}
+                    {STATUS_META[item.status as SupportTicketStatus]?.label ??
+                      capitalizeText(item.status)}
                   </span>
                 </span>
                 <IconChevronRight className="size-4 shrink-0 text-muted-foreground" />
@@ -1495,6 +1690,7 @@ function ActivityPill({ status }: { status: string }) {
     open: "bg-blue-100 text-blue-700",
     reopen: "bg-pink-100 text-pink-700",
     snoozed: "bg-amber-100 text-amber-700",
+    waiting_for_customer: "bg-violet-100 text-violet-700",
     resolved: "bg-emerald-100 text-emerald-700",
     closed: "bg-zinc-100 text-zinc-600",
   };
@@ -1552,6 +1748,10 @@ function ActivityTab({
           ) : item.type === SUPPORT_TICKET_CHANGE_TYPES.TAG_ADDED ||
             item.type === SUPPORT_TICKET_CHANGE_TYPES.TAG_REMOVED ? (
             <IconTag className="size-3.5 text-violet-600" />
+          ) : item.type === SUPPORT_TICKET_CHANGE_TYPES.ORDER_LINKED ||
+            item.type === SUPPORT_TICKET_CHANGE_TYPES.ORDER_CHANGED ||
+            item.type === SUPPORT_TICKET_CHANGE_TYPES.ORDER_UNLINKED ? (
+            <IconShoppingBag className="size-3.5 text-sky-600" />
           ) : isTicketChange(item) ? (
             <IconPencil className="size-3.5 text-amber-600" />
           ) : item.type === "assigned" ? (
@@ -1610,14 +1810,8 @@ function ActivityTab({
 
 function PanelTabs({
   closeButton,
-  copilotMounted,
   ...props
-}: TicketDetailsProps & { closeButton?: boolean; copilotMounted: boolean }) {
-  const canUseCopilot = useCan("copilot");
-  // The Copilot tab needs the role. Without the plan it still shows, with a
-  // crown and an upgrade card, so the merchant sees what the helpdesk can do.
-  const copilotIncluded = usePlanFeature("ai_copilot");
-  const copilot = canUseCopilot ? props.copilot : undefined;
+}: TicketDetailsProps & { closeButton?: boolean }) {
   const phone = useContext(PhoneLayout);
 
   return (
@@ -1649,7 +1843,6 @@ function PanelTabs({
             { value: "ticket", label: "Ticket" },
             { value: "customer", label: "Customer" },
             { value: "activity", label: "Activity" },
-            ...(copilot ? [{ value: "copilot", label: "Copilot" }] : []),
           ].map((tab) => (
             <TabsTrigger
               key={tab.value}
@@ -1659,18 +1852,6 @@ function PanelTabs({
                 phone ? "flex-1" : "flex-none",
               )}
             >
-              {/* A crown in place of the sparkles when the plan lacks it, so
-                  the tab row stays as wide as before. */}
-              {tab.value === "copilot" ? (
-                copilotIncluded ? (
-                  <IconSparkles />
-                ) : (
-                  <IconCrown
-                    className="text-primary"
-                    aria-label="Needs a plan upgrade"
-                  />
-                )
-              ) : null}
               {tab.label}
               {tab.value === "activity" && props.activity.length > 0 ? (
                 <span className="rounded-md bg-primary/10 px-1.5 text-xs font-semibold text-primary">
@@ -1711,19 +1892,6 @@ function PanelTabs({
             activityLoading={props.activityLoading}
           />
         </TabsContent>
-        {copilot ? (
-          <TabsContent value="copilot" className="flex h-full min-h-0 flex-col">
-            {copilotMounted ? (
-              <TicketCopilotPanel
-                key={copilot.ticketId}
-                storeCode={copilot.storeCode}
-                ticketId={copilot.ticketId}
-                refreshKey={copilot.refreshKey}
-                onInsertDraft={copilot.onInsertDraft}
-              />
-            ) : null}
-          </TabsContent>
-        ) : null}
       </div>
     </Tabs>
   );
@@ -1749,11 +1917,8 @@ export function TicketDetailsPanel({
   return (
     <>
       <aside className="hidden min-h-0 w-[360px] shrink-0 flex-col overflow-hidden border-l bg-background xl:flex 2xl:w-[380px]">
-        {/* Copilot runs model calls, so it mounts in the pane or the sheet,
-            never both. */}
         <PanelTabs
           {...props}
-          copilotMounted={!open}
           // The tag picker's open state is shared, so only the panel on
           // screen gets it; the hidden one would open a second list.
           isTagPickerOpen={props.isTagPickerOpen && !open}
@@ -1778,7 +1943,6 @@ export function TicketDetailsPanel({
             <PanelTabs
               {...props}
               closeButton
-              copilotMounted={open}
               isTagPickerOpen={props.isTagPickerOpen && open}
             />
           </PhoneLayout.Provider>

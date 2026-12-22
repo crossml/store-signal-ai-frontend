@@ -1,4 +1,5 @@
 "use client";
+import { SectionCard } from "@/components/custom/section-card";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFormik } from "formik";
@@ -22,7 +23,6 @@ import {
   type WidgetQuickLink,
 } from "@/redux/api-slice/customization-slice";
 import { darken, getReadableText, mix, normalizeHex } from "@/lib/color";
-import { LAUNCHER_ICON_TYPES } from "@/lib/config";
 import { isValidUrl, normalizeUrl } from "@/lib/url";
 import {
   applyServerFieldErrors,
@@ -51,6 +51,9 @@ import type {
   ColorKey,
   QuickLinkItem,
 } from "@/components/custom/customization-types";
+import PersonaIdentity from "@/clients/persona-identity";
+import BrandVoiceToneStyleEditor from "@/clients/tone";
+import type { SettingsSectionHandle } from "@/redux/api-slice/customization-slice";
 
 const DEFAULT_PRIMARY = "#6c5ce7";
 const DEFAULT_SECONDARY = "#f3f4f6";
@@ -164,6 +167,16 @@ export default function Customization() {
   const storeLabel = store?.name ?? "Selected store";
 
   const [savingAll, setSavingAll] = useState(false);
+  const [personaDirty, setPersonaDirty] = useState(false);
+  const [toneDirty, setToneDirty] = useState(false);
+
+  const [personaName, setPersonaName] = useState("");
+  const personaRef = useRef<SettingsSectionHandle>(null);
+  const toneRef = useRef<SettingsSectionHandle>(null);
+  const widgetSaveSucceededRef = useRef(false);
+  const loadedWidgetDataRef = useRef<WidgetCustomizationDataResponse | null>(
+    null,
+  );
 
   const [themeColor, setThemeColor] = useState(DEFAULT_PRIMARY);
   const [themeHexInput, setThemeHexInput] = useState(DEFAULT_PRIMARY);
@@ -192,9 +205,6 @@ export default function Customization() {
   );
   const [launcherMobileDisplay, setLauncherMobileDisplay] =
     useState<DisplayStyle>(DEFAULT_LAUNCHER_DISPLAY);
-  const [launcherIconUrl, setLauncherIconUrl] = useState<string | null>(null);
-  const [launcherIconFile, setLauncherIconFile] = useState<File | null>(null);
-  const launcherIconObjectUrlRef = useRef<string | null>(null);
   const [thinkingDisplay, setThinkingDisplay] = useState<DisplayStyle>(
     DEFAULT_THINKING_DISPLAY,
   );
@@ -203,6 +213,7 @@ export default function Customization() {
   const [quickLinks, setQuickLinks] = useState<QuickLinkItem[]>([]);
   const [aiDisclaimer, setAiDisclaimer] = useState<AiDisclaimer | null>(null);
   const [chatSuggestionsEnabled, setChatSuggestionsEnabled] = useState(true);
+  const [hesitationEnabled, setHesitationEnabled] = useState(true);
   const [hasQuickActionError, setHasQuickActionError] = useState(false);
   const [hasQuickActionChanges, setHasQuickActionChanges] = useState(false);
 
@@ -234,7 +245,8 @@ export default function Customization() {
       return errors;
     },
     onSubmit: async (values) => {
-      if (storeId == null) return;
+      widgetSaveSucceededRef.current = false;
+      if (storeId == null) return false;
 
       const quickActions: WidgetQuickAction[] = actionButtons.map((button) => ({
         ...(button.id != null ? { id: button.id } : {}),
@@ -261,6 +273,7 @@ export default function Customization() {
         quick_actions: quickActions,
         quick_links: quickLinksPayload,
         is_chat_suggestions_enabled: chatSuggestionsEnabled,
+        is_hesitation_help_enabled: hesitationEnabled,
         launcher_position: launcherPosition,
         launcher_display: launcherDisplay,
         launcher_mobile_display: launcherMobileDisplay,
@@ -274,20 +287,17 @@ export default function Customization() {
       };
       // A removed image is cleared; a kept one is left out of the request.
       if (!logoUrl) payload.logo = null;
-      if (!launcherIconUrl) payload.launcher_icon = null;
 
-      setSavingAll(true);
       formik.setErrors({});
       setQuickLinkRowErrors([]);
       try {
         let result;
-        if (logoFile || launcherIconFile) {
+        if (logoFile) {
           result = await dispatch(
             UpdateWidgetCustomizationWithImage({
               storeId,
               payload,
               logoFile,
-              launcherIconFile,
             }),
           );
         } else {
@@ -317,9 +327,13 @@ export default function Customization() {
           applyServerFieldErrors(formik, result.payload);
           setQuickLinkRowErrors(rowErrors);
         }
+        widgetSaveSucceededRef.current = fulfilled;
         return fulfilled;
-      } finally {
-        setSavingAll(false);
+      } catch (error) {
+        console.error("Widget customization save failed:", error);
+        toast.error("Failed to save widget customization.");
+        widgetSaveSucceededRef.current = false;
+        return false;
       }
     },
   });
@@ -339,17 +353,17 @@ export default function Customization() {
     launcherDisplay,
     launcherMobileDisplay,
     launcherTexts: formik.values.launcher_texts,
-    launcherIconUrl,
     thinkingDisplay,
     thinkingTexts: formik.values.thinking_texts,
     actionButtons,
     quickLinks,
     chatSuggestionsEnabled,
+    hesitationEnabled,
   });
   // `populate` clears it; it is taken again once the loaded values render.
   const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
   if (savedSnapshot === null) setSavedSnapshot(snapshot);
-  const isDirty = savedSnapshot !== null && snapshot !== savedSnapshot;
+  const widgetIsDirty = savedSnapshot !== null && snapshot !== savedSnapshot;
 
   const applyColor = (which: ColorKey, value: string) => {
     const normalized = normalizeHex(value) ?? value;
@@ -381,18 +395,10 @@ export default function Customization() {
     }
   };
 
-  const revokeLauncherIconObjectUrl = () => {
-    if (launcherIconObjectUrlRef.current) {
-      URL.revokeObjectURL(launcherIconObjectUrlRef.current);
-      launcherIconObjectUrlRef.current = null;
-    }
-  };
-
   const populate = (data: WidgetCustomizationDataResponse | null) => {
+    loadedWidgetDataRef.current = data;
     revokeLogoObjectUrl();
     setLogoFile(null);
-    revokeLauncherIconObjectUrl();
-    setLauncherIconFile(null);
     setSavedSnapshot(null);
 
     if (!data) {
@@ -405,12 +411,12 @@ export default function Customization() {
       setLauncherPosition(DEFAULT_LAUNCHER_POSITION);
       setLauncherDisplay(DEFAULT_LAUNCHER_DISPLAY);
       setLauncherMobileDisplay(DEFAULT_LAUNCHER_DISPLAY);
-      setLauncherIconUrl(null);
       setThinkingDisplay(DEFAULT_THINKING_DISPLAY);
       setActionButtons([]);
       setQuickLinks([]);
       setAiDisclaimer(null);
       setChatSuggestionsEnabled(true);
+      setHesitationEnabled(true);
       formik.setValues({
         welcome_message: DEFAULT_WELCOME,
         greeting_message: DEFAULT_GREETING,
@@ -449,7 +455,6 @@ export default function Customization() {
     setLauncherMobileDisplay(
       data.launcher_mobile_display ?? DEFAULT_LAUNCHER_DISPLAY,
     );
-    setLauncherIconUrl(data.launcher_icon?.trim() ? data.launcher_icon : null);
     setThinkingDisplay(data.thinking_display ?? DEFAULT_THINKING_DISPLAY);
     setActionButtons(nextActionButtons);
     setQuickLinks(nextQuickLinks);
@@ -462,6 +467,7 @@ export default function Customization() {
         : null,
     );
     setChatSuggestionsEnabled(data.is_chat_suggestions_enabled ?? true);
+    setHesitationEnabled(data.is_hesitation_help_enabled ?? true);
     formik.setValues({
       welcome_message: nextWelcome,
       greeting_message: nextGreeting,
@@ -473,6 +479,114 @@ export default function Customization() {
       launcher_texts: toTextRows(data.launcher_texts),
       thinking_texts: toTextRows(data.thinking_texts),
     });
+  };
+
+  const isDirty = widgetIsDirty || personaDirty || toneDirty;
+
+  const saveAll = async (): Promise<boolean> => {
+    if (savingAll) return false;
+
+    const shouldSaveWidget = widgetIsDirty;
+    const shouldSavePersona = personaDirty;
+    const shouldSaveTone = toneDirty;
+
+    if (!shouldSaveWidget && !shouldSavePersona && !shouldSaveTone) {
+      return true;
+    }
+
+    setSavingAll(true);
+
+    try {
+      const validations: Promise<boolean>[] = [];
+
+      if (shouldSaveWidget) {
+        validations.push(
+          formik
+            .validateForm()
+            .then(
+              (errors) => !errors.greeting_message && !errors.launcher_texts,
+            ),
+        );
+      }
+
+      if (shouldSavePersona) {
+        validations.push(
+          personaRef.current
+            ? personaRef.current.validate()
+            : Promise.resolve(false),
+        );
+      }
+
+      if (shouldSaveTone) {
+        validations.push(
+          toneRef.current ? toneRef.current.validate() : Promise.resolve(false),
+        );
+      }
+
+      const validationResults = await Promise.all(validations);
+
+      if (validationResults.some((valid) => !valid)) {
+        toast.error("Please fix the validation errors before saving.");
+        return false;
+      }
+
+      const saves: Promise<boolean>[] = [];
+
+      if (shouldSaveWidget) {
+        saves.push(
+          (async () => {
+            widgetSaveSucceededRef.current = false;
+
+            try {
+              await formik.submitForm();
+              return widgetSaveSucceededRef.current;
+            } catch {
+              return false;
+            }
+          })(),
+        );
+      }
+
+      if (shouldSavePersona) {
+        saves.push(
+          personaRef.current
+            ? personaRef.current.save()
+            : Promise.resolve(false),
+        );
+      }
+
+      if (shouldSaveTone) {
+        saves.push(
+          toneRef.current ? toneRef.current.save() : Promise.resolve(false),
+        );
+      }
+
+      const saveResults = await Promise.all(saves);
+      const allSaved = saveResults.every(Boolean);
+
+      if (!allSaved) {
+        toast.error(
+          "Some settings could not be saved. Successfully saved sections are up to date; failed sections still have your edits.",
+        );
+      } else {
+        toast.success("All changes saved.");
+      }
+
+      return allSaved;
+    } finally {
+      setSavingAll(false);
+    }
+  };
+
+  const discardAll = () => {
+    populate(loadedWidgetDataRef.current);
+    setHasQuickActionError(false);
+    setHasQuickActionChanges(false);
+    setQuickLinkRowErrors([]);
+    formik.setErrors({});
+    formik.setTouched({});
+    personaRef.current?.discard();
+    toneRef.current?.discard();
   };
 
   useEffect(() => {
@@ -495,7 +609,6 @@ export default function Customization() {
   useEffect(
     () => () => {
       revokeLogoObjectUrl();
-      revokeLauncherIconObjectUrl();
     },
     [],
   );
@@ -638,41 +751,6 @@ export default function Customization() {
     setLogoUrl(null);
   };
 
-  const handleLauncherIconUpload = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-
-    if (!LAUNCHER_ICON_TYPES.includes(file.type)) {
-      toast.error("Invalid file", {
-        description: "Please upload a valid image (PNG, JPG, SVG, WEBP).",
-      });
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error("Image too large", {
-        description: "Please upload an image smaller than 2MB.",
-      });
-      return;
-    }
-
-    revokeLauncherIconObjectUrl();
-    const objectUrl = URL.createObjectURL(file);
-    launcherIconObjectUrlRef.current = objectUrl;
-    setLauncherIconFile(file);
-    setLauncherIconUrl(objectUrl);
-    clearFieldError("launcher_icon");
-  };
-
-  const removeLauncherIcon = () => {
-    revokeLauncherIconObjectUrl();
-    setLauncherIconFile(null);
-    setLauncherIconUrl(null);
-    clearFieldError("launcher_icon");
-  };
-
   const handleLauncherTextsChange = (texts: string[]) => {
     formik.setFieldValue("launcher_texts", texts, false);
     const error = textListError(texts, "button", LAUNCHER_TEXT_LIMITS.max);
@@ -688,8 +766,13 @@ export default function Customization() {
   };
 
   const previewProps = {
+    launcherPosition,
+    launcherDisplay,
+    launcherMobileDisplay,
+    launcherTexts: formik.values.launcher_texts,
+    personaName,
     storeLabel,
-    logoUrl,
+    logoUrl: logoUrl || "/Store_Signal_AI.svg",
     welcomeMessage,
     greetingMessage,
     themeColor,
@@ -701,131 +784,146 @@ export default function Customization() {
   };
 
   return (
-    <div className="grid w-full grid-cols-1 gap-6 desktop:grid-cols-[minmax(0,1fr)_400px]">
-      <div className="flex flex-col gap-6">
-        <CustomizationTheme
-          fieldErrors={fieldErrors}
-          themeColor={themeColor}
-          themeHexInput={themeHexInput}
-          secondaryColor={secondaryColor}
-          secondaryHexInput={secondaryHexInput}
-          tertiaryColor={tertiaryColor}
-          tertiaryHexInput={tertiaryHexInput}
-          themeVars={themeVars}
-          applyColor={applyColor}
-          handleHexChange={handleHexChange}
-        />
-        <CustomizationActionButtons
-          fieldErrors={fieldErrors}
-          actionButtons={actionButtons}
-          onChange={setActionButtons}
-          validateActionButton={(button) => {
-            const values = {
-              ...formik.values,
-              quick_actions: [button],
-            };
-            const result = customizationValidationSchema.safeParse(values);
-            if (result.success) return {};
-            const errors = formikErrorsFromZod(result.error.issues) as {
-              quick_actions?: { name?: string; message?: string }[];
-            };
-            return errors.quick_actions?.[0] ?? {};
-          }}
-          onPendingErrorChange={setHasQuickActionError}
-          hasQuickActionChanges={hasQuickActionChanges}
-          onQuickActionChange={() => setHasQuickActionChanges(true)}
-          onInputChange={() => clearFieldError("quick_actions")}
-        />
-        <CustomizationBranding
-          fieldErrors={fieldErrors}
-          logoUrl={logoUrl}
-          welcomeMessage={welcomeMessage}
-          greetingMessage={greetingMessage}
-          onWelcomeChange={handleWelcomeChange}
-          onGreetingChange={handleGreetingChange}
-          onLogoUpload={handleLogoUpload}
-          onRemoveLogo={removeLogo}
-        />
-        <CustomizationQuickLinks
-          fieldErrors={fieldErrors}
-          quickLinks={quickLinks}
-          onUpdate={updateQuickLink}
-          onAdd={addQuickLink}
-          onRemove={removeQuickLink}
-          rowErrors={quickLinkRowErrors}
-        />
-        <CustomizationChatSuggestions
-          enabled={chatSuggestionsEnabled}
-          onChange={setChatSuggestionsEnabled}
-          primaryColor={themeColor}
-        />
-        <CustomizationLauncher
-          fieldErrors={fieldErrors}
-          position={launcherPosition}
-          display={launcherDisplay}
-          mobileDisplay={launcherMobileDisplay}
-          texts={formik.values.launcher_texts}
-          iconUrl={launcherIconUrl}
-          themeColor={themeColor}
-          onPositionChange={(value) => {
-            setLauncherPosition(value);
-            clearFieldError("launcher_position");
-          }}
-          onDisplayChange={(value) => {
-            setLauncherDisplay(value);
-            clearFieldError("launcher_display");
-          }}
-          onMobileDisplayChange={(value) => {
-            setLauncherMobileDisplay(value);
-            clearFieldError("launcher_mobile_display");
-          }}
-          onTextsChange={handleLauncherTextsChange}
-          onIconUpload={handleLauncherIconUpload}
-          onRemoveIcon={removeLauncherIcon}
-        />
-        <CustomizationThinking
-          fieldErrors={fieldErrors}
-          display={thinkingDisplay}
-          texts={formik.values.thinking_texts}
-          onDisplayChange={(value) => {
-            setThinkingDisplay(value);
-            clearFieldError("thinking_display");
-          }}
-          onTextsChange={handleThinkingTextsChange}
-        />
+    <>
+      <div className="grid w-full grid-cols-1 gap-6 desktop:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="flex flex-col gap-8">
+          {/* IDENTITY */}
+          <section className="flex flex-col gap-4">
+            <SectionCard
+              title="Identity"
+              description="The name, logo and voice of your chatbot."
+            >
+              <CustomizationBranding
+                part="logo"
+                fieldErrors={fieldErrors}
+                logoUrl={logoUrl}
+                welcomeMessage={welcomeMessage}
+                greetingMessage={greetingMessage}
+                onWelcomeChange={handleWelcomeChange}
+                onGreetingChange={handleGreetingChange}
+                onLogoUpload={handleLogoUpload}
+                onRemoveLogo={removeLogo}
+              />
 
-        <div className="flex justify-start border-t border-border py-3">
+              <PersonaIdentity
+                ref={personaRef}
+                embedded
+                onDirtyChange={setPersonaDirty}
+                onNameChange={setPersonaName}
+              />
+
+              <CustomizationTheme
+                embedded
+                fieldErrors={fieldErrors}
+                themeColor={themeColor}
+                themeHexInput={themeHexInput}
+                secondaryColor={secondaryColor}
+                secondaryHexInput={secondaryHexInput}
+                tertiaryColor={tertiaryColor}
+                tertiaryHexInput={tertiaryHexInput}
+                themeVars={themeVars}
+                applyColor={applyColor}
+                handleHexChange={handleHexChange}
+              />
+            </SectionCard>
+
+            <BrandVoiceToneStyleEditor
+              ref={toneRef}
+              embedded
+              onDirtyChange={setToneDirty}
+            />
+          </section>
+
+          {/* APPEARANCE */}
+          <section className="flex flex-col gap-4">
+            <CustomizationLauncher
+              fieldErrors={fieldErrors}
+              position={launcherPosition}
+              display={launcherDisplay}
+              mobileDisplay={launcherMobileDisplay}
+              texts={formik.values.launcher_texts}
+              iconUrl={logoUrl}
+              themeColor={themeColor}
+              onPositionChange={(value) => {
+                setLauncherPosition(value);
+                clearFieldError("launcher_position");
+              }}
+              onDisplayChange={(value) => {
+                setLauncherDisplay(value);
+                clearFieldError("launcher_display");
+              }}
+              onMobileDisplayChange={(value) => {
+                setLauncherMobileDisplay(value);
+                clearFieldError("launcher_mobile_display");
+              }}
+              onTextsChange={handleLauncherTextsChange}
+            />
+            <CustomizationChatSuggestions
+              enabled={chatSuggestionsEnabled}
+              onChange={setChatSuggestionsEnabled}
+              hesitationEnabled={hesitationEnabled}
+              onHesitationChange={setHesitationEnabled}
+              primaryColor={themeColor}
+            />
+          </section>
+
+          {/* CONVERSATION */}
+          <section className="flex flex-col gap-4">
+            <CustomizationBranding
+              part="greeting"
+              fieldErrors={fieldErrors}
+              logoUrl={logoUrl}
+              welcomeMessage={welcomeMessage}
+              greetingMessage={greetingMessage}
+              onWelcomeChange={handleWelcomeChange}
+              onGreetingChange={handleGreetingChange}
+              onLogoUpload={handleLogoUpload}
+              onRemoveLogo={removeLogo}
+            />
+          </section>
+        </div>
+
+        {/* Docked beside the form from `lg`; below that it opens in a modal
+          from the Preview button instead of sitting at the bottom of the
+          page. */}
+        <div className="relative hidden desktop:block">
+          <CustomizationLivePreview {...previewProps} />
+        </div>
+        <PreviewModalButton title="Widget preview">
+          <CustomizationLivePreview {...previewProps} />
+        </PreviewModalButton>
+      </div>
+
+      <div className="sticky bottom-0 z-20 mt-8 flex items-center justify-between gap-3 border-t border-border bg-background py-3">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          {isDirty && (
+            <>
+              <span className="size-2 rounded-full bg-amber-500" />
+              You have unsaved changes
+            </>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
           <Button
             type="button"
-            size="lg"
-            onClick={() => formik.handleSubmit()}
-            disabled={savingAll || hasQuickActionError}
+            onClick={() => void saveAll()}
+            disabled={savingAll || !isDirty}
           >
             {savingAll ? (
               <Spinner data-icon="inline-start" />
             ) : (
               <IconDeviceFloppy data-icon="inline-start" />
             )}
-            {savingAll ? "Saving..." : "Save Changes"}
+            {savingAll ? "Saving..." : "Save changes"}
           </Button>
         </div>
       </div>
 
-      {/* Docked beside the form from `lg`; below that it opens in a modal
-          from the Preview button instead of sitting at the bottom of the
-          page. */}
-      <div className="relative hidden desktop:block">
-        <CustomizationLivePreview {...previewProps} />
-      </div>
-      <PreviewModalButton title="Widget preview">
-        <CustomizationLivePreview {...previewProps} />
-      </PreviewModalButton>
-
       <UnsavedChangesDialog
         isDirty={isDirty}
         isSaving={savingAll}
-        onSave={async () => (await formik.submitForm()) === true}
+        onSave={saveAll}
       />
-    </div>
+    </>
   );
 }

@@ -4,6 +4,14 @@ import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { toast } from "sonner";
 import { isAxiosError } from "axios";
 
+export type SettingsSectionHandle = {
+  validate: () => Promise<boolean>;
+  save: () => Promise<boolean>;
+  discard: () => void;
+  isDirty: () => boolean;
+  isLoading: () => boolean;
+};
+
 export type WidgetQuickAction = {
   id?: number;
   name: string;
@@ -35,6 +43,9 @@ export type LauncherPosition =
 export type DisplayStyle = "icon_text" | "icon_only" | "text_only";
 
 export type UpdateWidgetCustomizationPayload = {
+  is_home_page_enabled?: boolean;
+  is_quick_actions_enabled?: boolean;
+  is_quick_links_enabled?: boolean;
   store?: number;
   primary_color?: string;
   secondary_color?: string;
@@ -47,17 +58,19 @@ export type UpdateWidgetCustomizationPayload = {
   ai_disclaimer_title?: string | null;
   ai_disclaimer_description?: string | null;
   is_chat_suggestions_enabled?: boolean;
+  is_hesitation_help_enabled?: boolean;
   launcher_position?: LauncherPosition;
   launcher_display?: DisplayStyle;
   launcher_mobile_display?: DisplayStyle;
   launcher_texts?: string[];
-  /** null removes the store's icon; a new one goes up as a file. */
-  launcher_icon?: string | null;
   thinking_display?: DisplayStyle;
   thinking_texts?: string[];
 };
 
 export type WidgetCustomizationDataResponse = {
+  is_home_page_enabled?: boolean;
+  is_quick_actions_enabled?: boolean;
+  is_quick_links_enabled?: boolean;
   id: number;
   store: number;
   primary_color: string | null;
@@ -71,11 +84,11 @@ export type WidgetCustomizationDataResponse = {
   ai_disclaimer_title?: string | null;
   ai_disclaimer_description?: string | null;
   is_chat_suggestions_enabled?: boolean;
+  is_hesitation_help_enabled?: boolean;
   launcher_position: LauncherPosition;
   launcher_display: DisplayStyle;
   launcher_mobile_display: DisplayStyle;
   launcher_texts: string[];
-  launcher_icon: string | null;
   thinking_display: DisplayStyle;
   thinking_texts: string[];
   created_at: string;
@@ -129,9 +142,10 @@ export const UpdateWidgetCustomization = createAsyncThunk(
     thunkAPI,
   ) => {
     try {
-      const response = await axiosInstance.put(
+      const response = await axiosInstance.patch(
         `${ENDPOINTS.widgetCustomization(storeId)}`,
         payload,
+        { useBackend: true },
       );
       const data = response.data.data;
 
@@ -161,12 +175,10 @@ export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
       storeId,
       payload,
       logoFile,
-      launcherIconFile,
     }: {
       storeId: number;
       payload: UpdateWidgetCustomizationPayload;
       logoFile?: File | null;
-      launcherIconFile?: File | null;
     },
     thunkAPI,
   ) => {
@@ -178,14 +190,11 @@ export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
       } else if (payload.logo === null) {
         formData.append("logo", "");
       }
-      if (launcherIconFile) {
-        formData.append("launcher_icon", launcherIconFile);
-      } else if (payload.launcher_icon === null) {
-        formData.append("launcher_icon", "");
-      }
 
       const scalarKeys = [
         "store",
+        "is_quick_actions_enabled",
+        "is_quick_links_enabled",
         "primary_color",
         "secondary_color",
         "tertiary_color",
@@ -239,6 +248,13 @@ export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
         formData.append(
           "is_chat_suggestions_enabled",
           String(payload.is_chat_suggestions_enabled),
+        );
+      }
+
+      if (payload.is_hesitation_help_enabled !== undefined) {
+        formData.append(
+          "is_hesitation_help_enabled",
+          String(payload.is_hesitation_help_enabled),
         );
       }
 

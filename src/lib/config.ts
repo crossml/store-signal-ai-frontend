@@ -92,20 +92,18 @@ export const ENDPOINTS = {
   resetStaffPassword: (id: number) => `/tenancy/staff/${id}/reset-password/`,
 
   // Store Management
-  fetchStoresList: () => "/store/list",
-  // Same list straight from Django — the full store records, for the
-  // Settings → Stores screen (GET needs useBackend). The local route above
-  // is the ported read the store switcher uses.
+  // Every store of the company from Django (GET needs useBackend): the
+  // store switcher and the Settings → Stores screen.
   fetchStoresDirectory: () => "/store/list/",
   // The store's widget key, for showing its embed script after onboarding.
   storeWidgetInit: () => "/store/widget-init/",
   // Whether a store's widget is live (Shopify app stores: read from the
   // live theme), for the install steps.
   storeWidgetStatus: () => "/store/widget-status/",
-  // Detail route for one store; PATCH { is_active: false } deactivates it.
-  // NOTE: endpoint is still being finalised by the backend dev; adjust the
-  // path here once it's confirmed.
-  storeDetail: (code: string) => `/store/${code}/`,
+  // PATCH { is_active } deactivates a store, or activates it again (owner
+  // only). Activating a Shopify store answers with Shopify's authorize URL.
+  storeStatus: (code: string) =>
+    `/store/status/?store_code=${encodeURIComponent(code)}`,
   // Shopify connect (Django, OAuth). Start returns the consent URL to send
   // the browser to; Shopify then redirects back to this app with
   // code/shop/state/hmac/timestamp, which the callback GET forwards verbatim
@@ -307,13 +305,26 @@ export const ENDPOINTS = {
   searchCollections: () => `/products/collections/search/`,
 
   // Integrations
-  fetchIntegrations: () => `/integrations`,
+  // The catalogue of active integrations (Django; GET needs useBackend).
+  fetchIntegrations: () => `/core/integrations/`,
   // Write — connecting a store to an integration stays on the Django backend.
   // NOTE: endpoint is still being finalised by the backend dev; adjust the path
   // here once it's confirmed.
   connectStoreIntegration: () => `/store/integrations/`,
+  // The helpdesk accounts the company's other stores already use.
+  storeIntegrationAccounts: () => `/store/integrations/accounts/`,
+  // The groups of a connected helpdesk account, and the store's choice.
+  storeIntegrationGroupsOf: (id: number) => `/store/integrations/${id}/groups/`,
+  // A helpdesk account's groups, looked up before it is connected.
+  storeIntegrationGroups: () => `/store/integrations/groups/`,
   // Detail route — disconnect targets a StoreIntegration by its own object id.
   storeIntegrationDetail: (id: number) => `/store/integrations/${id}/`,
+  storeIntegrationSettings: (id: number) =>
+    `/store/integrations/${id}/settings/`,
+  // Progress of a helpdesk's ticket import, and a count of what one would bring in.
+  storeIntegrationImport: (id: number) => `/store/integrations/${id}/import/`,
+  storeIntegrationImportPreview: (id: number) =>
+    `/store/integrations/${id}/import-preview/`,
 
   // Brand Voice reads use the local DB-backed chat routes; writes go straight to
   // Django's upsert endpoints.
@@ -380,6 +391,8 @@ export const ENDPOINTS = {
   // POST — raise a ticket with no conversation behind it: an agent logging
   // a problem that reached them by phone, email or in person.
   createSupportTicket: () => createAPIUrl("/support/tickets/", "django"),
+  helpdeskOnlyTicket: () =>
+    createAPIUrl("/support/tickets/helpdesk-only/", "django"),
   // POST — raise a ticket from a live-chat conversation. The counterpart
   // of metaCreateSupportTicket: same fields, same payload, addressed by
   // the thread behind it rather than a social contact.
@@ -455,6 +468,9 @@ export const ENDPOINTS = {
     createAPIUrl(`/support/tickets/${ticket_id}/status/`, "django"),
   supportTicketPriorityUpdate: (ticket_id: number) =>
     createAPIUrl(`/support/tickets/${ticket_id}/priority/`, "django"),
+  // PUT { order: <id> } to link or change the order, { order: null } to unlink.
+  supportTicketOrderUpdate: (ticket_id: number) =>
+    createAPIUrl(`/support/tickets/${ticket_id}/order/`, "django"),
   supportTicketActivity: (ticket_id: number) =>
     createAPIUrl(`/support/tickets/${ticket_id}/activity/`, "django"),
   supportTicketLanguageSentimentUpdate: (ticket_id: number) =>
@@ -931,7 +947,7 @@ export const STORE_PLATFORMS = [
     label: "Shopify",
     icon: "/shopify.svg",
     description:
-      "Install the StoreSignal app on your Shopify store. You'll come back here when it's done.",
+      "Install the StoreSignal app on your Shopify store. Shopify will ask you to pick a store, then bring you back here.",
     comingSoon: false,
   },
   {
@@ -1261,12 +1277,13 @@ export const LAUNCHER_ICON_TYPES = [
   "image/svg+xml",
   "image/webp",
 ];
-
+// The largest icon the chat button accepts, the same as the logo's, used in AI Disclaimer and the chat button upload.
 export const DEFAULT_PRIMARY = "#6c5ce7";
 export const DEFAULT_SECONDARY = "#f3f4f6";
 export const DEFAULT_TERTIARY = "#dfe6e9";
 export const DEFAULT_WELCOME = "What are you shopping for today?";
 export const DEFAULT_GREETING = "Hi there! How can I help you today?";
+export const WELCOME_LIMIT = 500;
 
 /** What one billed AI call takes from the store's AI balance. */
 export const AI_CALL_COST_LABEL = "$0.10";
