@@ -2673,8 +2673,7 @@ export default function Support() {
       }
     };
     // Reconnect only when the listed inputs change; clientID and the session
-    // email are stable for the life of the page, and a thread belongs to one
-    // store, so storeCode changes only with activeThreadId.
+    // email are stable for the life of the page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     activeThreadId,
