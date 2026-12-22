@@ -15,7 +15,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { ShopifyConnectProgress } from "@/components/custom/shopify-connect-progress";
 import { StoreTakenDialog } from "@/components/custom/store-taken-dialog";
+import { Spinner } from "@/components/ui/spinner";
 import { can } from "@/lib/access-rules";
 import {
   SHOPIFY_INSTALL_FROM_SETTINGS_KEY,
@@ -89,6 +91,9 @@ export function ShopifyOauthReturn() {
   // Set when the user confirms: the page is leaving for Shopify, so closing
   // the dialog must not reset the "Finishing" state.
   const leaving = useRef(false);
+  // Connect clicked: the dialog stays up with a spinner until the browser
+  // has left for Shopify, so the click visibly did something.
+  const [connecting, setConnecting] = useState(false);
 
   const search = searchParams?.toString() ?? "";
   const kind = shopifyQueryKind(searchParams);
@@ -234,7 +239,11 @@ export function ShopifyOauthReturn() {
       dispatch(resetStartShopifyOauth());
     };
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) cameBack();
+      if (!event.persisted) return;
+      // Back from Shopify's page without finishing: no spinner left behind.
+      setConnecting(false);
+      setConfirmOpen(false);
+      cameBack();
     };
     if (!hasShopifyQuery()) cameBack();
     window.addEventListener("pageshow", onPageShow);
@@ -263,24 +272,31 @@ export function ShopifyOauthReturn() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={connecting}>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => {
+              disabled={connecting}
+              onClick={(event) => {
                 if (!confirm) return;
                 if (confirm.holder) {
                   setTaken(confirm.holder);
                   return;
                 }
                 if (!confirm.authorizeUrl) return;
+                // Stays open while the browser leaves for Shopify.
+                event.preventDefault();
+                setConnecting(true);
                 leaving.current = true;
                 goToShopify(confirm.authorizeUrl);
               }}
             >
-              Connect
+              {connecting && <Spinner className="size-4" />}
+              {connecting ? "Connecting" : "Connect"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {/* Back from Shopify on any page: the connect's progress. */}
+      <ShopifyConnectProgress />
       <StoreTakenDialog holder={taken} onClose={() => setTaken(null)} />
     </>
   );

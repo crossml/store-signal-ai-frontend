@@ -17,6 +17,7 @@ import {
 import PlanGrid from "@/components/custom/billing/plan-grid";
 import { PageHeading } from "@/components/custom/page-heading";
 import { Spinner } from "@/components/ui/spinner";
+import { useOnReturn } from "@/hooks/use-on-return";
 import {
   CheckoutDismissed,
   openRazorpayCheckout,
@@ -145,10 +146,7 @@ export default function Billing({
 
   // Back on this tab (a plan approved, or the app uninstalled, in Shopify):
   // the billing again.
-  useEffect(() => {
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [refresh]);
+  useOnReturn(refresh);
 
   // Onboarding: the store connected a moment ago may not be in the store
   // list yet; loading it lets the store switcher pick it.
