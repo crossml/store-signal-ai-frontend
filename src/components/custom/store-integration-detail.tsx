@@ -101,8 +101,15 @@ const LIST_HREF = "/settings/integrations";
 // How often to ask whether the first webhook has arrived, while the setup is open.
 const WEBHOOK_POLL_MS = 5000;
 
+// Integrations that report shipments, not tickets. Their texts say so.
+const SHIPPING_SLUGS = new Set(["shiprocket"]);
+
 // What the merchant should have at hand before they start, keyed by slug.
 const REQUIREMENTS: Record<string, string[]> = {
+  shiprocket: [
+    "Admin access to your Shiprocket account",
+    "An API user's email and password (not your own login)",
+  ],
   freshdesk: [
     "Admin access to your Freshdesk account",
     "Your Freshdesk API key",
@@ -151,7 +158,29 @@ function savedGroups(connection: ConnectedStoreIntegration | undefined) {
   }
 }
 
-const howItWorks = (name: string) => [
+const howItWorks = (name: string, slug: string) =>
+  SHIPPING_SLUGS.has(slug) ? shippingSteps(name) : helpdeskSteps(name);
+
+const shippingSteps = (name: string) => [
+  {
+    title: "Connect your account",
+    text: `Add the login of your ${name} API user. We check that it works before saving it.`,
+  },
+  {
+    title: "Add the webhook",
+    text: `We give you a link to paste into ${name}. It lets ${name} tell us the moment a parcel moves. Takes about 5 minutes.`,
+  },
+  {
+    title: "An order ships",
+    text: `We match its tracking number to the order in StoreSignal and keep the delivery status, last scan and expected date up to date.`,
+  },
+  {
+    title: "Your team knows where it is",
+    text: `When a ticket is about that order, the replies can tell the customer where their parcel is.`,
+  },
+];
+
+const helpdeskSteps = (name: string) => [
   {
     title: "Connect your account",
     text: `Add your ${name} details once. We check that they work before saving them.`,
@@ -951,6 +980,7 @@ function OnOffSwitch({
   const [turningOn, setTurningOn] = useState(false);
   const enabled = connection.status === "connected";
   const { name } = integration;
+  const shipping = SHIPPING_SLUGS.has(integrationSlug(integration));
 
   const ask = (checked: boolean) => {
     setTurningOn(checked);
@@ -990,9 +1020,13 @@ function OnOffSwitch({
               Turn {turningOn ? "on" : "off"} {name}?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {turningOn
-                ? `New tickets and replies from ${name} will start coming in again, and your replies will be sent to ${name}. You don't need to set up the webhook again.`
-                : `Tickets and replies from ${name} will stop coming in, and your replies won't be sent to ${name}. Your keys, webhook and existing tickets stay as they are, so you can turn it back on anytime.`}
+              {shipping
+                ? turningOn
+                  ? `Shipment updates from ${name} will start coming in again. You don't need to set up the webhook again.`
+                  : `Shipment updates from ${name} will stop coming in. Your login, webhook and the delivery details already on your orders stay as they are, so you can turn it back on anytime.`
+                : turningOn
+                  ? `New tickets and replies from ${name} will start coming in again, and your replies will be sent to ${name}. You don't need to set up the webhook again.`
+                  : `Tickets and replies from ${name} will stop coming in, and your replies won't be sent to ${name}. Your keys, webhook and existing tickets stay as they are, so you can turn it back on anytime.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1053,11 +1087,9 @@ function DisconnectButton({
         <AlertDialogHeader>
           <AlertDialogTitle>Disconnect {integration.name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            Your saved keys and this webhook link will be deleted, and syncing
-            with {integration.name} will stop. Tickets that already came in will
-            stay. To connect again you&apos;ll need your keys and a new webhook
-            in {integration.name}. If you only want to pause it, turn it off
-            instead.
+            {SHIPPING_SLUGS.has(integrationSlug(integration))
+              ? `Your saved login and this webhook link will be deleted, and shipment updates from ${integration.name} will stop. The delivery details already on your orders will stay. To connect again you'll need your API user's login and a new webhook in ${integration.name}. If you only want to pause it, turn it off instead.`
+              : `Your saved keys and this webhook link will be deleted, and syncing with ${integration.name} will stop. Tickets that already came in will stay. To connect again you'll need your keys and a new webhook in ${integration.name}. If you only want to pause it, turn it off instead.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -1300,7 +1332,7 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
                     <InfoIcon
                       text={
                         <ol className="flex list-decimal flex-col gap-1.5 pl-4">
-                          {howItWorks(integration.name).map((step) => (
+                          {howItWorks(integration.name, slug).map((step) => (
                             <li key={step.title}>
                               <span className="font-medium">{step.title}.</span>{" "}
                               {step.text}
