@@ -338,19 +338,14 @@ export default function SettingsStore() {
             {deactivateShopify ? (
               <AlertDialogDescription asChild>
                 <div className="flex flex-col gap-2">
-                  <p>
-                    To deactivate a Shopify store, uninstall the StoreSignal app
-                    from it on Shopify. We will open the store&apos;s Apps page
-                    in a new tab. There, open the menu next to StoreSignal and
-                    choose Uninstall.
+                  <p className="font-medium text-foreground">
+                    When you uninstall StoreSignal on Shopify:
                   </p>
-                  <p>
-                    After that, the store shows as Deactivated here. Its chat
-                    turns off and Shopify updates stop. The plan won&apos;t
-                    renew, but you keep it until the end of the period you paid
-                    for. Your data is kept, and you can bring the store back by
-                    installing the app again.
-                  </p>
+                  <ul className="flex list-disc flex-col gap-1 pl-5">
+                    <li>The chat goes offline on your store.</li>
+                    <li>Orders and products stop syncing from Shopify.</li>
+                    <li>Your plan won&apos;t renew. Your data is kept.</li>
+                  </ul>
                 </div>
               </AlertDialogDescription>
             ) : (
@@ -365,7 +360,7 @@ export default function SettingsStore() {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              variant={deactivateShopify ? "default" : "destructive"}
+              variant="destructive"
               disabled={SetStoreActiveIsLoading}
               onClick={(event) => {
                 event.preventDefault();
