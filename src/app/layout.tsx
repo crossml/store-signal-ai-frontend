@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     default: PRODUCT_NAME,
   },
   description:
-    "Store Signals AI Analytics is a master dashboard for all your store's analytics needs. It provides insights into sales, customer behavior, and inventory management, helping you make informed decisions to grow your business.",
+    "Storesignal is a master dashboard for all your store's analytics needs. It provides insights into sales, customer behavior, and inventory management, helping you make informed decisions to grow your business.",
 };
 
 // Every page is rendered per request, never prerendered. A prerendered page
