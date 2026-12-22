@@ -36,7 +36,7 @@ export function StoreTakenDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle className="break-words">
-            {storeName} Is Connected To Other Account
+            {storeName} Is Connected To Another Account
           </AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="flex flex-col gap-3">
@@ -44,10 +44,7 @@ export function StoreTakenDialog({
                 <span className="font-medium break-words text-foreground">
                   {storeName}
                 </span>{" "}
-                is already active in other StoreSignal account,{" "}
-                <span className="font-medium text-foreground">
-                  {holder?.company_name}
-                </span>
+                is already active in another StoreSignal account
                 {holder?.owner_email && (
                   <>
                     {" "}

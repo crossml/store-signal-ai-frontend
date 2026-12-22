@@ -10,9 +10,6 @@ import {
 } from "@/components/custom/billing/billing-format";
 import BuyCreditsDialog from "@/components/custom/billing/buy-credits-dialog";
 import CancelPlanDialog from "@/components/custom/billing/cancel-plan-dialog";
-import ChangePlanDialog, {
-  type PlanTarget,
-} from "@/components/custom/billing/change-plan-dialog";
 import {
   CreditsCard,
   CurrentPlanCard,
@@ -33,6 +30,7 @@ import {
   fetchBillingPlans,
   fetchTopUpPacks,
   verifyBillingPayment,
+  type BillingPlan,
   type CancelReason,
   type CheckoutRequest,
   type CheckoutResult,
@@ -116,7 +114,6 @@ export default function Billing({
 
   // The owner's pick; until then the Yearly tab.
   const [pickedCycle, setCycle] = useState<Cycle | null>(null);
-  const [target, setTarget] = useState<PlanTarget | null>(null);
   const [packsOpen, setPacksOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
   // Which payment is waiting, e.g. "top_up-3", so only its button spins.
@@ -270,7 +267,6 @@ export default function Billing({
         // The plan in force simply goes on: nothing to approve.
         if (options.kept) {
           toast.success(`You're staying on ${options.description}.`);
-          setTarget(null);
           refresh();
           return;
         }
@@ -279,8 +275,7 @@ export default function Billing({
         window.location.assign(options.confirmation_url);
         return;
       }
-      // Close our dialogs so Razorpay's window is in front.
-      setTarget(null);
+      // Close our dialog so Razorpay's window is in front.
       setPacksOpen(false);
       const result = await openRazorpayCheckout(options);
       approvedInRazorpay = true;
@@ -344,20 +339,25 @@ export default function Billing({
   };
 
   /**
+   * Buy a plan at once, with no popup of ours: Shopify's approval page or
+   * Razorpay's Checkout shows the price, and when it starts is the backend's
+   * rule (a higher plan today, a smaller one when the paid period ends).
+   */
+  const choosePlan = (plan: BillingPlan, planCycle: Cycle) =>
+    pay(
+      { purpose: `${planCycle}_plan`, plan: plan.id },
+      `${planCycle}_plan-${plan.id}`,
+    );
+
+  /**
    * Keep the current plan instead of the scheduled change: buy it again to
    * start when the paid period ends (the backend schedules it), which drops
    * the change once approved.
    */
   const keepCurrentPlan = () => {
     const keepCycle = currentCycle as Cycle | null;
-    const choice = keepCycle ? currentPlan?.choices?.[keepCycle] : null;
-    if (!currentPlan || !keepCycle || !choice) return;
-    setTarget({
-      plan: currentPlan,
-      cycle: keepCycle,
-      choice,
-      keep: overview?.scheduled_change?.plan.name,
-    });
+    if (!currentPlan || !keepCycle || !currentPlan.choices?.[keepCycle]) return;
+    choosePlan(currentPlan, keepCycle);
   };
 
   /** Activate Now: the trial's own plan, started and charged today. */
@@ -367,17 +367,11 @@ export default function Billing({
   const trialChoice = trialCycle ? currentPlan?.choices?.[trialCycle] : null;
   const activateNow =
     currentPlan && trialCycle && trialChoice?.action === "activate"
-      ? () =>
-          setTarget({
-            plan: currentPlan,
-            cycle: trialCycle,
-            choice: trialChoice,
-          })
+      ? () => choosePlan(currentPlan, trialCycle)
       : undefined;
 
   const scheduled = overview?.scheduled_change;
   const autoRenew = overview?.auto_renew;
-  const currentName = onPaidPlan ? (credits?.plan?.name ?? null) : null;
   // The plan in force can be bought again to go on (it stops renewing, or
   // its renewal failed): "Keep <plan>" on the plan card does it.
   const canKeep =
@@ -422,7 +416,11 @@ export default function Billing({
       <PlanGrid
         description={
           onboarding
-            ? description
+            ? // No trial left (a reinstall, or a company that had it): the
+              // onboarding line about the free trial would be wrong.
+              plans.some((plan) => plan.choices?.[cycle]?.free_trial)
+              ? description
+              : "Pick the plan that fits your store."
             : credits?.is_trial
               ? "A plan you pick now starts when your free trial ends."
               : undefined
@@ -431,23 +429,10 @@ export default function Billing({
         isLoading={FetchBillingPlansState.FetchBillingPlansIsLoading}
         cycle={cycle}
         onCycleChange={setCycle}
+        onboarding={onboarding}
         disabled={!enabled || busy !== null}
-        onChoose={(plan, choice) => setTarget({ plan, cycle, choice })}
-      />
-
-      <ChangePlanDialog
-        target={target}
-        currentPlanName={currentName}
-        currentCycle={currentCycle}
-        busy={busy !== null}
-        onShopify={onShopify}
-        onClose={() => setTarget(null)}
-        onConfirm={({ plan, cycle: targetCycle }) =>
-          pay(
-            { purpose: `${targetCycle}_plan`, plan: plan.id },
-            `${targetCycle}_plan-${plan.id}`,
-          )
-        }
+        busy={busy}
+        onChoose={(plan) => choosePlan(plan, cycle)}
       />
 
       <BuyCreditsDialog

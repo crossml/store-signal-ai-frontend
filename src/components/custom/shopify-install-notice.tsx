@@ -52,25 +52,25 @@ function outcomeNotice(outcome: ShopifyInstallOutcome): Notice {
     case "created":
       return {
         tone: "done",
-        title: "Your StoreSignal account is ready",
-        text: `We're setting up your workspace for ${outcome.store_name}. Your login details will arrive at ${outcome.email} in a minute, then log in below. No email? Use "Forgot password".`,
+        title: "Your StoreSignal Account Is Ready",
+        text: `We're emailing your login details to ${outcome.email}. Use them to log in below. Didn't get the email? Use Forgot Password.`,
       };
     case "email_exists":
       return {
         tone: "info",
-        title: "You already have a StoreSignal account",
+        title: "You Already Have A StoreSignal Account",
         text: `${outcome.email} already has an account. Log in below, then open StoreSignal again from your Shopify admin to connect ${outcome.store_name}.`,
       };
     case "reconnected":
       return {
         tone: "done",
-        title: `${outcome.store_name} is connected again`,
+        title: `${outcome.store_name} Is Connected Again`,
         text: "Log in below to continue.",
       };
     default:
       return {
         tone: "info",
-        title: "Log in to continue",
+        title: "Log In To Continue",
         text: "Then open StoreSignal again from your Shopify admin.",
       };
   }
@@ -82,8 +82,8 @@ function failed(kind: "return" | "launch", message: string): Notice {
     tone: "error",
     title:
       kind === "return"
-        ? "Couldn't finish with Shopify"
-        : "Couldn't start with Shopify",
+        ? "Couldn't Finish With Shopify"
+        : "Couldn't Start With Shopify",
     text: message,
   };
 }
@@ -146,7 +146,7 @@ export function ShopifyInstallNotice({
             }
             return {
               tone: "info" as const,
-              title: "Log in to open StoreSignal",
+              title: "Log In To Open StoreSignal",
               text: "This Shopify store is already connected to StoreSignal.",
             };
           });
