@@ -40,15 +40,6 @@ const noopSubscribe = () => () => {};
 // 2026-12-10): the dashboard, threads, Catalog (customers and orders), the
 // stores list, company info, staff (no new staff), AI usage, plans and
 // payment history. Django refuses the rest.
-// Pages that work before the account has any store: connecting one, and
-// the account itself. Every other page waits for a store, so its data
-// calls never run (and never fail) before there is one.
-const OPEN_WITHOUT_STORE = [
-  "/settings/store",
-  "/settings/general",
-  "/settings/staff-management",
-  "/settings/billing",
-];
 
 const OPEN_WHILE_PAUSED = [
   "/",
@@ -121,14 +112,11 @@ export default function MainLayout({
     () => true,
     () => false,
   );
-  // A paused store shows its paused page instead of every other page.
+  // No store yet: the company hasn't onboarded, so the owner gets the
+  // onboarding drawer and the page behind it makes no data calls.
   const connection = useStoreConnection();
-  const notConnectedPage =
-    hydrated &&
-    connection === "none" &&
-    !OPEN_WITHOUT_STORE.some(
-      (path) => pathname === path || pathname?.startsWith(`${path}/`),
-    );
+  const notConnectedPage = hydrated && connection === "none";
+  // A paused store shows its paused page instead of every other page.
   const paused = useStorePaused();
   const pausedPage =
     hydrated &&

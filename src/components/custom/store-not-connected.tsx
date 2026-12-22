@@ -16,13 +16,14 @@ import {
 import { can } from "@/lib/access-rules";
 
 /**
- * Shown instead of a page while the account has no store yet. The page's
- * data calls wait until a store is connected, so nothing fails meanwhile.
+ * Shown instead of a page while the account has no store yet, so the page's
+ * data calls never run (and never fail) before there is one. The owner gets
+ * the onboarding drawer over it; the rest of the team sees who to ask.
  */
 export function StoreNotConnected() {
   const { data: session } = useSession();
-  // Connecting a store needs setup rights.
-  const canConnect = can(session?.user, "setup", { write: true });
+  // The first store is part of onboarding, which is the owner's.
+  const canConnect = can(session?.user, undefined);
 
   return (
     <Empty className="w-full h-full">
