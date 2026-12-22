@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 
-import { useAppDispatch } from "@/redux/hooks";
+import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { resetRouterCache } from "@/hooks/reset-router-cache";
 import { GetStores } from "@/redux/api-slice/stores-slice";
 import {
@@ -21,6 +21,10 @@ export function useAdvanceOnboarding() {
   const dispatch = useAppDispatch();
   const router = useRouter();
   const { update } = useSession();
+  const hasStores = useAppSelector(
+    (state) =>
+      state.GetStoresReducer.GetStoresState.GetStoresListData.length > 0,
+  );
 
   return useCallback(
     async (step: OnboardingOutcome) => {
@@ -31,8 +35,10 @@ export function useAdvanceOnboarding() {
       await update();
       // The store list was fetched (empty) before any store existed and is
       // only requested once; refilling it hydrates `selectedStore`, and every
-      // screen refetches on that change — no page reload needed.
-      dispatch(GetStores({}));
+      // screen refetches on that change — no page reload needed. A list that
+      // is already filled is left alone: reloading it blanks the page behind
+      // the drawer while it closes.
+      if (!hasStores) dispatch(GetStores({}));
       // While onboarding was pending the proxy bounced every other URL to
       // "/", and the sidebar links prefetched in that state cached the
       // redirect as their destination. Without dropping those, a link click
@@ -42,6 +48,6 @@ export function useAdvanceOnboarding() {
         router.replace("/");
       }
     },
-    [dispatch, router, update],
+    [dispatch, hasStores, router, update],
   );
 }
