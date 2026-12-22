@@ -71,7 +71,7 @@ export const UpdateOnboardingStep = createAsyncThunk(
       if (onboardingStep === "completed") {
         toast.success("You're all set");
       } else if (onboardingStep === "skipped") {
-        toast.success("Setup finished — you can finish the rest later");
+        toast.success("Setup saved. You can finish the rest later.");
       }
       return response.data.data as Partial<OnboardingStatus>;
     } catch (error) {
@@ -154,7 +154,7 @@ export const StartShopifyOauth = createAsyncThunk<
   { authorize_url: string | null },
   { launch: Record<string, string>; redirectToSetting?: boolean },
   // The HTTP status tells the caller whether the session ran out (401).
-  // A 409 names the other account the store is active in.
+  // A `holder` names the other account the store is active in.
   {
     rejectValue: { status?: number; message?: string; holder?: StoreHolder };
   }
@@ -181,23 +181,28 @@ export const StartShopifyOauth = createAsyncThunk<
         launch,
         ...(redirectToSetting && { redirect_to_setting: true }),
       });
+      const data = response.data.data as {
+        authorize_url: string | null;
+        holder?: StoreHolder | null;
+      };
+      // Active in another account (an answer, not an error): the caller
+      // shows who holds it.
+      if (data?.holder) {
+        return thunkAPI.rejectWithValue({
+          status: response.status,
+          message: response.data?.message,
+          holder: data.holder,
+        });
+      }
       // authorize_url is null when the store is already live on the public
       // app (opened from the Shopify admin): nothing to connect.
-      return response.data.data as { authorize_url: string | null };
+      return { authorize_url: data?.authorize_url ?? null };
     } catch (error) {
       const response = isAxiosError(error) ? error.response : undefined;
       const message = bestErrorMessage(
         errorEnvelope(error),
         "Please try again later.",
       );
-      // Active in another account: the caller shows who holds it.
-      if (response?.status === 409) {
-        return thunkAPI.rejectWithValue({
-          status: 409,
-          message,
-          holder: response.data?.data,
-        });
-      }
       // A 401 signs the user out (axios interceptor); no error toast then.
       if (response?.status !== 401) {
         // A launch that fails its signature or is too old says so in a
@@ -221,27 +226,24 @@ export const CompleteShopifyOauth = createAsyncThunk(
         `${ENDPOINTS.shopifyOauthCallback()}?${search}`,
         { useBackend: true },
       );
-      const data = response.data.data as ShopifyConnectedStore;
-      const failed = Object.keys(data?.webhooks?.failed ?? {});
-      if (failed.length) {
-        toast.warning(
-          response?.data?.message || "Store connected, some webhooks failed",
-          { description: `Not subscribed: ${failed.join(", ")}.` },
-        );
-      } else {
-        toast.success(response?.data?.message || "Shopify store connected");
+      const data = response.data.data as ShopifyConnectedStore & {
+        holder?: StoreHolder;
+      };
+      // Became active in another account while the user was on Shopify
+      // (an answer, not an error): the caller shows who holds it.
+      if (data?.holder) {
+        return thunkAPI.rejectWithValue({
+          message: response.data?.message,
+          holder: data.holder,
+        });
       }
+      // The store is connected either way; a failed webhook is logged on
+      // the backend, not shown to the merchant.
+      toast.success("Shopify store connected");
       return data;
     } catch (error) {
       const response = isAxiosError(error) ? error.response : undefined;
       const data = response?.data;
-      // Active in another account: the caller shows who holds it.
-      if (response?.status === 409) {
-        return thunkAPI.rejectWithValue({
-          message: data?.message,
-          holder: data?.data as StoreHolder,
-        });
-      }
       toast.error("Couldn't finish the Shopify connection", {
         description:
           data?.message || "Shopify didn't complete the handshake. Try again.",

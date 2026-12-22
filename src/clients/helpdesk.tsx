@@ -175,6 +175,7 @@ import {
   formatRelativeDateTime,
   startOfDay,
 } from "@/lib/helpers";
+import { CopilotLauncher } from "@/components/custom/helpdesk/copilot-launcher";
 
 import { AI_CALL_COST_LABEL } from "@/lib/config";
 
@@ -1205,17 +1206,21 @@ function ConversationPanel({
   const authorOf = (message: SupportTicketMessage) => {
     if (message.id < 0) return currentUser.name || "You";
     const member = staff.find((candidate) => candidate.id === message.agent);
-    return member
-      ? `${member.first_name} ${member.last_name}`.trim() || member.email
-      : "Agent";
+    if (member) {
+      return `${member.first_name} ${member.last_name}`.trim() || member.email;
+    }
+    // Support agents have no staff list; the message names its author.
+    const author = message.agent_details;
+    return author?.name?.trim() || author?.email || "Agent";
   };
   // Your own messages carry the accent colour; a teammate's are blue.
   const isMine = (message: SupportTicketMessage) =>
     message.id < 0 ||
     (Boolean(currentUser.email) &&
-      staff
-        .find((candidate) => candidate.id === message.agent)
-        ?.email?.toLowerCase() === currentUser.email?.toLowerCase());
+      (
+        staff.find((candidate) => candidate.id === message.agent)?.email ??
+        message.agent_details?.email
+      )?.toLowerCase() === currentUser.email?.toLowerCase());
   // A phone has room for first names only.
   const shortName = (name: string) => (isPhone ? name.split(" ")[0] : name);
 
@@ -4154,6 +4159,15 @@ export default function HelpDesk() {
           />
         )}
       </div>
+
+      {storeCode && activeSupportTicket ? (
+        <CopilotLauncher
+          storeCode={storeCode}
+          ticketId={activeSupportTicket.id}
+          refreshKey={activeSupportTicket.status}
+          onInsertDraft={setReply}
+        />
+      ) : null}
 
       {storeCode ? (
         <LinkCustomerDialog

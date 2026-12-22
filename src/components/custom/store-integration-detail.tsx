@@ -1,13 +1,19 @@
 "use client";
 
 import {
+  ChooseConnectionGroups,
   ConnectStoreIntegration,
   DisconnectStoreIntegration,
+  FetchConnectionGroups,
   FetchIntegrations,
+  FetchHelpdeskAccounts,
+  FetchHelpdeskGroups,
   FetchIntegrationWebhook,
   FetchStoreIntegrations,
   SetStoreIntegrationEnabled,
   type ConnectedStoreIntegration,
+  type HelpdeskAccount,
+  type HelpdeskGroup,
   type Integration,
   type IntegrationAttribute,
   type IntegrationWebhookSetup,
@@ -67,7 +73,17 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -108,11 +124,32 @@ const REQUIREMENTS: Record<string, string[]> = {
   ],
 };
 
+// Platforms whose account can be shared by several stores of a company, each
+// handling its own groups, with what the platform calls them.
+// TODO: add zendesk ("groups"), gorgias ("teams") and intercom ("teams") once
+// their adapters support sharing an account (see the TODO on each adapter).
+const GROUPS_TERM: Record<string, string> = { freshdesk: "groups" };
+
+const capitalize = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
+
 // Saved attributes worth showing to the merchant, in display order.
 const ACCOUNT_DETAILS = [
   { key: "account_name", label: "Account" },
   { key: "username", label: "Email" },
 ];
+
+// The names of the groups a connection handles; none means only tickets in no group.
+function savedGroups(connection: ConnectedStoreIntegration | undefined) {
+  const saved = connection?.attributes.find((a) => a.key === "groups")?.value;
+  try {
+    return (JSON.parse(saved ?? "[]") as { name: string }[]).map(
+      (group) => group.name,
+    );
+  } catch {
+    return [];
+  }
+}
 
 const howItWorks = (name: string) => [
   {
@@ -164,6 +201,162 @@ function inputTypeFor(type: IntegrationAttribute["type"]): string {
   return "text";
 }
 
+// The groups of an account to tick. A group another store handles is shown but
+// can't be chosen.
+function GroupChoices({
+  groups,
+  chosen,
+  term,
+  onToggle,
+}: {
+  groups: HelpdeskGroup[];
+  chosen: string[];
+  term: string;
+  onToggle: (id: string, checked: boolean) => void;
+}) {
+  if (groups.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        This account has no {term}.
+      </p>
+    );
+  }
+  return (
+    <ul className="flex flex-col gap-2">
+      {groups.map((group) => (
+        <li key={group.id}>
+          <label
+            className={`flex w-fit items-center gap-2 text-sm ${group.used_by ? "cursor-not-allowed" : "cursor-pointer"}`}
+          >
+            <Checkbox
+              className="cursor-[inherit]"
+              checked={chosen.includes(group.id)}
+              disabled={Boolean(group.used_by)}
+              onCheckedChange={(checked) =>
+                onToggle(group.id, checked === true)
+              }
+            />
+            <span>{group.name}</span>
+            {group.used_by && (
+              <span className="text-xs text-muted-foreground">
+                Handled by {group.used_by}
+              </span>
+            )}
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Lets a connected store that has no groups choose them. The
+// tickets it has stay as they are and keep syncing; only the ones created
+// from now on have to be in a chosen group. It can't be changed afterwards.
+function ChooseGroups({
+  connection,
+  storeCode,
+  term,
+}: {
+  connection: ConnectedStoreIntegration;
+  storeCode: string;
+  term: string;
+}) {
+  const dispatch = useAppDispatch();
+  const [open, setOpen] = useState(false);
+  const [groups, setGroups] = useState<HelpdeskGroup[] | null>(null);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const reason = (payload: unknown, fallback: string) =>
+    Object.values(serverFieldErrors(payload))[0] ??
+    (payload as { message?: string } | undefined)?.message ??
+    fallback;
+
+  const onOpenChange = async (next: boolean) => {
+    setOpen(next);
+    if (!next) return;
+    setGroups(null);
+    setChosen([]);
+    setError("");
+    const result = await dispatch(
+      FetchConnectionGroups({ store_code: storeCode, id: connection.id }),
+    );
+    if (FetchConnectionGroups.fulfilled.match(result)) {
+      setGroups(result.payload);
+    } else {
+      setError(reason(result.payload, `Couldn't load the ${term}.`));
+    }
+  };
+
+  const save = async () => {
+    setSaving(true);
+    setError("");
+    const result = await dispatch(
+      ChooseConnectionGroups({
+        store_code: storeCode,
+        id: connection.id,
+        group_ids: chosen,
+      }),
+    );
+    setSaving(false);
+    if (ChooseConnectionGroups.fulfilled.match(result)) {
+      setOpen(false);
+      dispatch(FetchStoreIntegrations(storeCode));
+    } else {
+      setError(reason(result.payload, `Couldn't save the ${term}.`));
+    }
+  };
+
+  return (
+    <>
+      <Button variant="outline" onClick={() => onOpenChange(true)}>
+        Choose {term}
+      </Button>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Choose {term} for this store</DialogTitle>
+            <DialogDescription>
+              From now on, only new tickets in these {term} are added to this
+              store. Tickets it already has stay as they are and keep syncing.
+              Once chosen, the {term} can&apos;t be changed.
+            </DialogDescription>
+          </DialogHeader>
+
+          {groups ? (
+            <GroupChoices
+              groups={groups}
+              chosen={chosen}
+              term={term}
+              onToggle={(id, checked) =>
+                setChosen((current) =>
+                  checked
+                    ? [...current, id]
+                    : current.filter((item) => item !== id),
+                )
+              }
+            />
+          ) : (
+            !error && <LoadingState label={`Loading ${term}…`} />
+          )}
+          {error && <p className="text-sm text-destructive">{error}</p>}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button disabled={saving || chosen.length === 0} onClick={save}>
+              {saving && <Spinner data-icon="inline-start" />}
+              Save {term}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 function ConnectCard({
   integration,
   storeCode,
@@ -183,12 +376,78 @@ function ConnectCard({
     (a, b) => (a.order ?? 0) - (b.order ?? 0),
   );
 
+  // A platform with groups connects in two steps: the credentials, which are
+  // verified by looking the account's groups up, then the groups the store
+  // handles. `groups` is null on the first step.
+  const groupsTerm = GROUPS_TERM[integrationSlug(integration)];
+  const [groups, setGroups] = useState<HelpdeskGroup[] | null>(null);
+  // The store that already handles the tickets in no group, if one does.
+  const [ungroupedBy, setUngroupedBy] = useState<string | null>(null);
+  const [chosenGroups, setChosenGroups] = useState<string[]>([]);
+  const [loadingGroups, setLoadingGroups] = useState(false);
+
+  // Other stores of the company may already use an account on this helpdesk.
+  // One of them can be used again without typing its details: the server
+  // reads them from that store's connection. `usedAccount` is that
+  // connection, or null for typing the details of another account.
+  const [accounts, setAccounts] = useState<HelpdeskAccount[]>([]);
+  const [usedAccount, setUsedAccount] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!groupsTerm) return;
+    let stale = false;
+    dispatch(
+      FetchHelpdeskAccounts({
+        store_code: storeCode,
+        integration: integration.id,
+      }),
+    ).then((result) => {
+      if (stale || !FetchHelpdeskAccounts.fulfilled.match(result)) return;
+      setAccounts(result.payload);
+      setUsedAccount(result.payload[0]?.id ?? null);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [dispatch, groupsTerm, storeCode, integration.id]);
+
+  const toAttribute = (values: IntegrationFormValues) =>
+    usedAccount === null
+      ? attributes.map((attr) => ({
+          key: attr.code,
+          value: values[attr.code]?.trim() ?? "",
+        }))
+      : [];
+
+  const backToCredentials = () => {
+    setGroups(null);
+    setUngroupedBy(null);
+    setChosenGroups([]);
+    formik.setStatus(undefined);
+  };
+
+  // Credentials are only ever wrong according to the server, so its verdict
+  // has to land on the field it rejected. What names no field (the helpdesk
+  // can't be reached) is shown over the button instead.
+  const showServerError = (payload: unknown, fallback: string) => {
+    applyServerFieldErrors(formik, payload);
+    const named = serverFieldErrors(payload);
+    formik.setStatus(
+      attributes.some((a) => named[a.code])
+        ? undefined
+        : (named.integration ??
+            (payload as { message?: string } | undefined)?.message ??
+            fallback),
+    );
+  };
+
   const formik = useFormik<IntegrationFormValues>({
     initialValues: Object.fromEntries(attributes.map((a) => [a.code, ""])),
     // So the button is off from the start, while the fields are still empty.
     validateOnMount: true,
     validate: (values) => {
       const errors: Record<string, string> = {};
+      if (usedAccount !== null) return errors;
       for (const attr of attributes) {
         if (attr.is_required && !values[attr.code]?.trim()) {
           errors[attr.code] = `${attr.display_name} is required`;
@@ -197,16 +456,17 @@ function ConnectCard({
       return errors;
     },
     onSubmit: async (values) => {
-      const attribute = attributes.map((attr) => ({
-        key: attr.code,
-        value: values[attr.code]?.trim() ?? "",
-      }));
-
+      if (groupsTerm && groups === null) {
+        await loadGroups(values);
+        return;
+      }
       const result = await dispatch(
         ConnectStoreIntegration({
           store_code: storeCode,
           integration: integration.id,
-          attribute,
+          attribute: toAttribute(values),
+          group_ids: chosenGroups,
+          use_account_of: usedAccount ?? undefined,
         }),
       );
 
@@ -214,17 +474,12 @@ function ConnectCard({
         dispatch(FetchStoreIntegrations(storeCode));
         return;
       }
-      // Credentials are only ever wrong according to the server, so its
-      // verdict has to land on the field it rejected. What names no field
-      // (the helpdesk can't be reached) is shown over the button instead.
-      applyServerFieldErrors(formik, result.payload);
-      const named = serverFieldErrors(result.payload);
-      const general = attributes.some((a) => named[a.code])
-        ? undefined
-        : (named.integration ??
-          (result.payload as { message?: string } | undefined)?.message ??
-          `Couldn't connect ${integration.name}. Please try again.`);
-      formik.setStatus(general);
+      // The credentials were fine a step ago, so the groups step shows the
+      // reason as it is; on the one step it lands on the field.
+      showServerError(
+        result.payload,
+        `Couldn't connect ${integration.name}. Please try again.`,
+      );
     },
   });
 
@@ -232,6 +487,43 @@ function ConnectCard({
     formik.setStatus(undefined);
     formik.handleChange(event);
   };
+
+  // Verifies the credentials by asking the account for its groups.
+  const loadGroups = async (values: IntegrationFormValues) => {
+    setLoadingGroups(true);
+    const result = await dispatch(
+      FetchHelpdeskGroups({
+        store_code: storeCode,
+        integration: integration.id,
+        attribute: toAttribute(values),
+        use_account_of: usedAccount ?? undefined,
+      }),
+    );
+    setLoadingGroups(false);
+
+    if (FetchHelpdeskGroups.fulfilled.match(result)) {
+      setGroups(result.payload.groups);
+      setUngroupedBy(result.payload.ungrouped_used_by);
+      return;
+    }
+    showServerError(
+      result.payload,
+      `Couldn't check your ${integration.name} details. Please try again.`,
+    );
+  };
+
+  // Stores share an account without overlapping: each group goes to one store,
+  // and the tickets in no group to one store too. So a store may skip its
+  // groups only while no other store has.
+  const groupsRequired = ungroupedBy !== null;
+  // Required, yet every group is taken: one has to be made on the helpdesk.
+  const noFreeGroup =
+    groupsRequired && Boolean(groups?.every((group) => group.used_by));
+
+  const toggleGroup = (id: string, checked: boolean) =>
+    setChosenGroups((current) =>
+      checked ? [...current, id] : current.filter((item) => item !== id),
+    );
 
   return (
     <Card>
@@ -243,7 +535,51 @@ function ConnectCard({
       </CardHeader>
       <CardContent>
         <form onSubmit={formik.handleSubmit} className="flex flex-col gap-5">
-          {integration.steps_for_creds && (
+          {!groups && accounts.length > 0 && (
+            <RadioGroup
+              value={usedAccount === null ? "new" : String(usedAccount)}
+              onValueChange={(value) => {
+                formik.setStatus(undefined);
+                setUsedAccount(value === "new" ? null : Number(value));
+              }}
+              className="flex flex-col gap-2"
+            >
+              {accounts.map((account) => (
+                <label
+                  key={account.id}
+                  className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${usedAccount === account.id ? "border-primary bg-primary/5" : ""}`}
+                >
+                  <RadioGroupItem
+                    value={String(account.id)}
+                    className="mt-0.5"
+                  />
+                  <span className="flex flex-col gap-0.5 text-sm">
+                    <span className="font-medium">
+                      Use the same account as {account.stores.join(", ")}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {account.account}. No need to enter the details again.
+                    </span>
+                  </span>
+                </label>
+              ))}
+              <label
+                className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${usedAccount === null ? "border-primary bg-primary/5" : ""}`}
+              >
+                <RadioGroupItem value="new" className="mt-0.5" />
+                <span className="flex flex-col gap-0.5 text-sm">
+                  <span className="font-medium">
+                    Use a different {integration.name} account
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    Enter the details of that account.
+                  </span>
+                </span>
+              </label>
+            </RadioGroup>
+          )}
+
+          {!groups && usedAccount === null && integration.steps_for_creds && (
             <div className="rounded-lg bg-primary/5 p-3 text-sm">
               <div
                 className="editor-container__editor flex flex-col gap-2"
@@ -254,64 +590,95 @@ function ConnectCard({
             </div>
           )}
 
-          {attributes.map((attribute) => {
-            const error =
-              formik.touched[attribute.code] && formik.errors[attribute.code];
+          {!groups &&
+            usedAccount === null &&
+            attributes.map((attribute) => {
+              const error =
+                formik.touched[attribute.code] && formik.errors[attribute.code];
 
-            return (
-              <Field key={attribute.code} className="w-full gap-1.5">
-                <FieldLabel htmlFor={attribute.code}>
-                  {attribute.display_name}
-                </FieldLabel>
+              return (
+                <Field key={attribute.code} className="w-full gap-1.5">
+                  <FieldLabel htmlFor={attribute.code}>
+                    {attribute.display_name}
+                  </FieldLabel>
 
-                {attribute.type === "select" ? (
-                  <Select
-                    value={formik.values[attribute.code] ?? ""}
-                    onValueChange={(value) => {
-                      formik.setStatus(undefined);
-                      formik.setFieldValue(attribute.code, value);
-                      formik.setFieldTouched(attribute.code, true, false);
-                    }}
-                  >
-                    <SelectTrigger
-                      id={attribute.code}
-                      className="w-full"
-                      aria-invalid={Boolean(error)}
+                  {attribute.type === "select" ? (
+                    <Select
+                      value={formik.values[attribute.code] ?? ""}
+                      onValueChange={(value) => {
+                        formik.setStatus(undefined);
+                        formik.setFieldValue(attribute.code, value);
+                        formik.setFieldTouched(attribute.code, true, false);
+                      }}
                     >
-                      <SelectValue placeholder={attribute.display_name} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(attribute.options ?? []).map((option) => (
-                        <SelectItem key={option} value={option}>
-                          {option}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <Input
-                    id={attribute.code}
-                    name={attribute.code}
-                    type={inputTypeFor(attribute.type)}
-                    placeholder={
-                      attribute.placeholder ?? attribute.display_name
-                    }
-                    autoComplete="off"
-                    aria-invalid={Boolean(error)}
-                    value={formik.values[attribute.code] ?? ""}
-                    onChange={onChange}
-                    onBlur={formik.handleBlur}
-                  />
-                )}
+                      <SelectTrigger
+                        id={attribute.code}
+                        className="w-full"
+                        aria-invalid={Boolean(error)}
+                      >
+                        <SelectValue placeholder={attribute.display_name} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(attribute.options ?? []).map((option) => (
+                          <SelectItem key={option} value={option}>
+                            {option}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Input
+                      id={attribute.code}
+                      name={attribute.code}
+                      type={inputTypeFor(attribute.type)}
+                      placeholder={
+                        attribute.placeholder ?? attribute.display_name
+                      }
+                      autoComplete="off"
+                      aria-invalid={Boolean(error)}
+                      value={formik.values[attribute.code] ?? ""}
+                      onChange={onChange}
+                      onBlur={formik.handleBlur}
+                    />
+                  )}
 
-                {error && (
-                  <p className="text-xs text-destructive">
-                    {formik.errors[attribute.code]}
+                  {error && (
+                    <p className="text-xs text-destructive">
+                      {formik.errors[attribute.code]}
+                    </p>
+                  )}
+                </Field>
+              );
+            })}
+
+          {groups && groupsTerm && (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-sm font-medium">
+                  {capitalize(groupsTerm)}{" "}
+                  <span className="font-normal text-muted-foreground">
+                    ({groupsRequired ? "required" : "optional"})
+                  </span>
+                </span>
+                <p className="text-xs text-muted-foreground">
+                  {groupsRequired
+                    ? `${ungroupedBy} already receives the tickets of this ${integration.name} account that are in no group, so this store must handle some ${groupsTerm}. Each one can be handled by one store only.`
+                    : `Choose the ${groupsTerm} this store handles. Each one can be handled by one store only. Leave it empty to receive only the tickets that are in no group.`}
+                </p>
+                {noFreeGroup && (
+                  <p className="text-xs font-medium text-destructive">
+                    {`Every ${groupsTerm.replace(/s$/, "")} is handled by another store. Create one for this store in ${integration.name}, then go back and continue again.`}
                   </p>
                 )}
-              </Field>
-            );
-          })}
+              </div>
+              <GroupChoices
+                groups={groups}
+                chosen={chosenGroups}
+                term={groupsTerm}
+                onToggle={toggleGroup}
+              />
+            </div>
+          )}
 
           {formik.status && (
             <p
@@ -327,15 +694,36 @@ function ConnectCard({
               <IconLock className="size-3.5" />
               Your keys are stored encrypted.
             </span>
-            <Button
-              type="submit"
-              disabled={ConnectStoreIntegrationIsLoading || !formik.isValid}
-            >
-              {ConnectStoreIntegrationIsLoading && (
-                <Spinner data-icon="inline-start" />
+            <div className="flex items-center gap-2">
+              {groups && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={ConnectStoreIntegrationIsLoading}
+                  onClick={backToCredentials}
+                >
+                  Back
+                </Button>
               )}
-              Connect {integration.name}
-            </Button>
+              <Button
+                type="submit"
+                disabled={
+                  ConnectStoreIntegrationIsLoading ||
+                  loadingGroups ||
+                  (usedAccount === null && !formik.isValid) ||
+                  (Boolean(groups) &&
+                    groupsRequired &&
+                    chosenGroups.length === 0)
+                }
+              >
+                {(ConnectStoreIntegrationIsLoading || loadingGroups) && (
+                  <Spinner data-icon="inline-start" />
+                )}
+                {groupsTerm && !groups
+                  ? "Continue"
+                  : `Connect ${integration.name}`}
+              </Button>
+            </div>
           </div>
         </form>
       </CardContent>
@@ -785,12 +1173,22 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
   const storeName =
     stores.find((store) => store.code === storeCode)?.name ?? storeCode;
   const requirements = REQUIREMENTS[slug] ?? [];
+  const groupsTerm = GROUPS_TERM[slug];
+  const handledGroups = savedGroups(connection);
   const details = [
     { label: "Store", value: storeName },
     ...ACCOUNT_DETAILS.flatMap(({ key, label }) => {
       const value = connection?.attributes.find((a) => a.key === key)?.value;
       return value ? [{ label, value }] : [];
     }),
+    ...(groupsTerm
+      ? [
+          {
+            label: capitalize(groupsTerm),
+            value: handledGroups.join(", ") || "Tickets in no group",
+          },
+        ]
+      : []),
   ];
 
   const webhookCard = connection && (
@@ -880,6 +1278,14 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
                     </div>
                   ))}
                 </dl>
+                {groupsTerm && handledGroups.length === 0 && (
+                  <ChooseGroups
+                    key={connection.id}
+                    connection={connection}
+                    storeCode={storeCode}
+                    term={groupsTerm}
+                  />
+                )}
                 <DisconnectButton
                   integration={integration}
                   connection={connection}
