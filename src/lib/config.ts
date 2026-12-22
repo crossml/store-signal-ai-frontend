@@ -947,7 +947,7 @@ export const STORE_PLATFORMS = [
     label: "Shopify",
     icon: "/shopify.svg",
     description:
-      "Install the StoreSignal app on your Shopify store. You'll come back here when it's done.",
+      "Install the StoreSignal app on your Shopify store. Shopify will ask you to pick a store, then bring you back here.",
     comingSoon: false,
   },
   {
