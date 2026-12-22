@@ -1269,4 +1269,6 @@ export const DEFAULT_WELCOME = "What are you shopping for today?";
 export const DEFAULT_GREETING = "Hi there! How can I help you today?";
 
 /** What one billed AI call takes from the store's AI balance. */
-export const AI_CALL_COST_LABEL = "$ 0.10";
+export const AI_CALL_COST_LABEL = "$0.10";
+/** Grey, not red: the price is information, not a warning. */
+export const AI_CALL_COST_CLASS = "text-muted-foreground tabular-nums";
