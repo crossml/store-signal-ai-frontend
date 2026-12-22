@@ -332,28 +332,37 @@ export default function SettingsStore() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="break-words">
-              Deactivate {deactivateTarget?.name}?
-            </AlertDialogTitle>
+            <AlertDialogTitle>Deactivate Store</AlertDialogTitle>
             {deactivateShopify ? (
               <AlertDialogDescription asChild>
-                <div className="flex flex-col gap-2">
-                  <p className="font-medium text-foreground">
-                    When you uninstall StoreSignal on Shopify:
+                <div className="flex flex-col gap-3">
+                  <p className="break-words">
+                    Are you sure you want to deactivate{" "}
+                    <span className="font-medium text-foreground">
+                      {deactivateTarget?.name}
+                    </span>
+                    ?
                   </p>
-                  <ul className="flex list-disc flex-col gap-1 pl-5">
-                    <li>The chat goes offline on your store.</li>
-                    <li>Orders and products stop syncing from Shopify.</li>
-                    <li>Your plan won&apos;t renew. Your data is kept.</li>
-                  </ul>
+                  <div className="flex flex-col gap-2">
+                    <p className="font-medium text-foreground">
+                      When you uninstall StoreSignal on Shopify:
+                    </p>
+                    <ul className="flex list-disc flex-col gap-1 pl-5">
+                      <li>The chat goes offline on your store.</li>
+                      <li>Orders and products stop syncing from Shopify.</li>
+                      <li>Your plan won&apos;t renew. Your data is kept.</li>
+                    </ul>
+                  </div>
                 </div>
               </AlertDialogDescription>
             ) : (
-              <AlertDialogDescription>
-                Its chat turns off and the plan won&apos;t renew, but you keep
-                the plan until the end of the period you paid for. Its data
-                stays here as view only, and you can activate it again at any
-                time.
+              <AlertDialogDescription className="break-words">
+                Are you sure you want to deactivate{" "}
+                <span className="font-medium text-foreground">
+                  {deactivateTarget?.name}
+                </span>
+                ? Its chat turns off and the plan won&apos;t renew. Its data is
+                kept.
               </AlertDialogDescription>
             )}
           </AlertDialogHeader>
