@@ -244,6 +244,8 @@ export type CheckoutRequest = {
   top_up_pack?: number;
   /** Free-text top-up amount (in the active currency); credits derive from it. */
   amount?: number;
+  /** In the free trial, its own plan starts when the trial ends, not today. */
+  keep?: boolean;
 };
 
 /** The options Razorpay Checkout opens with, from the backend. */

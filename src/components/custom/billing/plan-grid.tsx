@@ -162,11 +162,7 @@ export default function PlanGrid({
           // Only its action button changes.
           const enterprise = plan.code === ENTERPRISE_PLAN_CODE;
           const contactSales = enterprise || choice.action === "contact";
-          // In onboarding the plan in force that stops renewing is chosen
-          // again here (Billing keeps it from the current plan card).
-          const renewHere = onboarding && choice.action === "renew";
           const primary =
-            renewHere ||
             choice.action === "upgrade" ||
             choice.action === "subscribe" ||
             choice.action === "switch" ||
@@ -175,7 +171,7 @@ export default function PlanGrid({
           // clicked; a plan that stops renewing is kept from the plan card.
           const locked =
             choice.action === "current" ||
-            (choice.action === "renew" && !renewHere) ||
+            choice.action === "renew" ||
             choice.action === "unavailable";
           const popular = plan.code === POPULAR_PLAN_CODE && !onPaidPlan;
           const filled = onPaidPlan ? primary : popular && primary;
