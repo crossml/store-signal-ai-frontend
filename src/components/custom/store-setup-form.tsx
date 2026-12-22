@@ -143,7 +143,11 @@ export function StoreSetupForm({
                       <Badge variant="secondary">Coming Soon</Badge>
                     )}
                   </FieldTitle>
-                  <FieldDescription>{option.description}</FieldDescription>
+                  {/* Fill the line: the field's default balances the lines,
+                      which breaks early and leaves the right side empty. */}
+                  <FieldDescription className="text-pretty!">
+                    {option.description}
+                  </FieldDescription>
                 </FieldContent>
               </Field>
             </FieldLabel>

@@ -71,7 +71,7 @@ export const UpdateOnboardingStep = createAsyncThunk(
       if (onboardingStep === "completed") {
         toast.success("You're all set");
       } else if (onboardingStep === "skipped") {
-        toast.success("Setup finished — you can finish the rest later");
+        toast.success("Setup saved. You can finish the rest later.");
       }
       return response.data.data as Partial<OnboardingStatus>;
     } catch (error) {
