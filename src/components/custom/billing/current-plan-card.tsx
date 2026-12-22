@@ -191,9 +191,14 @@ export function CurrentPlanCard({
           ? formatDate(overview.paid_until)
           : "—";
   // A plan that renews, or a change that can still be undone, can be cancelled.
-  const canCancel = Boolean(
-    (autoRenew && !autoRenew.cancel_at_cycle_end) || scheduled?.can_cancel,
-  );
+  // A deactivated store (app uninstalled) is read only: its banner says
+  // how to activate it, and no plan action works until then.
+  const actionsOff = busy || !overview.payments_enabled || deactivated;
+  const canCancel =
+    !deactivated &&
+    Boolean(
+      (autoRenew && !autoRenew.cancel_at_cycle_end) || scheduled?.can_cancel,
+    );
 
   return (
     <Card className="desktop:col-span-2">
@@ -283,28 +288,28 @@ export function CurrentPlanCard({
         )}
         {/* Free trial: the owner can start the plan today, or keep it
             from the trial's end once nothing follows the trial. */}
-        {trial && onActivate && (
+        {trial && onActivate && !deactivated && (
           <Notice tone="info" icon={IconSparkles}>
             <span>
               {trialRenews
                 ? `${planLabel} starts when the trial ends. Activate it now to pay today and get its full balance.`
-                : `${planLabel} won't start after the trial. Keep it, or activate it now to pay today.`}
+                : `${planLabel} won't start after the trial. Start it when the trial ends, or activate it now to pay today.`}
             </span>
             {!trialRenews && onKeepTrial && (
               <Button
                 variant="link"
                 size="sm"
                 className="h-auto p-0 text-inherit underline"
-                disabled={busy || !overview.payments_enabled}
+                disabled={actionsOff}
                 onClick={onKeepTrial}
               >
-                Keep {credits.plan?.name}
+                Start After Trial
               </Button>
             )}
             <Button
               size="sm"
               className="-my-1 h-7"
-              disabled={busy || !overview.payments_enabled}
+              disabled={actionsOff}
               onClick={onActivate}
             >
               Activate Now
@@ -355,7 +360,7 @@ export function CurrentPlanCard({
                   variant="link"
                   size="sm"
                   className="h-auto p-0 text-inherit underline"
-                  disabled={busy || !overview.payments_enabled}
+                  disabled={actionsOff}
                   onClick={onKeepPlan}
                 >
                   Keep {credits.plan?.name}
@@ -375,7 +380,7 @@ export function CurrentPlanCard({
               variant="link"
               size="sm"
               className="h-auto p-0 text-inherit underline"
-              disabled={busy || !overview.payments_enabled}
+              disabled={actionsOff}
               onClick={onKeepPlan}
             >
               Keep {credits.plan?.name}
@@ -397,7 +402,7 @@ export function CurrentPlanCard({
                 variant="link"
                 size="sm"
                 className="h-auto p-0 text-inherit underline"
-                disabled={busy || !overview.payments_enabled}
+                disabled={actionsOff}
                 onClick={onKeepPlan}
               >
                 Keep {credits.plan?.name}

@@ -14,6 +14,8 @@ type GetStoresArgs = {
   searchvalue?: string;
   page?: number;
   limit?: number;
+  /** Refresh in the background: the page stays up while it loads. */
+  silent?: boolean;
 };
 
 export type Store = {
@@ -254,7 +256,8 @@ const StoresSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(GetStores.pending, (state) => {
+      .addCase(GetStores.pending, (state, action) => {
+        if (action.meta.arg?.silent) return;
         state.GetStoresState.GetStoresIsLoading = true;
         state.GetStoresState.GetStoresIsSuccess = false;
         state.GetStoresState.GetStoresIsError = null;

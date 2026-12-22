@@ -143,6 +143,13 @@ export default function Billing({
     dispatch(fetchTopUpPacks());
   }, [dispatch, refresh]);
 
+  // Back on this tab (a plan approved, or the app uninstalled, in Shopify):
+  // the billing again.
+  useEffect(() => {
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [refresh]);
+
   // Onboarding: the store connected a moment ago may not be in the store
   // list yet; loading it lets the store switcher pick it.
   useEffect(() => {
@@ -244,7 +251,9 @@ export default function Billing({
   // Yearly is shown first (user, 2026-12-10); the owner can switch tabs.
   const cycle: Cycle = pickedCycle ?? "yearly";
 
-  const enabled = Boolean(overview?.payments_enabled);
+  // A deactivated store (app uninstalled) is read only: the banner above
+  // says how to activate it, so its plan can't be changed meanwhile.
+  const enabled = Boolean(overview?.payments_enabled) && !deactivated;
   // Billed through Shopify: dialogs name Shopify, never Razorpay.
   const onShopify = overview?.provider === "shopify";
   const onPaidPlan = Boolean(credits?.plan && !credits.is_free);
