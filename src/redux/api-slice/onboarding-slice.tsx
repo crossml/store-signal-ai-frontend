@@ -16,6 +16,8 @@ export type ShopifyConnectedStore = {
     /** topic → reason. The store is connected even when this is non-empty. */
     failed: Record<string, string>;
   };
+  /** Shopify's page to approve the store's plan again after a reinstall, else "". */
+  plan_approval_url: string;
 };
 
 export type OnboardingStatus = {

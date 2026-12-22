@@ -132,11 +132,19 @@ export function ShopifyInstallNotice({
 
     const work =
       kind === "return"
-        ? finishShopifyInstall(query.toString()).then((answer) =>
-            answer.ok
-              ? outcomeNotice(answer.outcome)
-              : failed(kind, answer.message),
-          )
+        ? finishShopifyInstall(query.toString()).then((answer) => {
+            if (!answer.ok) return failed(kind, answer.message);
+            // A reinstall: Shopify asks the owner to approve the store's
+            // plan again, then sends them back to log in.
+            if (
+              answer.outcome.result === "reconnected" &&
+              answer.outcome.plan_approval_url
+            ) {
+              window.location.assign(answer.outcome.plan_approval_url);
+              return null;
+            }
+            return outcomeNotice(answer.outcome);
+          })
         : startShopifyInstall(Object.fromEntries(query)).then((answer) => {
             if (!answer.ok) return failed(kind, answer.message);
             if (answer.authorizeUrl) {
