@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import {
+  IconArrowBackUp,
   IconArrowsDiagonal,
+  IconTruckDelivery,
   IconChevronRight,
   IconClick,
   IconDeviceFloppy,
@@ -35,7 +37,6 @@ import type {
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import {
   FetchWidgetCustomization,
-  UpdateHomePageEnabled,
   UpdateWidgetCustomization,
   type WidgetCustomizationDataResponse,
 } from "@/redux/api-slice/customization-slice";
@@ -48,8 +49,14 @@ type PreviewProps = {
   accent: string;
   welcomeMessage: string;
   actions: { name: string; message?: string }[];
-  links: { label: string }[];
+  links: { label: string; url: string }[];
 };
+
+function getActionIcon(name: string) {
+  if (/track/i.test(name)) return IconTruckDelivery;
+  if (/return/i.test(name)) return IconArrowBackUp;
+  return IconUserCircle;
+}
 
 function HomePagePreview({
   storeName,
@@ -107,7 +114,10 @@ function HomePagePreview({
                         className="flex size-9 shrink-0 items-center justify-center rounded-lg"
                         style={{ color: primary, backgroundColor: tint }}
                       >
-                        <IconUserCircle className="size-[18px]" />
+                        {(() => {
+                          const ActionIcon = getActionIcon(action.name);
+                          return <ActionIcon className="size-[18px]" />;
+                        })()}
                       </span>
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate text-[13px] font-semibold">
@@ -127,17 +137,26 @@ function HomePagePreview({
 
               {links.length > 0 && (
                 <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200">
-                  {links.map((link, index) => (
-                    <div
-                      key={index}
-                      className="flex items-center gap-3 px-3 py-2.5 text-[13px]"
-                    >
-                      <span className="min-w-0 flex-1 truncate">
-                        {link.label}
-                      </span>
-                      <IconExternalLink className="size-3.5 shrink-0 text-slate-400" />
-                    </div>
-                  ))}
+                  {links.map((link, index) => {
+                    const href = /^https?:\/\//i.test(link.url.trim())
+                      ? link.url.trim()
+                      : undefined;
+
+                    return (
+                      <a
+                        key={index}
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-3 px-3 py-2.5 text-[13px] hover:bg-slate-50"
+                      >
+                        <span className="min-w-0 flex-1 truncate">
+                          {link.label}
+                        </span>
+                        <IconExternalLink className="size-3.5 shrink-0 text-slate-400" />
+                      </a>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -215,7 +234,13 @@ function BlockRow({
         {control}
       </div>
       {/* Stays mounted so unsaved input and error state aren't lost */}
-      <div className={open ? "border-t border-border p-3" : "hidden"}>
+      <div
+        className={
+          open
+            ? "border-t border-border p-3 [&>div>div:first-child]:hidden"
+            : "hidden"
+        }
+      >
         {children}
       </div>
     </div>
@@ -418,27 +443,6 @@ export default function HomePageBuilder() {
 
     setSaving(true);
 
-    let allSucceeded = true;
-
-    if (enabled !== savedEnabled) {
-      const result = await dispatch(
-        UpdateHomePageEnabled({
-          storeId,
-          enabled,
-        }),
-      );
-
-      if (UpdateHomePageEnabled.fulfilled.match(result)) {
-        const data = result.payload as WidgetCustomizationDataResponse;
-        const value = data?.is_home_page_enabled ?? enabled;
-
-        setEnabled(value);
-        setSavedEnabled(value);
-      } else {
-        allSucceeded = false;
-      }
-    }
-
     const actionsChanged =
       JSON.stringify(actionButtons) !== JSON.stringify(savedActionButtons);
     const linksChanged =
@@ -449,6 +453,7 @@ export default function HomePageBuilder() {
     const linksToggleChanged = quickLinksEnabled !== savedQuickLinksEnabled;
 
     if (
+      enabled !== savedEnabled ||
       welcomeMessage !== savedWelcomeMessage ||
       actionsChanged ||
       linksChanged ||
@@ -460,6 +465,9 @@ export default function HomePageBuilder() {
           storeId,
           payload: {
             store: storeId,
+            ...(enabled !== savedEnabled
+              ? { is_home_page_enabled: enabled }
+              : {}),
             ...(actionsToggleChanged
               ? { is_quick_actions_enabled: quickActionsEnabled }
               : {}),
@@ -487,6 +495,9 @@ export default function HomePageBuilder() {
 
       if (UpdateWidgetCustomization.fulfilled.match(result)) {
         const data = result.payload as WidgetCustomizationDataResponse;
+        const homeEnabled = data?.is_home_page_enabled ?? enabled;
+        setEnabled(homeEnabled);
+        setSavedEnabled(homeEnabled);
         const value = data?.welcome_message || welcomeMessage;
 
         setWelcomeMessage(value);
@@ -527,13 +538,7 @@ export default function HomePageBuilder() {
           setSavedQuickLinks(links);
         }
         setLinkErrors([]);
-      } else {
-        allSucceeded = false;
       }
-    }
-
-    if (allSucceeded) {
-      toast.success("Homepage settings saved successfully.");
     }
 
     setSaving(false);
@@ -594,7 +599,7 @@ export default function HomePageBuilder() {
                     open={openBlock === "welcome"}
                     onToggle={() => toggleBlock("welcome")}
                   >
-                    <div className="flex flex-col gap-2">
+                    <>
                       <Input
                         id="homepage-welcome-message"
                         aria-label="Welcome header"
@@ -606,10 +611,10 @@ export default function HomePageBuilder() {
                         maxLength={WELCOME_LIMIT}
                         disabled={saving}
                       />
-                      <Typography variant="muted" className="text-xs">
+                      <Typography variant="muted" className="mt-2 text-xs">
                         {welcomeMessage.length}/{WELCOME_LIMIT} characters
                       </Typography>
-                    </div>
+                    </>
                   </BlockRow>
 
                   <BlockRow
@@ -620,7 +625,7 @@ export default function HomePageBuilder() {
                         {actionButtons.length} added
                       </span>
                     }
-                    description="Buttons shoppers tap instead of typing"
+                    description="Tap-to-send buttons shown in the chat. Remove one with its ×, or add new ones below."
                     control={
                       <Switch
                         checked={quickActionsEnabled}
@@ -648,7 +653,7 @@ export default function HomePageBuilder() {
                         {quickLinks.length} added
                       </span>
                     }
-                    description="Up to 9 links to pages on your store"
+                    description="Links shown inside the chat. Order follows priority (1–9); inactive links are hidden."
                     control={
                       <Switch
                         checked={quickLinksEnabled}

@@ -383,13 +383,13 @@ export const NAV_AREAS = {
       //   icon: IconBan,
       // },
       {
-        href: "/brand-voice/ai-disclaimer",
-        title: "AI Disclaimer",
+        href: "/brand-voice/customisation",
+        title: "Widget Customisation",
         description:
-          "Manage the transparency notice shown to shoppers when they interact with your AI assistant.",
+          "Colors, logo, messages, and quick links for the chat widget.",
         pageDescription:
-          "Manage the notice that lets shoppers know they're interacting with an AI assistant.",
-        icon: IconShield,
+          "How the chat widget looks on your storefront — colors, branding, messages, and quick links.",
+        icon: IconImageGeneration,
       },
       {
         href: "/brand-voice/home-page-builder",
@@ -401,13 +401,13 @@ export const NAV_AREAS = {
         icon: IconHome,
       },
       {
-        href: "/brand-voice/customisation",
-        title: "Widget Customisation",
+        href: "/brand-voice/ai-disclaimer",
+        title: "AI Disclaimer",
         description:
-          "Colors, logo, messages, and quick links for the chat widget.",
+          "Manage the transparency notice shown to shoppers when they interact with your AI assistant.",
         pageDescription:
-          "How the chat widget looks on your storefront — colors, branding, messages, and quick links.",
-        icon: IconImageGeneration,
+          "Manage the notice that lets shoppers know they're interacting with an AI assistant.",
+        icon: IconShield,
       },
     ],
   },

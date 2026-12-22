@@ -142,9 +142,10 @@ export const UpdateWidgetCustomization = createAsyncThunk(
     thunkAPI,
   ) => {
     try {
-      const response = await axiosInstance.put(
+      const response = await axiosInstance.patch(
         `${ENDPOINTS.widgetCustomization(storeId)}`,
         payload,
+        { useBackend: true },
       );
       const data = response.data.data;
 
@@ -162,38 +163,6 @@ export const UpdateWidgetCustomization = createAsyncThunk(
 
       return thunkAPI.rejectWithValue(
         data || "Couldn't update widget customization.",
-      );
-    }
-  },
-);
-
-export const UpdateHomePageEnabled = createAsyncThunk(
-  "customization/updateHomePageEnabled",
-  async (
-    { storeId, enabled }: { storeId: number; enabled: boolean },
-    thunkAPI,
-  ) => {
-    try {
-      const response = await axiosInstance.patch(
-        `${ENDPOINTS.widgetCustomization(storeId)}`,
-        {
-          store: storeId,
-          is_home_page_enabled: enabled,
-        },
-        { useBackend: true },
-      );
-
-      return response.data.data;
-    } catch (error) {
-      const response = isAxiosError(error) ? error.response : undefined;
-      const data = response?.data;
-
-      toast.error("Couldn't update homepage settings.", {
-        description: data?.message || "Please try again later.",
-      });
-
-      return thunkAPI.rejectWithValue(
-        data || "Couldn't update homepage settings.",
       );
     }
   },
