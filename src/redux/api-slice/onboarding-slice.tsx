@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { bestErrorMessage, errorEnvelope } from "@/lib/api-errors";
 import { ENDPOINTS } from "@/lib/config";
+import type { StoreHolder } from "@/redux/api-slice/stores-slice";
 import { axiosInstance } from "../axios-config";
 
 export type ShopifyConnectedStore = {
@@ -153,7 +154,10 @@ export const StartShopifyOauth = createAsyncThunk<
   { authorize_url: string | null },
   { launch: Record<string, string>; redirectToSetting?: boolean },
   // The HTTP status tells the caller whether the session ran out (401).
-  { rejectValue: { status?: number; message?: string } }
+  // A `holder` names the other account the store is active in.
+  {
+    rejectValue: { status?: number; message?: string; holder?: StoreHolder };
+  }
 >(
   "StartShopifyOauth",
   async (
@@ -177,9 +181,22 @@ export const StartShopifyOauth = createAsyncThunk<
         launch,
         ...(redirectToSetting && { redirect_to_setting: true }),
       });
+      const data = response.data.data as {
+        authorize_url: string | null;
+        holder?: StoreHolder | null;
+      };
+      // Active in another account (an answer, not an error): the caller
+      // shows who holds it.
+      if (data?.holder) {
+        return thunkAPI.rejectWithValue({
+          status: response.status,
+          message: response.data?.message,
+          holder: data.holder,
+        });
+      }
       // authorize_url is null when the store is already live on the public
       // app (opened from the Shopify admin): nothing to connect.
-      return response.data.data as { authorize_url: string | null };
+      return { authorize_url: data?.authorize_url ?? null };
     } catch (error) {
       const response = isAxiosError(error) ? error.response : undefined;
       const message = bestErrorMessage(
@@ -209,7 +226,17 @@ export const CompleteShopifyOauth = createAsyncThunk(
         `${ENDPOINTS.shopifyOauthCallback()}?${search}`,
         { useBackend: true },
       );
-      const data = response.data.data as ShopifyConnectedStore;
+      const data = response.data.data as ShopifyConnectedStore & {
+        holder?: StoreHolder;
+      };
+      // Became active in another account while the user was on Shopify
+      // (an answer, not an error): the caller shows who holds it.
+      if (data?.holder) {
+        return thunkAPI.rejectWithValue({
+          message: response.data?.message,
+          holder: data.holder,
+        });
+      }
       const failed = Object.keys(data?.webhooks?.failed ?? {});
       if (failed.length) {
         toast.warning(

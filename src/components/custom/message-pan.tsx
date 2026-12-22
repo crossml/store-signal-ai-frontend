@@ -713,7 +713,7 @@ export function MessagePan({
                       {marked && glowing ? (
                         <span
                           className={cn(
-                            "rounded-full px-2 py-px text-[11px] font-semibold",
+                            "rounded-md px-2 py-px text-[11px] font-semibold",
                             highlight?.resolved
                               ? "bg-emerald-600 text-white"
                               : "bg-amber-500 text-white",
