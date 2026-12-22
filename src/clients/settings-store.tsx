@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useRef } from "react";
 import { useSession } from "next-auth/react";
 import type { OnChangeFn, PaginationState } from "@tanstack/react-table";
 import { toast } from "sonner";
-import { IconPlus } from "@tabler/icons-react";
+import { IconExternalLink, IconPlus } from "@tabler/icons-react";
 
 import {
   AlertDialog,
@@ -53,6 +53,25 @@ const hasEnteredData = (root: HTMLElement | null) =>
     ) ?? [],
   ).some((input) => input.value.trim() !== "");
 
+/**
+ * Open a store's Apps page on Shopify, where the StoreSignal app is
+ * uninstalled: in `tab` (opened on the click), or here if the browser
+ * refused that tab.
+ */
+function openUninstallPage(url: string, tab: Window | null) {
+  if (!tab || tab.closed) {
+    window.location.assign(url);
+    return;
+  }
+  // Shopify's page gets no handle back to the portal.
+  tab.opener = null;
+  tab.location.href = url;
+  toast.info("Uninstall StoreSignal in the Shopify tab", {
+    description:
+      "On the Apps page, open the menu next to StoreSignal and choose Uninstall. The store will show as Deactivated here once it is removed.",
+  });
+}
+
 export default function SettingsStore() {
   const dispatch = useAppDispatch();
   const { data: session } = useSession();
@@ -85,6 +104,8 @@ export default function SettingsStore() {
     useState<StoreListItem | null>(null);
   // The other account a store being activated is active in.
   const [taken, setTaken] = useState<StoreHolder | null>(null);
+  // A Shopify store is deactivated by uninstalling the app on Shopify.
+  const deactivateShopify = deactivateTarget?.platform === "shopify";
 
   useEffect(() => {
     const handle = setTimeout(() => {
@@ -145,11 +166,18 @@ export default function SettingsStore() {
   };
 
   // Deactivate or activate a store, then show it in both lists. A Shopify
-  // store comes back through Shopify's approval; one active in another
-  // account names that account.
-  const changeStatus = async (store: StoreListItem, active: boolean) => {
+  // store goes through Shopify both ways: it comes back through Shopify's
+  // approval, and it is deactivated by uninstalling the app on Shopify (in
+  // `shopifyTab`, opened on the click so the browser doesn't block it). One
+  // active in another account names that account.
+  const changeStatus = async (
+    store: StoreListItem,
+    active: boolean,
+    shopifyTab: Window | null = null,
+  ) => {
     const result = await dispatch(SetStoreActive({ code: store.code, active }));
     if (SetStoreActive.rejected.match(result)) {
+      shopifyTab?.close();
       if (result.payload?.holder) setTaken(result.payload.holder);
       return;
     }
@@ -158,9 +186,26 @@ export default function SettingsStore() {
       goToShopify(result.payload.authorizeUrl);
       return;
     }
+    if (result.payload.uninstallUrl) {
+      openUninstallPage(result.payload.uninstallUrl, shopifyTab);
+      return;
+    }
+    shopifyTab?.close();
+    refreshStores();
+  };
+
+  // Both store lists again: the switcher's and this table.
+  const refreshStores = () => {
     dispatch(GetStores({}));
     dispatch(FetchStoresList(request));
   };
+
+  // Back from another tab (Shopify, after an uninstall): the uninstall
+  // deactivates the store, so show its new state without a reload.
+  useEffect(() => {
+    window.addEventListener("focus", refreshStores);
+    return () => window.removeEventListener("focus", refreshStores);
+  }, [request]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const columns = useMemo(
     () =>
@@ -225,8 +270,8 @@ export default function SettingsStore() {
           <DialogHeader>
             <DialogTitle>Connect A Store</DialogTitle>
             <DialogDescription>
-              Install the StoreSignal app on your Shopify store, or add any
-              other store by its website address.
+              Install the StoreSignal app on your Shopify store.
+              {/* Custom store: , or add any other store by its website address. */}
             </DialogDescription>
           </DialogHeader>
           <StoreSetupForm
@@ -287,15 +332,39 @@ export default function SettingsStore() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              Deactivate {deactivateTarget?.name}?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              The chat turns off, and its Shopify updates and syncs stop. Its
-              plan won&apos;t renew: it runs to the end of the period you paid
-              for. Its data stays here, view only. You can activate it again at
-              any time, or connect it to another StoreSignal account.
-            </AlertDialogDescription>
+            <AlertDialogTitle>Deactivate Store</AlertDialogTitle>
+            {deactivateShopify ? (
+              <AlertDialogDescription asChild>
+                <div className="flex flex-col gap-3">
+                  <p className="break-words">
+                    Are you sure you want to deactivate{" "}
+                    <span className="font-medium text-foreground">
+                      {deactivateTarget?.name}
+                    </span>
+                    ?
+                  </p>
+                  <div className="flex flex-col gap-2">
+                    <p className="font-medium text-foreground">
+                      When you uninstall StoreSignal on Shopify:
+                    </p>
+                    <ul className="flex list-disc flex-col gap-1 pl-5">
+                      <li>The chat goes offline on your store.</li>
+                      <li>Orders and products stop syncing from Shopify.</li>
+                      <li>Your plan won&apos;t renew. Your data is kept.</li>
+                    </ul>
+                  </div>
+                </div>
+              </AlertDialogDescription>
+            ) : (
+              <AlertDialogDescription className="break-words">
+                Are you sure you want to deactivate{" "}
+                <span className="font-medium text-foreground">
+                  {deactivateTarget?.name}
+                </span>
+                ? Its chat turns off and the plan won&apos;t renew. Its data is
+                kept.
+              </AlertDialogDescription>
+            )}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -304,10 +373,25 @@ export default function SettingsStore() {
               disabled={SetStoreActiveIsLoading}
               onClick={(event) => {
                 event.preventDefault();
-                if (deactivateTarget) changeStatus(deactivateTarget, false);
+                if (!deactivateTarget) return;
+                // Opened now, on the click: a tab opened after the request
+                // would be blocked as a popup.
+                const shopifyTab = deactivateShopify
+                  ? window.open("", "_blank")
+                  : null;
+                changeStatus(deactivateTarget, false, shopifyTab);
               }}
             >
-              {SetStoreActiveIsLoading ? "Deactivating..." : "Deactivate Store"}
+              {deactivateShopify ? (
+                <>
+                  Uninstall On Shopify
+                  <IconExternalLink />
+                </>
+              ) : SetStoreActiveIsLoading ? (
+                "Deactivating..."
+              ) : (
+                "Deactivate Store"
+              )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
