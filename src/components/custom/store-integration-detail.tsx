@@ -33,6 +33,15 @@ import { applyServerFieldErrors, serverFieldErrors } from "@/lib/form-errors";
 import { useEffect, useState } from "react";
 import { useFormik } from "formik";
 import { toast } from "sonner";
+import {
+  HELPDESK_SLUGS,
+  INTEGRATION_ACCOUNT_DETAILS,
+  INTEGRATION_GROUPS_TERM,
+  INTEGRATION_REQUIREMENTS,
+  INTEGRATION_WEBHOOK_POLL_MS,
+  INTEGRATIONS_LIST_HREF,
+  SHIPPING_SLUGS,
+} from "@/lib/config";
 import Link from "next/link";
 import { InfoIcon } from "@/components/custom/info-icon";
 import { LoadingState } from "@/components/custom/loading-state";
@@ -41,7 +50,6 @@ import {
   SyncSettingsSection,
 } from "@/components/custom/store-integration-settings";
 import {
-  HELPDESK_SLUGS,
   IntegrationLogo,
   StatusBadge,
   integrationSlug,
@@ -96,55 +104,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-const LIST_HREF = "/settings/integrations";
-
-// How often to ask whether the first webhook has arrived, while the setup is open.
-const WEBHOOK_POLL_MS = 5000;
-
-// Integrations that report shipments, not tickets. Their texts say so.
-const SHIPPING_SLUGS = new Set(["shiprocket"]);
-
-// What the merchant should have at hand before they start, keyed by slug.
-const REQUIREMENTS: Record<string, string[]> = {
-  shiprocket: [
-    "Admin access to your Shiprocket account",
-    "An API user's email and password (not your own login)",
-  ],
-  freshdesk: [
-    "Admin access to your Freshdesk account",
-    "Your Freshdesk API key",
-    "The Growth plan or higher, which Freshdesk requires for webhooks",
-  ],
-  zendesk: [
-    "Admin access to your Zendesk account",
-    "A confidential OAuth client, created in Admin Center",
-    "That client's ID and secret",
-  ],
-  gorgias: [
-    "Admin access to your Gorgias account",
-    "Your Gorgias email and REST API key",
-  ],
-  intercom: [
-    "Admin access to your Intercom workspace",
-    "An app in the Intercom Developer Hub",
-    "That app's access token and client secret",
-  ],
-};
-
-// Platforms whose account can be shared by several stores of a company, each
-// handling its own groups, with what the platform calls them.
-// TODO: add zendesk ("groups"), gorgias ("teams") and intercom ("teams") once
-// their adapters support sharing an account (see the TODO on each adapter).
-const GROUPS_TERM: Record<string, string> = { freshdesk: "groups" };
-
 const capitalize = (text: string) =>
   text.charAt(0).toUpperCase() + text.slice(1);
-
-// Saved attributes worth showing to the merchant, in display order.
-const ACCOUNT_DETAILS = [
-  { key: "account_name", label: "Account" },
-  { key: "username", label: "Email" },
-];
 
 // The names of the groups a connection handles; none means only tickets in no group.
 function savedGroups(connection: ConnectedStoreIntegration | undefined) {
@@ -408,7 +369,7 @@ function ConnectCard({
   // A platform with groups connects in two steps: the credentials, which are
   // verified by looking the account's groups up, then the groups the store
   // handles. `groups` is null on the first step.
-  const groupsTerm = GROUPS_TERM[integrationSlug(integration)];
+  const groupsTerm = INTEGRATION_GROUPS_TERM[integrationSlug(integration)];
   const [groups, setGroups] = useState<HelpdeskGroup[] | null>(null);
   // The store that already handles the tickets in no group, if one does.
   const [ungroupedBy, setUngroupedBy] = useState<string | null>(null);
@@ -878,7 +839,9 @@ function WebhookCard({
     };
 
     load();
-    const timer = polling ? setInterval(load, WEBHOOK_POLL_MS) : undefined;
+    const timer = polling
+      ? setInterval(load, INTEGRATION_WEBHOOK_POLL_MS)
+      : undefined;
     return () => {
       stale = true;
       clearInterval(timer);
@@ -1118,7 +1081,7 @@ function DisconnectButton({
 function BackLink() {
   return (
     <Button variant="ghost" size="sm" className="-ml-2 self-start" asChild>
-      <Link href={LIST_HREF}>
+      <Link href={INTEGRATIONS_LIST_HREF}>
         <IconArrowLeft data-icon="inline-start" />
         Integrations
       </Link>
@@ -1204,12 +1167,12 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
   );
   const storeName =
     stores.find((store) => store.code === storeCode)?.name ?? storeCode;
-  const requirements = REQUIREMENTS[slug] ?? [];
-  const groupsTerm = GROUPS_TERM[slug];
+  const requirements = INTEGRATION_REQUIREMENTS[slug] ?? [];
+  const groupsTerm = INTEGRATION_GROUPS_TERM[slug];
   const handledGroups = savedGroups(connection);
   const details = [
     { label: "Store", value: storeName },
-    ...ACCOUNT_DETAILS.flatMap(({ key, label }) => {
+    ...INTEGRATION_ACCOUNT_DETAILS.flatMap(({ key, label }) => {
       const value = connection?.attributes.find((a) => a.key === key)?.value;
       return value ? [{ label, value }] : [];
     }),
