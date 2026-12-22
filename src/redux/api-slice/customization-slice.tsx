@@ -43,6 +43,9 @@ export type LauncherPosition =
 export type DisplayStyle = "icon_text" | "icon_only" | "text_only";
 
 export type UpdateWidgetCustomizationPayload = {
+  is_home_page_enabled?: boolean;
+  is_quick_actions_enabled?: boolean;
+  is_quick_links_enabled?: boolean;
   store?: number;
   primary_color?: string;
   secondary_color?: string;
@@ -65,6 +68,9 @@ export type UpdateWidgetCustomizationPayload = {
 };
 
 export type WidgetCustomizationDataResponse = {
+  is_home_page_enabled?: boolean;
+  is_quick_actions_enabled?: boolean;
+  is_quick_links_enabled?: boolean;
   id: number;
   store: number;
   primary_color: string | null;
@@ -136,9 +142,10 @@ export const UpdateWidgetCustomization = createAsyncThunk(
     thunkAPI,
   ) => {
     try {
-      const response = await axiosInstance.put(
+      const response = await axiosInstance.patch(
         `${ENDPOINTS.widgetCustomization(storeId)}`,
         payload,
+        { useBackend: true },
       );
       const data = response.data.data;
 
@@ -186,6 +193,8 @@ export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
 
       const scalarKeys = [
         "store",
+        "is_quick_actions_enabled",
+        "is_quick_links_enabled",
         "primary_color",
         "secondary_color",
         "tertiary_color",

@@ -14,6 +14,7 @@ import {
   IconClockHour4,
   IconClockShield,
   IconImageGeneration,
+  IconHome,
   IconHeadset,
   IconInbox,
   IconMessageCircle,
@@ -382,15 +383,6 @@ export const NAV_AREAS = {
       //   icon: IconBan,
       // },
       {
-        href: "/brand-voice/ai-disclaimer",
-        title: "AI Disclaimer",
-        description:
-          "Manage the transparency notice shown to shoppers when they interact with your AI assistant.",
-        pageDescription:
-          "Manage the notice that lets shoppers know they're interacting with an AI assistant.",
-        icon: IconShield,
-      },
-      {
         href: "/brand-voice/customisation",
         title: "Widget Customisation",
         description:
@@ -398,6 +390,24 @@ export const NAV_AREAS = {
         pageDescription:
           "How the chat widget looks on your storefront — colors, branding, messages, and quick links.",
         icon: IconImageGeneration,
+      },
+      {
+        href: "/brand-voice/home-page-builder",
+        title: "Homepage Builder",
+        description:
+          "Configure the homepage experience shown when shoppers open your widget.",
+        pageDescription:
+          "Choose whether shoppers see your homepage or go straight to chat.",
+        icon: IconHome,
+      },
+      {
+        href: "/brand-voice/ai-disclaimer",
+        title: "AI Disclaimer",
+        description:
+          "Manage the transparency notice shown to shoppers when they interact with your AI assistant.",
+        pageDescription:
+          "Manage the notice that lets shoppers know they're interacting with an AI assistant.",
+        icon: IconShield,
       },
     ],
   },
