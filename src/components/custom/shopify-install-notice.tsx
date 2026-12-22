@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   IconAlertTriangle,
+  IconBuildingStore,
   IconCircleCheck,
   IconInfoCircle,
 } from "@tabler/icons-react";
+import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 
 import {
   Card,
@@ -14,7 +16,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Spinner } from "@/components/ui/spinner";
 import { SHOPIFY_INSTALL_PENDING_KEY } from "@/lib/config";
 import {
   finishShopifyInstall,
@@ -40,9 +41,7 @@ function busyNotice(kind: "return" | "launch"): Notice {
   return {
     tone: "busy",
     title:
-      kind === "return"
-        ? "Finishing your Shopify install…"
-        : "Connecting your Shopify store…",
+      kind === "return" ? "Setting Up StoreSignal" : "Connecting To Shopify",
     text: "This takes a few seconds.",
   };
 }
@@ -100,8 +99,14 @@ function failed(kind: "return" | "launch", message: string): Notice {
  * 2. Return (code + state): finish it; the backend creates the account (or
  *    renews the token) and this says what happened.
  * Nobody is signed in here: the owner logs in with the emailed password.
+ * While the backend works, a setup screen takes the place of the login
+ * form (children); the form comes in once the work is done.
  */
-export function ShopifyInstallNotice() {
+export function ShopifyInstallNotice({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   // What this page was opened with, read once: the URL is cleaned at once.
@@ -151,7 +156,7 @@ export function ShopifyInstallNotice() {
   }, [kind, router]);
 
   // Back from Shopify's page restored from the browser's back/forward
-  // cache: the "Connecting…" card would stay up forever.
+  // cache: the setup screen would stay up forever.
   useEffect(() => {
     const onPageShow = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
@@ -163,28 +168,72 @@ export function ShopifyInstallNotice() {
     return () => window.removeEventListener("pageshow", onPageShow);
   }, []);
 
-  if (!notice) return null;
-  const Icon = notice.tone === "busy" ? null : ICONS[notice.tone];
+  const busy = notice?.tone === "busy";
+  const Icon = notice && notice.tone !== "busy" ? ICONS[notice.tone] : null;
   return (
-    <Card className="mb-6" role={notice.tone === "error" ? "alert" : "status"}>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          {Icon ? (
-            <Icon
-              className={
-                notice.tone === "error"
-                  ? "size-5 text-destructive"
-                  : "size-5 text-primary"
-              }
-              aria-hidden
-            />
-          ) : (
-            <Spinner />
-          )}
-          {notice.title}
-        </CardTitle>
-        <CardDescription>{notice.text}</CardDescription>
-      </CardHeader>
-    </Card>
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence mode="wait" initial={false}>
+        {busy ? (
+          <motion.div
+            key="setup"
+            role="status"
+            className="flex flex-col items-center gap-6 py-10 text-center"
+            exit={{ opacity: 0, y: -12, transition: { duration: 0.15 } }}
+          >
+            {/* Store icon inside a turning ring while the backend works. */}
+            <div className="relative flex size-24 items-center justify-center rounded-full bg-primary/5">
+              <span
+                className="absolute inset-0 animate-spin rounded-full border-2 border-primary/15 border-t-primary"
+                aria-hidden
+              />
+              <div className="flex size-16 items-center justify-center rounded-full bg-primary/10">
+                <IconBuildingStore className="size-7 text-primary" aria-hidden />
+              </div>
+            </div>
+            <div className="flex flex-col items-center gap-2">
+              <h1 className="text-2xl font-semibold tracking-tight">
+                {notice.title}
+              </h1>
+              <p className="text-sm text-muted-foreground">{notice.text}</p>
+            </div>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="login"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              transition: { type: "spring", bounce: 0, duration: 0.4 },
+            }}
+          >
+            {notice && (
+              <Card
+                className="mb-6"
+                role={notice.tone === "error" ? "alert" : "status"}
+              >
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    {Icon && (
+                      <Icon
+                        className={
+                          notice.tone === "error"
+                            ? "size-5 text-destructive"
+                            : "size-5 text-primary"
+                        }
+                        aria-hidden
+                      />
+                    )}
+                    {notice.title}
+                  </CardTitle>
+                  <CardDescription>{notice.text}</CardDescription>
+                </CardHeader>
+              </Card>
+            )}
+            {children}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </MotionConfig>
   );
 }
