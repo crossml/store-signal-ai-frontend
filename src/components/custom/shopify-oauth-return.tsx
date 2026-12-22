@@ -172,11 +172,8 @@ export function ShopifyOauthReturn() {
         if (!authorizeUrl && !holder) {
           // Already live on the public app. Opened from the Shopify admin,
           // the user just stays here; from Settings → Connect Store, take
-          // them back there and say so.
-          if (fromSettings) {
-            toast.info("This Shopify store is already connected");
-            router.replace("/settings/store");
-          }
+          // them back there, where the store shows as connected.
+          if (fromSettings) router.replace("/settings/store");
           return;
         }
         // The owner finishing onboarding just installed the app themselves.
@@ -226,12 +223,9 @@ export function ShopifyOauthReturn() {
       if (!sessionStorage.getItem(SHOPIFY_OAUTH_PENDING_KEY)) return;
       sessionStorage.removeItem(SHOPIFY_OAUTH_PENDING_KEY);
       sessionStorage.removeItem(SHOPIFY_INSTALL_FROM_SETTINGS_KEY);
+      // No message: leaving Shopify early is the user's choice, and the
+      // page already shows the store as not connected.
       dispatch(resetStartShopifyOauth());
-      // A note, not an error: leaving Shopify early is the user's choice.
-      toast.info("Your Shopify store isn't connected yet", {
-        description:
-          "Install the StoreSignal app on Shopify and approve it, then you'll come back here.",
-      });
     };
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) cameBack();

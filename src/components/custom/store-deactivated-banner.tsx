@@ -70,7 +70,7 @@ export function StoreDeactivatedBanner() {
           </p>
           <p className="text-xs opacity-90">
             {store.platform === "shopify"
-              ? "The StoreSignal app was uninstalled from it on Shopify, so its chat is off. Install the app again to bring it back."
+              ? "The StoreSignal app was uninstalled from it on Shopify, so its chat is off. Install the app again to turn the chat back on."
               : "Its chat is off and its pages are view only. Activate it to turn the chat back on."}
           </p>
         </div>
