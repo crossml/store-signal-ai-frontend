@@ -125,6 +125,12 @@ export default function Billing({
   const storeCode = useAppSelector(
     (state) => state.GetStoresReducer.selectedStore,
   );
+  // A deactivated store's chat is off for that reason, not its balance.
+  const deactivated = useAppSelector((state) =>
+    state.GetStoresReducer.GetStoresState.GetStoresListData.some(
+      (item) => item.code === storeCode && item.is_active === false,
+    ),
+  );
   const refresh = useCallback(() => {
     if (!storeCode) return;
     dispatch(fetchBillingOverview());
@@ -369,6 +375,19 @@ export default function Billing({
     currentPlan && trialCycle && trialChoice?.action === "activate"
       ? () => choosePlan(currentPlan, trialCycle)
       : undefined;
+  /** Keep the trial's own plan from the trial's end, once nothing follows it. */
+  const keepTrialPlan =
+    currentPlan && trialCycle && trialChoice?.action === "activate"
+      ? () =>
+          pay(
+            {
+              purpose: `${trialCycle}_plan`,
+              plan: currentPlan.id,
+              keep: true,
+            },
+            "keep-trial",
+          )
+      : undefined;
 
   const scheduled = overview?.scheduled_change;
   const autoRenew = overview?.auto_renew;
@@ -400,10 +419,12 @@ export default function Billing({
             credits={credits}
             overview={overview}
             busy={busy !== null}
+            deactivated={deactivated}
             onTurnOff={() => setConfirm(true)}
             canKeep={canKeep}
             onKeepPlan={keepCurrentPlan}
             onActivate={activateNow}
+            onKeepTrial={keepTrialPlan}
           />
           <CreditsCard
             credits={credits}
