@@ -175,6 +175,7 @@ import {
   formatRelativeDateTime,
   startOfDay,
 } from "@/lib/helpers";
+import { CopilotLauncher } from "@/components/custom/helpdesk/copilot-launcher";
 
 import { AI_CALL_COST_LABEL } from "@/lib/config";
 
@@ -4158,6 +4159,15 @@ export default function HelpDesk() {
           />
         )}
       </div>
+
+      {storeCode && activeSupportTicket ? (
+        <CopilotLauncher
+          storeCode={storeCode}
+          ticketId={activeSupportTicket.id}
+          refreshKey={activeSupportTicket.status}
+          onInsertDraft={setReply}
+        />
+      ) : null}
 
       {storeCode ? (
         <LinkCustomerDialog
