@@ -187,7 +187,10 @@ export function ShopifyInstallNotice({
                 aria-hidden
               />
               <div className="flex size-16 items-center justify-center rounded-full bg-primary/10">
-                <IconBuildingStore className="size-7 text-primary" aria-hidden />
+                <IconBuildingStore
+                  className="size-7 text-primary"
+                  aria-hidden
+                />
               </div>
             </div>
             <div className="flex flex-col items-center gap-2">
