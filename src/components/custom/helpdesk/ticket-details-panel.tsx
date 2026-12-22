@@ -275,7 +275,7 @@ const pillClass =
   "inline-flex h-8 max-w-full items-center gap-1.5 rounded-md border bg-background px-2.5 text-sm font-medium transition-colors hover:bg-muted disabled:cursor-default disabled:opacity-60 disabled:hover:bg-background";
 // The value sits at the left; MenuChevron pushes itself to the right edge.
 // Wide enough for the longest plain value ("28 Nov 2026, 12:45 PM").
-const ticketControlClass = cn(pillClass, "w-44");
+const ticketControlClass = cn(pillClass, "w-48 whitespace-nowrap");
 
 /**
  * A plain value (Channel, SLA, Created by/at) in a box the size of a
@@ -283,7 +283,7 @@ const ticketControlClass = cn(pillClass, "w-44");
  * starts exactly where the dropdowns' text does.
  */
 const ticketTextValueClass =
-  "block w-44 truncate border border-transparent px-2.5 text-left text-sm";
+  "block w-48 truncate border border-transparent px-2.5 text-left text-sm";
 
 /** A field's value on the phone page: plain text, no pill. */
 const phoneValueClass =
@@ -1048,7 +1048,7 @@ function AssigneePicker({
       // last icon) at the right. Same gap and chevron colour as the others.
       // The name (the last span) may shrink here, so a long one truncates
       // with "…" instead of pushing the chevron out of the box.
-      triggerClassName="h-8 w-44 gap-1.5 rounded-md justify-start [&>span:last-of-type]:flex-1 [&>svg:last-child]:ml-auto [&>svg:last-child]:text-muted-foreground"
+      triggerClassName="h-8 w-48 gap-1.5 rounded-md justify-start [&>span:last-of-type]:flex-1 [&>svg:last-child]:ml-auto [&>svg:last-child]:text-muted-foreground"
       agents={staff.map((member) => ({
         email: member.email,
         name: `${member.first_name} ${member.last_name}`.trim() || member.email,
