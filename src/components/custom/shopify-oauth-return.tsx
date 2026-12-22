@@ -227,7 +227,8 @@ export function ShopifyOauthReturn() {
       sessionStorage.removeItem(SHOPIFY_OAUTH_PENDING_KEY);
       sessionStorage.removeItem(SHOPIFY_INSTALL_FROM_SETTINGS_KEY);
       dispatch(resetStartShopifyOauth());
-      toast.error("Your Shopify store wasn't connected", {
+      // A note, not an error: leaving Shopify early is the user's choice.
+      toast.info("Your Shopify store isn't connected yet", {
         description:
           "Install the StoreSignal app on Shopify and approve it, then you'll come back here.",
       });
