@@ -1596,10 +1596,6 @@ export default function Support() {
     [activeReadFilter, visibleThreads],
   );
 
-  // Bumped to re-fetch the chat list with the filters in use, e.g. when a
-  // shopper logs in mid-chat and their chat's customer changes.
-  const [threadsRefreshKey, setThreadsRefreshKey] = useState(0);
-
   useEffect(() => {
     if (!storeCode) return;
 
@@ -1622,13 +1618,7 @@ export default function Support() {
         },
       }),
     );
-  }, [
-    appliedThreadFilters,
-    dispatch,
-    storeCode,
-    debouncedThreadSearch,
-    threadsRefreshKey,
-  ]);
+  }, [appliedThreadFilters, dispatch, storeCode, debouncedThreadSearch]);
 
   useEffect(() => {
     const timeout = setTimeout(
@@ -2474,7 +2464,17 @@ export default function Support() {
       // each chat's customer; the new customer id then reloads this chat's
       // orders, tickets and cart (the thread data effect).
       if (data?.success && data?.action_type === "refresh_customer") {
-        setThreadsRefreshKey((key) => key + 1);
+        const threadId = activeThreadIdRef.current;
+        if (threadId && storeCode) {
+          dispatch(
+            FetchThreads({
+              store_code: storeCode,
+              page: 1,
+              limit: 50,
+              filters: { is_active: true },
+            }),
+          );
+        }
         return;
       }
 
@@ -2673,7 +2673,8 @@ export default function Support() {
       }
     };
     // Reconnect only when the listed inputs change; clientID and the session
-    // email are stable for the life of the page.
+    // email are stable for the life of the page, and a thread belongs to one
+    // store, so storeCode changes only with activeThreadId.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     activeThreadId,
