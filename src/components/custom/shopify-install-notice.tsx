@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { toast } from "sonner";
 import {
   IconAlertTriangle,
   IconCircleCheck,
@@ -90,14 +89,6 @@ function failed(kind: "return" | "launch", message: string): Notice {
   };
 }
 
-/** Said when the merchant comes back from Shopify without finishing. */
-function notFinished() {
-  toast.error("Your Shopify install wasn't finished", {
-    description:
-      "Open StoreSignal from your Shopify admin and approve the app to continue.",
-  });
-}
-
 /**
  * Install from Shopify by a merchant who is not logged in (shown on the
  * login page, where the proxy sends them with Shopify's query):
@@ -124,13 +115,10 @@ export function ShopifyInstallNotice() {
   useEffect(() => {
     if (handled.current) return;
     handled.current = true;
-    const leftForShopify = sessionStorage.getItem(SHOPIFY_INSTALL_PENDING_KEY);
     sessionStorage.removeItem(SHOPIFY_INSTALL_PENDING_KEY);
-    if (!kind) {
-      // Back on a fresh load after leaving for Shopify without finishing.
-      if (leftForShopify) notFinished();
-      return;
-    }
+    // Back on a fresh load after leaving for Shopify without finishing:
+    // nothing to say, the login page is all they need.
+    if (!kind) return;
 
     const query = new URLSearchParams(window.location.search);
     // Drop the query so a refresh can't replay it and the login form
@@ -170,7 +158,6 @@ export function ShopifyInstallNotice() {
       if (!sessionStorage.getItem(SHOPIFY_INSTALL_PENDING_KEY)) return;
       sessionStorage.removeItem(SHOPIFY_INSTALL_PENDING_KEY);
       setNotice(null);
-      notFinished();
     };
     window.addEventListener("pageshow", onPageShow);
     return () => window.removeEventListener("pageshow", onPageShow);

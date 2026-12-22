@@ -237,15 +237,9 @@ export const CompleteShopifyOauth = createAsyncThunk(
           holder: data.holder,
         });
       }
-      const failed = Object.keys(data?.webhooks?.failed ?? {});
-      if (failed.length) {
-        toast.warning(
-          response?.data?.message || "Store connected, some webhooks failed",
-          { description: `Not subscribed: ${failed.join(", ")}.` },
-        );
-      } else {
-        toast.success(response?.data?.message || "Shopify store connected");
-      }
+      // The store is connected either way; a failed webhook is logged on
+      // the backend, not shown to the merchant.
+      toast.success("Shopify store connected");
       return data;
     } catch (error) {
       const response = isAxiosError(error) ? error.response : undefined;

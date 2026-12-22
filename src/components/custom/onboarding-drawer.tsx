@@ -58,13 +58,10 @@ export function OnboardingDrawer() {
   const user = session?.user;
   const searchParams = useSearchParams();
 
-  const {
-    CompleteShopifyOauthIsLoading,
-    CompleteShopifyOauthIsSuccess,
-    CompleteShopifyOauthData: connected,
-  } = useAppSelector(
-    (state) => state.GetOnboardingReducer.CompleteShopifyOauthState,
-  );
+  const { CompleteShopifyOauthIsLoading, CompleteShopifyOauthIsSuccess } =
+    useAppSelector(
+      (state) => state.GetOnboardingReducer.CompleteShopifyOauthState,
+    );
   // True from Shopify's post-install launch until the browser leaves for
   // Shopify's authorize hop (it stays on through the redirect).
   const { StartShopifyOauthIsLoading } = useAppSelector(
@@ -254,20 +251,7 @@ export function OnboardingDrawer() {
                   ) : view === "brand_voice" ? (
                     <OnboardingBrandVoiceCard />
                   ) : (
-                    <>
-                      {connected &&
-                        Object.keys(connected.webhooks.failed).length > 0 && (
-                          <Typography variant="muted" className="text-sm">
-                            {connected.store_name} is connected, but some store
-                            updates couldn&apos;t be subscribed:{" "}
-                            {Object.entries(connected.webhooks.failed)
-                              .map(([topic, reason]) => `${topic} (${reason})`)
-                              .join(", ")}
-                            . Reconnecting the store retries them.
-                          </Typography>
-                        )}
-                      <GoLiveCard />
-                    </>
+                    <GoLiveCard />
                   )}
                 </motion.div>
               </AnimatePresence>
