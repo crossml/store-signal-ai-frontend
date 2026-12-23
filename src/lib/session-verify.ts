@@ -80,7 +80,8 @@ async function verifyAndCache(accessToken: string): Promise<boolean> {
  * token is issued, so the NextAuth `jwt` callback periodically re-pulls the
  * identity bundle (GET /api/auth/profile/) rather than trusting the claims
  * baked in at login. Same short cache + in-flight dedup as isSessionActive so
- * it costs at most one Django call per minute per token.
+ * it costs at most one Django call per minute per token (every read while
+ * onboarding is pending, so the end of setup shows on every server at once).
  *
  * Fails OPEN: any non-200 / network error returns null, and the caller keeps
  * the existing token claims (a Django hiccup must not strip a live session of
@@ -157,6 +158,14 @@ async function fetchIdentity(accessToken: string): Promise<Identity | null> {
     // onboarding step would go back).
     const newer = identityCache.get(accessToken);
     if (newer && newer.startedAt > startedAt) return newer.identity;
+    // Unfinished setup is never kept: every server has its own cache, so a
+    // copy from before the last step would undo the end of setup for up to
+    // a minute, and the proxy would send every page link back to "/" until
+    // the page is reloaded. While setup is pending, each read asks Django.
+    if (identity.onboarding_pending) {
+      identityCache.delete(accessToken);
+      return identity;
+    }
     if (identityCache.size >= MAX_CACHE_ENTRIES) identityCache.clear();
     identityCache.set(accessToken, {
       identity,
