@@ -3,6 +3,8 @@ import {
   IconBrandFacebook,
   IconBrandInstagram,
   IconBrandWhatsapp,
+  IconCheck,
+  IconPlayerPause,
 } from "@tabler/icons-react";
 
 import type { KnowledgeFailureReason } from "@/redux/api-slice/knowledge-rag-slice";
@@ -1287,3 +1289,63 @@ export const WELCOME_LIMIT = 500;
 
 /** What one billed AI call takes from the store's AI balance. */
 export const AI_CALL_COST_LABEL = "$ 0.10";
+
+// ── Integrations (settings → integrations) ──
+export const INTEGRATIONS_LIST_HREF = "/settings/integrations";
+
+// How often to ask whether the first webhook has arrived, while the setup is open.
+export const INTEGRATION_WEBHOOK_POLL_MS = 5000;
+
+// Integrations that report shipments, not tickets. Their texts say so.
+export const SHIPPING_SLUGS = new Set(["shiprocket"]);
+
+// What the merchant should have at hand before they start, keyed by slug.
+export const INTEGRATION_REQUIREMENTS: Record<string, string[]> = {
+  shiprocket: [
+    "Admin access to your Shiprocket account",
+    "An API user's email and password (not your own login)",
+  ],
+  freshdesk: [
+    "Admin access to your Freshdesk account",
+    "Your Freshdesk API key",
+    "The Growth plan or higher, which Freshdesk requires for webhooks",
+  ],
+  zendesk: [
+    "Admin access to your Zendesk account",
+    "A confidential OAuth client, created in Admin Center",
+    "That client's ID and secret",
+  ],
+  gorgias: [
+    "Admin access to your Gorgias account",
+    "Your Gorgias email and REST API key",
+  ],
+  intercom: [
+    "Admin access to your Intercom workspace",
+    "An app in the Intercom Developer Hub",
+    "That app's access token and client secret",
+  ],
+};
+
+// Platforms whose account can be shared by several stores of a company, each
+// handling its own groups, with what the platform calls them.
+// TODO: add zendesk ("groups"), gorgias ("teams") and intercom ("teams") once
+// their adapters support sharing an account (see the TODO on each adapter).
+export const INTEGRATION_GROUPS_TERM: Record<string, string> = {
+  freshdesk: "groups",
+};
+
+// Saved attributes worth showing to the merchant, in display order.
+export const INTEGRATION_ACCOUNT_DETAILS = [
+  { key: "account_name", label: "Account" },
+  { key: "username", label: "Email" },
+];
+
+export const INTEGRATION_STATUS_BADGES = {
+  connected: { label: "Connected", variant: "default", icon: IconCheck },
+  paused: { label: "Off", variant: "secondary", icon: IconPlayerPause },
+  needs_reconnect: {
+    label: "Reconnect needed",
+    variant: "destructive",
+    icon: null,
+  },
+} as const;

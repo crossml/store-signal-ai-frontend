@@ -33,6 +33,14 @@ import { applyServerFieldErrors, serverFieldErrors } from "@/lib/form-errors";
 import { useEffect, useState } from "react";
 import { useFormik } from "formik";
 import { toast } from "sonner";
+import {
+  INTEGRATION_ACCOUNT_DETAILS,
+  INTEGRATION_GROUPS_TERM,
+  INTEGRATION_REQUIREMENTS,
+  INTEGRATION_WEBHOOK_POLL_MS,
+  INTEGRATIONS_LIST_HREF,
+  SHIPPING_SLUGS,
+} from "@/lib/config";
 import Link from "next/link";
 import { InfoIcon } from "@/components/custom/info-icon";
 import { LoadingState } from "@/components/custom/loading-state";
@@ -41,7 +49,6 @@ import {
   SyncSettingsSection,
 } from "@/components/custom/store-integration-settings";
 import {
-  HELPDESK_SLUGS,
   IntegrationLogo,
   StatusBadge,
   integrationSlug,
@@ -96,48 +103,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-const LIST_HREF = "/settings/integrations";
-
-// How often to ask whether the first webhook has arrived, while the setup is open.
-const WEBHOOK_POLL_MS = 5000;
-
-// What the merchant should have at hand before they start, keyed by slug.
-const REQUIREMENTS: Record<string, string[]> = {
-  freshdesk: [
-    "Admin access to your Freshdesk account",
-    "Your Freshdesk API key",
-    "The Growth plan or higher, which Freshdesk requires for webhooks",
-  ],
-  zendesk: [
-    "Admin access to your Zendesk account",
-    "A confidential OAuth client, created in Admin Center",
-    "That client's ID and secret",
-  ],
-  gorgias: [
-    "Admin access to your Gorgias account",
-    "Your Gorgias email and REST API key",
-  ],
-  intercom: [
-    "Admin access to your Intercom workspace",
-    "An app in the Intercom Developer Hub",
-    "That app's access token and client secret",
-  ],
-};
-
-// Platforms whose account can be shared by several stores of a company, each
-// handling its own groups, with what the platform calls them.
-// TODO: add zendesk ("groups"), gorgias ("teams") and intercom ("teams") once
-// their adapters support sharing an account (see the TODO on each adapter).
-const GROUPS_TERM: Record<string, string> = { freshdesk: "groups" };
-
 const capitalize = (text: string) =>
   text.charAt(0).toUpperCase() + text.slice(1);
-
-// Saved attributes worth showing to the merchant, in display order.
-const ACCOUNT_DETAILS = [
-  { key: "account_name", label: "Account" },
-  { key: "username", label: "Email" },
-];
 
 // The names of the groups a connection handles; none means only tickets in no group.
 function savedGroups(connection: ConnectedStoreIntegration | undefined) {
@@ -151,7 +118,29 @@ function savedGroups(connection: ConnectedStoreIntegration | undefined) {
   }
 }
 
-const howItWorks = (name: string) => [
+const howItWorks = (name: string, slug: string) =>
+  SHIPPING_SLUGS.has(slug) ? shippingSteps(name) : helpdeskSteps(name);
+
+const shippingSteps = (name: string) => [
+  {
+    title: "Connect your account",
+    text: `Add the login of your ${name} API user. We check that it works before saving it.`,
+  },
+  {
+    title: "Add the webhook",
+    text: `We give you a link to paste into ${name}. It lets ${name} tell us the moment a parcel moves. Takes about 5 minutes.`,
+  },
+  {
+    title: "An order ships",
+    text: `We match its tracking number to the order in StoreSignal and keep the delivery status, last scan and expected date up to date.`,
+  },
+  {
+    title: "Your team knows where it is",
+    text: `When a ticket is about that order, the replies can tell the customer where their parcel is.`,
+  },
+];
+
+const helpdeskSteps = (name: string) => [
   {
     title: "Connect your account",
     text: `Add your ${name} details once. We check that they work before saving them.`,
@@ -379,7 +368,7 @@ function ConnectCard({
   // A platform with groups connects in two steps: the credentials, which are
   // verified by looking the account's groups up, then the groups the store
   // handles. `groups` is null on the first step.
-  const groupsTerm = GROUPS_TERM[integrationSlug(integration)];
+  const groupsTerm = INTEGRATION_GROUPS_TERM[integrationSlug(integration)];
   const [groups, setGroups] = useState<HelpdeskGroup[] | null>(null);
   // The store that already handles the tickets in no group, if one does.
   const [ungroupedBy, setUngroupedBy] = useState<string | null>(null);
@@ -849,7 +838,9 @@ function WebhookCard({
     };
 
     load();
-    const timer = polling ? setInterval(load, WEBHOOK_POLL_MS) : undefined;
+    const timer = polling
+      ? setInterval(load, INTEGRATION_WEBHOOK_POLL_MS)
+      : undefined;
     return () => {
       stale = true;
       clearInterval(timer);
@@ -951,6 +942,7 @@ function OnOffSwitch({
   const [turningOn, setTurningOn] = useState(false);
   const enabled = connection.status === "connected";
   const { name } = integration;
+  const shipping = SHIPPING_SLUGS.has(integrationSlug(integration));
 
   const ask = (checked: boolean) => {
     setTurningOn(checked);
@@ -966,7 +958,8 @@ function OnOffSwitch({
         enabled: turningOn,
       }),
     );
-    if (SetStoreIntegrationEnabled.fulfilled.match(result)) {
+    // A refused login changes the status too, and the page then says what to do.
+    if (SetStoreIntegrationEnabled.fulfilled.match(result) || shipping) {
       await dispatch(FetchStoreIntegrations(storeCode));
       setOpen(false);
     }
@@ -980,6 +973,8 @@ function OnOffSwitch({
         <Switch
           checked={enabled}
           onCheckedChange={ask}
+          // Turning it on can't work until it is connected again.
+          disabled={shipping && connection.status === "needs_reconnect"}
           aria-label="Turn this integration on or off"
         />
       </label>
@@ -990,9 +985,13 @@ function OnOffSwitch({
               Turn {turningOn ? "on" : "off"} {name}?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {turningOn
-                ? `New tickets and replies from ${name} will start coming in again, and your replies will be sent to ${name}. You don't need to set up the webhook again.`
-                : `Tickets and replies from ${name} will stop coming in, and your replies won't be sent to ${name}. Your keys, webhook and existing tickets stay as they are, so you can turn it back on anytime.`}
+              {shipping
+                ? turningOn
+                  ? `Shipment updates from ${name} will start coming in again. You don't need to set up the webhook again.`
+                  : `Shipment updates from ${name} will stop coming in. Your login, webhook and the delivery details already on your orders stay as they are, so you can turn it back on anytime.`
+                : turningOn
+                  ? `New tickets and replies from ${name} will start coming in again, and your replies will be sent to ${name}. You don't need to set up the webhook again.`
+                  : `Tickets and replies from ${name} will stop coming in, and your replies won't be sent to ${name}. Your keys, webhook and existing tickets stay as they are, so you can turn it back on anytime.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1053,11 +1052,9 @@ function DisconnectButton({
         <AlertDialogHeader>
           <AlertDialogTitle>Disconnect {integration.name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            Your saved keys and this webhook link will be deleted, and syncing
-            with {integration.name} will stop. Tickets that already came in will
-            stay. To connect again you&apos;ll need your keys and a new webhook
-            in {integration.name}. If you only want to pause it, turn it off
-            instead.
+            {SHIPPING_SLUGS.has(integrationSlug(integration))
+              ? `Your saved login and this webhook link will be deleted, and shipment updates from ${integration.name} will stop. The delivery details already on your orders will stay. To connect again you'll need your API user's login and a new webhook in ${integration.name}.${connection.status === "needs_reconnect" ? "" : " If you only want to pause it, turn it off instead."}`
+              : `Your saved keys and this webhook link will be deleted, and syncing with ${integration.name} will stop. Tickets that already came in will stay. To connect again you'll need your keys and a new webhook in ${integration.name}. If you only want to pause it, turn it off instead.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -1083,10 +1080,55 @@ function DisconnectButton({
   );
 }
 
+/** What to do when the platform refuses the saved login. */
+function ReconnectNotice({
+  integration,
+  connection,
+  storeCode,
+}: {
+  integration: Integration;
+  connection: ConnectedStoreIntegration;
+  storeCode: string;
+}) {
+  const { name } = integration;
+  return (
+    <Card role="alert" className="border-destructive/30 bg-destructive/5">
+      <CardHeader>
+        <CardTitle>Connect {name} again</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4 text-sm">
+        {connection.last_error && (
+          <p className="text-destructive">{connection.last_error}</p>
+        )}
+        <ol className="flex list-decimal flex-col gap-1.5 pl-4">
+          <li>
+            In {name}, check that your API user is active and get its current
+            password.
+          </li>
+          <li>Disconnect {name} here.</li>
+          <li>Connect again with the API user&apos;s email and password.</li>
+          <li>Replace the webhook in {name} with the new one we give you.</li>
+        </ol>
+        <p className="text-muted-foreground">
+          If the password is still the same and you fixed the problem in {name},
+          you can wait instead: we check again every few hours.
+        </p>
+        <div className="sm:w-48">
+          <DisconnectButton
+            integration={integration}
+            connection={connection}
+            storeCode={storeCode}
+          />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function BackLink() {
   return (
     <Button variant="ghost" size="sm" className="-ml-2 self-start" asChild>
-      <Link href={LIST_HREF}>
+      <Link href={INTEGRATIONS_LIST_HREF}>
         <IconArrowLeft data-icon="inline-start" />
         Integrations
       </Link>
@@ -1163,21 +1205,21 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
   const connection = connections.find(
     (item) => item.integration === integration.id,
   );
-  // A store uses one helpdesk at a time; the backend enforces it.
-  const otherHelpdesk = integrations.find(
+  // A store uses one integration per category; the backend enforces it.
+  const otherInCategory = integrations.find(
     (item) =>
       item.id !== integration.id &&
-      HELPDESK_SLUGS.has(integrationSlug(item)) &&
+      item.category.id === integration.category.id &&
       connections.some((c) => c.integration === item.id),
   );
   const storeName =
     stores.find((store) => store.code === storeCode)?.name ?? storeCode;
-  const requirements = REQUIREMENTS[slug] ?? [];
-  const groupsTerm = GROUPS_TERM[slug];
+  const requirements = INTEGRATION_REQUIREMENTS[slug] ?? [];
+  const groupsTerm = INTEGRATION_GROUPS_TERM[slug];
   const handledGroups = savedGroups(connection);
   const details = [
     { label: "Store", value: storeName },
-    ...ACCOUNT_DETAILS.flatMap(({ key, label }) => {
+    ...INTEGRATION_ACCOUNT_DETAILS.flatMap(({ key, label }) => {
       const value = connection?.attributes.find((a) => a.key === key)?.value;
       return value ? [{ label, value }] : [];
     }),
@@ -1226,6 +1268,24 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
         )}
       </header>
 
+      {connection?.status === "needs_reconnect" &&
+        (SHIPPING_SLUGS.has(slug) ? (
+          <ReconnectNotice
+            integration={integration}
+            connection={connection}
+            storeCode={storeCode}
+          />
+        ) : (
+          connection.last_error && (
+            <p
+              role="alert"
+              className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+            >
+              {connection.last_error}
+            </p>
+          )
+        ))}
+
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-6">
           {connection ? (
@@ -1240,16 +1300,17 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
             ) : (
               webhookCard
             )
-          ) : otherHelpdesk ? (
+          ) : otherInCategory ? (
             <Card>
               <CardHeader>
                 <CardTitle>
-                  {otherHelpdesk.name} is connected to this store
+                  {otherInCategory.name} is connected to this store
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-sm text-muted-foreground">
-                A store can use one helpdesk at a time. Disconnect{" "}
-                {otherHelpdesk.name} first to connect {integration.name}.
+                A store can use one {integration.category.name} integration at a
+                time. Disconnect {otherInCategory.name} first to connect{" "}
+                {integration.name}.
               </CardContent>
             </Card>
           ) : (
@@ -1300,7 +1361,7 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
                     <InfoIcon
                       text={
                         <ol className="flex list-decimal flex-col gap-1.5 pl-4">
-                          {howItWorks(integration.name).map((step) => (
+                          {howItWorks(integration.name, slug).map((step) => (
                             <li key={step.title}>
                               <span className="font-medium">{step.title}.</span>{" "}
                               {step.text}

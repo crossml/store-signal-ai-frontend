@@ -104,3 +104,31 @@ export function FulfillmentBadge({ status }: { status: string | null }) {
     </Badge>
   );
 }
+
+// The backend's ShipmentStatus values, reported by a shipping integration.
+const SHIPMENT_STATUS: Record<string, { tone: Tone; label: string }> = {
+  pending: { tone: "neutral", label: "Waiting for pickup" },
+  in_transit: { tone: "info", label: "In transit" },
+  out_for_delivery: { tone: "info", label: "Out for delivery" },
+  delivered: { tone: "success", label: "Delivered" },
+  delivery_failed: { tone: "danger", label: "Delivery failed" },
+  returning: { tone: "warning", label: "Returning to seller" },
+  returned: { tone: "warning", label: "Returned to seller" },
+  cancelled: { tone: "danger", label: "Cancelled" },
+  lost: { tone: "danger", label: "Lost or damaged" },
+};
+
+/** Badge for `order.shipment_status`; nothing until a platform reports one. */
+export function ShipmentBadge({ status }: { status?: string | null }) {
+  if (!status) return null;
+  const known = SHIPMENT_STATUS[status];
+
+  return (
+    <Badge
+      variant="outline"
+      className={BADGE_TONE_STYLES[known?.tone ?? "neutral"]}
+    >
+      {known?.label ?? status.replace(/_/g, " ")}
+    </Badge>
+  );
+}

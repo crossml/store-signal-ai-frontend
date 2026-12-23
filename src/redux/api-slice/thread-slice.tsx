@@ -486,6 +486,16 @@ export type OrderData = {
   admin_url?: string | null;
   /** Product image per ordered variant (`product_id` of an item). */
   item_images?: Record<string, string>;
+  tracking_company?: string | null;
+  tracking_number?: string | null;
+  tracking_url?: string | null;
+  /** Where the parcel is, as a connected shipping platform reports it; "" until then. */
+  shipment_status?: string;
+  /** The platform's own words for the status. */
+  shipment_label?: string;
+  shipment_last_scan?: string;
+  shipment_expected_at?: string | null;
+  shipment_updated_at?: string | null;
 };
 
 export type ThreadCounts = {

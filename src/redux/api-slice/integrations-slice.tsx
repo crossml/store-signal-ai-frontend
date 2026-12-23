@@ -231,6 +231,8 @@ export type ConnectedStoreIntegration = {
   id: number;
   integration: number;
   status: "connected" | "needs_reconnect" | "paused";
+  /** Why the platform refused us, when the status is needs_reconnect. */
+  last_error?: string;
   attributes: StoreIntegrationAttribute[];
 };
 
@@ -351,8 +353,12 @@ export const SetStoreIntegrationEnabled = createAsyncThunk(
     } catch (error) {
       const data = isAxiosError(error) ? error.response?.data : undefined;
 
+      // Why a platform can't be turned on, such as a refused login.
       toast.error("Couldn't update the integration.", {
-        description: data?.message || "Please try again later.",
+        description:
+          data?.data?.enabled?.[0] ||
+          data?.message ||
+          "Please try again later.",
       });
 
       return thunkAPI.rejectWithValue(

@@ -6,14 +6,10 @@ import {
   type ConnectedStoreIntegration,
   type Integration,
 } from "@/redux/api-slice/integrations-slice";
-import {
-  IconArrowRight,
-  IconCheck,
-  IconPlayerPause,
-  IconPlugConnected,
-} from "@tabler/icons-react";
+import { IconArrowRight, IconPlugConnected } from "@tabler/icons-react";
 
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import { INTEGRATION_STATUS_BADGES } from "@/lib/config";
 import { cn } from "@/lib/utils";
 import { useEffect } from "react";
 import Image from "next/image";
@@ -27,14 +23,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-
-// Slugs of the helpdesks a store can connect. A store uses one at a time.
-export const HELPDESK_SLUGS = new Set([
-  "freshdesk",
-  "zendesk",
-  "gorgias",
-  "intercom",
-]);
 
 /** The integration's segment in its page URL, e.g. "Zoho Desk" -> "zoho-desk". */
 export function integrationSlug(integration: Integration) {
@@ -76,22 +64,16 @@ export function IntegrationLogo({
   );
 }
 
-const STATUS_BADGES = {
-  connected: { label: "Connected", variant: "default", icon: IconCheck },
-  paused: { label: "Off", variant: "secondary", icon: IconPlayerPause },
-  needs_reconnect: {
-    label: "Reconnect needed",
-    variant: "destructive",
-    icon: null,
-  },
-} as const;
-
 export function StatusBadge({
   status,
 }: {
   status: ConnectedStoreIntegration["status"];
 }) {
-  const { label, variant, icon: StatusIcon } = STATUS_BADGES[status];
+  const {
+    label,
+    variant,
+    icon: StatusIcon,
+  } = INTEGRATION_STATUS_BADGES[status];
 
   return (
     <Badge variant={variant}>
