@@ -56,6 +56,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ticketRef } from "@/components/custom/ticket-priority-bar";
 import { useNow } from "@/hooks/use-now";
+import { ShipmentBadge } from "@/components/ui/status-badge";
 import { capitalizeText, formatDate } from "@/lib/helpers";
 import { formatCountdown, slaDueLabel } from "@/lib/sla";
 import {
@@ -726,6 +727,48 @@ function OrderCard({
               <dt className="text-muted-foreground">Shipping Method</dt>
               <dd className="truncate">{order.shipping_method || "—"}</dd>
             </div>
+            {order.tracking_number ? (
+              <div className="flex justify-between gap-4">
+                <dt className="shrink-0 text-muted-foreground">Tracking</dt>
+                <dd className="truncate font-mono">
+                  {order.tracking_url ? (
+                    <a
+                      href={order.tracking_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary hover:underline"
+                    >
+                      {order.tracking_number}
+                    </a>
+                  ) : (
+                    order.tracking_number
+                  )}
+                </dd>
+              </div>
+            ) : null}
+            {order.shipment_status ? (
+              <div className="flex items-center justify-between gap-4">
+                <dt className="shrink-0 text-muted-foreground">Shipment</dt>
+                <dd>
+                  <ShipmentBadge status={order.shipment_status} />
+                </dd>
+              </div>
+            ) : null}
+            {order.shipment_last_scan ? (
+              <div className="flex justify-between gap-4">
+                <dt className="shrink-0 text-muted-foreground">Last scan</dt>
+                <dd className="truncate" title={order.shipment_last_scan}>
+                  {order.shipment_last_scan}
+                </dd>
+              </div>
+            ) : null}
+            {order.shipment_expected_at &&
+            order.shipment_status !== "delivered" ? (
+              <div className="flex justify-between gap-4">
+                <dt className="shrink-0 text-muted-foreground">Expected</dt>
+                <dd>{formatDate(order.shipment_expected_at)}</dd>
+              </div>
+            ) : null}
           </dl>
         </div>
       ) : null}

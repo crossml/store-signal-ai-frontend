@@ -44,8 +44,8 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { StatusBadge } from "@/components/ui/status-badge";
-import { formatDateTime, formatPrice } from "@/lib/helpers";
+import { ShipmentBadge, StatusBadge } from "@/components/ui/status-badge";
+import { formatDate, formatDateTime, formatPrice } from "@/lib/helpers";
 import { cn, goBackOr } from "@/lib/utils";
 import {
   FetchOrderDetails,
@@ -432,6 +432,31 @@ function ShippingPanel({
             "—"
           )}
         </Row>
+        {order.shipment_status ? (
+          <>
+            <Row label="Shipment">
+              <ShipmentBadge status={order.shipment_status} />
+            </Row>
+            {order.shipment_expected_at &&
+            order.shipment_status !== "delivered" ? (
+              <Row label="Expected">
+                {formatDate(order.shipment_expected_at)}
+              </Row>
+            ) : null}
+            {order.shipment_last_scan ? (
+              <Row label="Last scan">
+                <span title={order.shipment_last_scan}>
+                  {order.shipment_last_scan}
+                </span>
+              </Row>
+            ) : null}
+            {order.shipment_updated_at ? (
+              <Row label="Updated">
+                {formatDateTime(order.shipment_updated_at)}
+              </Row>
+            ) : null}
+          </>
+        ) : null}
       </div>
     </Panel>
   );

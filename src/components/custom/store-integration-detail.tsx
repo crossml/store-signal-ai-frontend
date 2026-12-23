@@ -958,7 +958,8 @@ function OnOffSwitch({
         enabled: turningOn,
       }),
     );
-    if (SetStoreIntegrationEnabled.fulfilled.match(result)) {
+    // A refused login changes the status too, and the page then says what to do.
+    if (SetStoreIntegrationEnabled.fulfilled.match(result) || shipping) {
       await dispatch(FetchStoreIntegrations(storeCode));
       setOpen(false);
     }
@@ -972,6 +973,8 @@ function OnOffSwitch({
         <Switch
           checked={enabled}
           onCheckedChange={ask}
+          // Turning it on can't work until it is connected again.
+          disabled={shipping && connection.status === "needs_reconnect"}
           aria-label="Turn this integration on or off"
         />
       </label>
@@ -1050,7 +1053,7 @@ function DisconnectButton({
           <AlertDialogTitle>Disconnect {integration.name}?</AlertDialogTitle>
           <AlertDialogDescription>
             {SHIPPING_SLUGS.has(integrationSlug(integration))
-              ? `Your saved login and this webhook link will be deleted, and shipment updates from ${integration.name} will stop. The delivery details already on your orders will stay. To connect again you'll need your API user's login and a new webhook in ${integration.name}. If you only want to pause it, turn it off instead.`
+              ? `Your saved login and this webhook link will be deleted, and shipment updates from ${integration.name} will stop. The delivery details already on your orders will stay. To connect again you'll need your API user's login and a new webhook in ${integration.name}.${connection.status === "needs_reconnect" ? "" : " If you only want to pause it, turn it off instead."}`
               : `Your saved keys and this webhook link will be deleted, and syncing with ${integration.name} will stop. Tickets that already came in will stay. To connect again you'll need your keys and a new webhook in ${integration.name}. If you only want to pause it, turn it off instead.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -1074,6 +1077,51 @@ function DisconnectButton({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+/** What to do when the platform refuses the saved login. */
+function ReconnectNotice({
+  integration,
+  connection,
+  storeCode,
+}: {
+  integration: Integration;
+  connection: ConnectedStoreIntegration;
+  storeCode: string;
+}) {
+  const { name } = integration;
+  return (
+    <Card role="alert" className="border-destructive/30 bg-destructive/5">
+      <CardHeader>
+        <CardTitle>Connect {name} again</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4 text-sm">
+        {connection.last_error && (
+          <p className="text-destructive">{connection.last_error}</p>
+        )}
+        <ol className="flex list-decimal flex-col gap-1.5 pl-4">
+          <li>
+            In {name}, check that your API user is active and get its current
+            password.
+          </li>
+          <li>Disconnect {name} here.</li>
+          <li>Connect again with the API user&apos;s email and password.</li>
+          <li>Replace the webhook in {name} with the new one we give you.</li>
+        </ol>
+        <p className="text-muted-foreground">
+          If the password is still the same and you fixed the problem in {name},
+          you can wait instead: we check again every few hours.
+        </p>
+        <div className="sm:w-48">
+          <DisconnectButton
+            integration={integration}
+            connection={connection}
+            storeCode={storeCode}
+          />
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -1219,6 +1267,24 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
           />
         )}
       </header>
+
+      {connection?.status === "needs_reconnect" &&
+        (SHIPPING_SLUGS.has(slug) ? (
+          <ReconnectNotice
+            integration={integration}
+            connection={connection}
+            storeCode={storeCode}
+          />
+        ) : (
+          connection.last_error && (
+            <p
+              role="alert"
+              className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+            >
+              {connection.last_error}
+            </p>
+          )
+        ))}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-6">
