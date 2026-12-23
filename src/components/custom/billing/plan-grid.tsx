@@ -11,6 +11,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Typography } from "@/components/ui/typography";
 import { BADGE_TONE_STYLES } from "@/lib/badge-tones";
@@ -29,35 +30,15 @@ const FEATURES_PREVIEW = 5;
 /** StoreSignal contact page. */
 const CONTACT_US_URL = "https://storesignal.ai/contact-us/";
 
-/** Get the monthly price, preferring the backend choice amount. */
-function getMonthlyPrice(plan: BillingPlan): number {
-  return Number(plan.choices?.monthly?.amount ?? plan.monthly_price ?? 0);
-}
-
-/** Get the yearly price, preferring the backend choice amount. */
-function getYearlyPrice(plan: BillingPlan): number {
-  return Number(plan.choices?.yearly?.amount ?? plan.yearly_price ?? 0);
-}
-
-/** Calculate the yearly saving for an individual plan. */
-function getYearlySaving(plan: BillingPlan): number {
-  const monthlyPrice = getMonthlyPrice(plan);
-  const yearlyPrice = getYearlyPrice(plan);
-
-  if (monthlyPrice <= 0 || yearlyPrice <= 0) {
-    return 0;
-  }
-
-  return Math.max(0, monthlyPrice * 12 - yearlyPrice);
-}
-
-/** Calculate the biggest yearly saving across plans. */
-function bestYearlySaving(plans: BillingPlan[]): number {
-  const savings = plans
-    .filter((plan) => getMonthlyPrice(plan) > 0 && getYearlyPrice(plan) > 0)
-    .map((plan) => 1 - getYearlyPrice(plan) / (getMonthlyPrice(plan) * 12));
-
-  return Math.round(Math.max(0, ...savings) * 100);
+/**
+ * The "Save X%" badge: the active yearly discount the backend sends with each
+ * plan sold yearly. 0 hides the badge.
+ */
+function yearlyDiscountPercent(plans: BillingPlan[]): number {
+  const percent = plans.find(
+    (plan) => plan.yearly_discount_percent,
+  )?.yearly_discount_percent;
+  return Number(percent ?? 0);
 }
 
 /**
@@ -67,27 +48,41 @@ function bestYearlySaving(plans: BillingPlan[]): number {
  */
 export default function PlanGrid({
   description = "A higher plan starts today. A smaller plan starts when your current plan period ends.",
+  onboarding = false,
   plans,
   isLoading,
   cycle,
   onCycleChange,
   disabled,
+  busy = null,
   onChoose,
 }: {
   /** The line under the heading (onboarding has its own). */
   description?: string;
+  /**
+   * The onboarding plan step: no Enterprise, and every plan is chosen with
+   * "Choose <plan>", the plan in force too (after a reinstall it is
+   * approved on Shopify again).
+   */
+  onboarding?: boolean;
   plans: BillingPlan[];
   isLoading: boolean;
   cycle: Cycle;
   onCycleChange: (cycle: Cycle) => void;
   /** Payments off, or a payment already in progress. */
   disabled: boolean;
+  /** The payment waiting, e.g. "yearly_plan-3": that card's button spins. */
+  busy?: string | null;
   onChoose: (plan: BillingPlan, choice: PlanChoice) => void;
 }) {
   // One switch for every card, so cards expand and collapse together.
   const [expanded, setExpanded] = useState(false);
-  const savingPercentage = bestYearlySaving(plans);
-  const shown = plans.filter((plan) => plan.choices?.[cycle]);
+  const savingPercentage = yearlyDiscountPercent(plans);
+  const shown = plans.filter(
+    (plan) =>
+      plan.choices?.[cycle] &&
+      !(onboarding && plan.code === ENTERPRISE_PLAN_CODE),
+  );
   // "Recommended" only helps a store picking its first plan.
   const onPaidPlan = plans.some(
     (plan) =>
@@ -145,7 +140,12 @@ export default function PlanGrid({
         </Tabs>
       </div>
       {/* Plan cards */}
-      <div className="grid grid-cols-1 items-stretch gap-5 pt-1 sm:grid-cols-2 xl:grid-cols-4">
+      <div
+        className={cn(
+          "grid grid-cols-1 items-stretch gap-5 pt-1 sm:grid-cols-2",
+          onboarding ? "xl:grid-cols-3" : "xl:grid-cols-4",
+        )}
+      >
         {isLoading &&
           !plans.length &&
           [0, 1, 2, 3].map((index) => (
@@ -158,7 +158,6 @@ export default function PlanGrid({
           // Always use the backend-provided selected-cycle price.
           const price = Number(choice.amount);
           const yearly = cycle === "yearly";
-          const yearlySaving = getYearlySaving(plan);
           // Enterprise keeps its original price.
           // Only its action button changes.
           const enterprise = plan.code === ENTERPRISE_PLAN_CODE;
@@ -326,8 +325,9 @@ export default function PlanGrid({
                     disabled={disabled || locked}
                     onClick={() => onChoose(plan, choice)}
                   >
-                    {choice.free_trial && choice.trial_days > 0
-                      ? "Start Free Trial"
+                    {busy === `${cycle}_plan-${plan.id}` && <Spinner />}
+                    {onboarding && !locked
+                      ? `Choose ${plan.name}`
                       : actionLabel(choice.action, plan.name)}
                   </Button>
                 )}

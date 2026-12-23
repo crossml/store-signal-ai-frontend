@@ -93,7 +93,7 @@ export function GoLiveCard() {
           ) : (
             <IconCheck data-icon="inline-start" />
           )}
-          {allLive ? "Continue" : <>I&apos;ve Added It — Continue</>}
+          {allLive ? "Continue" : <>I&apos;ve Added It</>}
         </Button>
         <Button
           variant="ghost"

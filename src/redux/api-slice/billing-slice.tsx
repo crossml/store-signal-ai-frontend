@@ -85,6 +85,8 @@ export type BillingPlan = {
   /** What the card lists: only what is new or better than `previous_plan`. */
   added_features: PlanCardRow[];
   choices: { monthly: PlanChoice | null; yearly: PlanChoice | null } | null;
+  /** The active yearly discount, e.g. "10.00", for the "Save X%" badge; null when not sold yearly. */
+  yearly_discount_percent: string | null;
 };
 
 /** A credit pack the company can buy. */
@@ -242,6 +244,8 @@ export type CheckoutRequest = {
   top_up_pack?: number;
   /** Free-text top-up amount (in the active currency); credits derive from it. */
   amount?: number;
+  /** In the free trial, its own plan starts when the trial ends, not today. */
+  keep?: boolean;
 };
 
 /** The options Razorpay Checkout opens with, from the backend. */

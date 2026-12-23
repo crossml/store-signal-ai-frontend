@@ -96,6 +96,7 @@ export function TicketStatus({ status }: { status: string }) {
     open: { label: "Open", tone: "danger" },
     reopen: { label: "Reopened", tone: "danger" },
     snoozed: { label: "Snoozed", tone: "warning" },
+    waiting_for_customer: { label: "Waiting for Customer", tone: "warning" },
     resolved: { label: "Resolved", tone: "success" },
     closed: { label: "Closed", tone: "neutral" },
   };

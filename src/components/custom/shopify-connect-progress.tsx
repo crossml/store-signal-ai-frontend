@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { IconCheck, IconCircleCheck } from "@tabler/icons-react";
 
 import { SHOPIFY_CONNECT_STEPS } from "@/lib/config";
@@ -19,15 +20,19 @@ import { Spinner } from "@/components/ui/spinner";
 import { Typography } from "@/components/ui/typography";
 
 /**
- * Progress dialog for a Shopify return on Settings → Stores. The layout's
+ * Progress dialog for a Shopify return, on any page. The layout's
  * ShopifyOauthReturn handler strips the OAuth params and fires the callback
- * request; without this the user lands on a plain store list with nothing
- * saying their connect is still being finished. Opens itself when that
- * request starts (loading turning true is the signal — stale success from
- * an earlier flow never opens it) and walks a paced timeline until the
- * backend answers.
+ * request; without this the user lands on a page with nothing saying their
+ * connect is still being finished. Opens itself when that request starts
+ * (loading turning true is the signal — stale success from an earlier flow
+ * never opens it) and walks a paced timeline until the backend answers.
+ * Onboarding shows its own progress in its drawer, so not then.
  */
 export function ShopifyConnectProgress() {
+  const { data: session } = useSession();
+  const onboarding = !!(
+    session?.user?.onboarding_pending && session.user.is_staff
+  );
   const {
     CompleteShopifyOauthIsLoading,
     CompleteShopifyOauthIsSuccess,
@@ -65,14 +70,19 @@ export function ShopifyConnectProgress() {
     return () => clearInterval(handle);
   }, [open, CompleteShopifyOauthIsLoading]);
 
-  if (!open) return null;
+  // A store active in another account gets its own dialog instead
+  // (StoreTakenDialog, from ShopifyOauthReturn).
+  const taken =
+    typeof CompleteShopifyOauthIsError === "object" &&
+    CompleteShopifyOauthIsError !== null &&
+    "holder" in CompleteShopifyOauthIsError;
+  if (!open || taken || onboarding) return null;
 
   const finished = !CompleteShopifyOauthIsLoading;
   const failed = finished && !!CompleteShopifyOauthIsError;
   const currentStep = CompleteShopifyOauthIsSuccess
     ? SHOPIFY_CONNECT_STEPS.length - 1
     : step;
-  const failedTopics = Object.entries(connected?.webhooks?.failed ?? {});
   const errorMessage =
     typeof CompleteShopifyOauthIsError === "object" &&
     CompleteShopifyOauthIsError !== null &&
@@ -90,14 +100,14 @@ export function ShopifyConnectProgress() {
             {failed
               ? "Couldn't Connect The Store"
               : CompleteShopifyOauthIsSuccess
-                ? `${connected?.store_name ?? "Store"} is connected`
+                ? `${connected?.store_name ?? "Store"} Is Connected`
                 : "Setting Up Your Store"}
           </DialogTitle>
           <DialogDescription>
             {failed
               ? errorMessage ||
                 "Shopify didn't complete the handshake. Start the connect again from this page."
-              : "You're back from Shopify — finishing the connection for you."}
+              : "Finishing the connection with Shopify."}
           </DialogDescription>
         </DialogHeader>
 
@@ -138,31 +148,15 @@ export function ShopifyConnectProgress() {
           </ol>
         )}
 
-        {CompleteShopifyOauthIsSuccess &&
-          (failedTopics.length === 0 ? (
-            <div className="flex items-center gap-2 rounded-md bg-emerald-500/10 p-3 text-emerald-700 dark:text-emerald-400">
-              <IconCircleCheck className="size-5 shrink-0" />
-              <Typography variant="small" as="span">
-                All store updates are subscribed. You&apos;re good to go.
-              </Typography>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-1 rounded-md bg-amber-500/10 p-3">
-              <Typography
-                variant="small"
-                className="text-amber-700 dark:text-amber-400"
-              >
-                The store is connected, but some updates couldn&apos;t be
-                subscribed:
-              </Typography>
-              <Typography variant="muted" className="text-sm">
-                {failedTopics
-                  .map(([topic, reason]) => `${topic} (${reason})`)
-                  .join(", ")}
-                . Reconnecting the store retries them.
-              </Typography>
-            </div>
-          ))}
+        {/* A failed webhook is logged on the backend, not shown here. */}
+        {CompleteShopifyOauthIsSuccess && (
+          <div className="flex items-center gap-2 rounded-md bg-emerald-500/10 p-3 text-emerald-700 dark:text-emerald-400">
+            <IconCircleCheck className="size-5 shrink-0" />
+            <Typography variant="small" as="span">
+              All set. You&apos;re good to go.
+            </Typography>
+          </div>
+        )}
 
         {finished && (
           <DialogFooter>

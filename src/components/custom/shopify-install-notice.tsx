@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { toast } from "sonner";
 import {
   IconAlertTriangle,
+  IconBuildingStore,
   IconCircleCheck,
   IconInfoCircle,
 } from "@tabler/icons-react";
+import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 
 import {
   Card,
@@ -15,7 +16,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Spinner } from "@/components/ui/spinner";
 import { SHOPIFY_INSTALL_PENDING_KEY } from "@/lib/config";
 import {
   finishShopifyInstall,
@@ -41,9 +41,7 @@ function busyNotice(kind: "return" | "launch"): Notice {
   return {
     tone: "busy",
     title:
-      kind === "return"
-        ? "Finishing your Shopify install…"
-        : "Connecting your Shopify store…",
+      kind === "return" ? "Setting Up StoreSignal" : "Connecting To Shopify",
     text: "This takes a few seconds.",
   };
 }
@@ -54,25 +52,25 @@ function outcomeNotice(outcome: ShopifyInstallOutcome): Notice {
     case "created":
       return {
         tone: "done",
-        title: "Your StoreSignal account is ready",
-        text: `We're setting up your workspace for ${outcome.store_name}. Your login details will arrive at ${outcome.email} in a minute, then log in below. No email? Use "Forgot password".`,
+        title: "Your StoreSignal Account Is Ready",
+        text: `We're emailing your login details to ${outcome.email}. Use them to log in below. Didn't get the email? Use Forgot Password.`,
       };
     case "email_exists":
       return {
         tone: "info",
-        title: "You already have a StoreSignal account",
+        title: "You Already Have A StoreSignal Account",
         text: `${outcome.email} already has an account. Log in below, then open StoreSignal again from your Shopify admin to connect ${outcome.store_name}.`,
       };
     case "reconnected":
       return {
         tone: "done",
-        title: `${outcome.store_name} is connected again`,
+        title: `${outcome.store_name} Is Connected Again`,
         text: "Log in below to continue.",
       };
     default:
       return {
         tone: "info",
-        title: "Log in to continue",
+        title: "Log In To Continue",
         text: "Then open StoreSignal again from your Shopify admin.",
       };
   }
@@ -84,18 +82,10 @@ function failed(kind: "return" | "launch", message: string): Notice {
     tone: "error",
     title:
       kind === "return"
-        ? "Couldn't finish with Shopify"
-        : "Couldn't start with Shopify",
+        ? "Couldn't Finish With Shopify"
+        : "Couldn't Start With Shopify",
     text: message,
   };
-}
-
-/** Said when the merchant comes back from Shopify without finishing. */
-function notFinished() {
-  toast.error("Your Shopify install wasn't finished", {
-    description:
-      "Open StoreSignal from your Shopify admin and approve the app to continue.",
-  });
 }
 
 /**
@@ -109,8 +99,14 @@ function notFinished() {
  * 2. Return (code + state): finish it; the backend creates the account (or
  *    renews the token) and this says what happened.
  * Nobody is signed in here: the owner logs in with the emailed password.
+ * While the backend works, a setup screen takes the place of the login
+ * form (children); the form comes in once the work is done.
  */
-export function ShopifyInstallNotice() {
+export function ShopifyInstallNotice({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   // What this page was opened with, read once: the URL is cleaned at once.
@@ -124,13 +120,10 @@ export function ShopifyInstallNotice() {
   useEffect(() => {
     if (handled.current) return;
     handled.current = true;
-    const leftForShopify = sessionStorage.getItem(SHOPIFY_INSTALL_PENDING_KEY);
     sessionStorage.removeItem(SHOPIFY_INSTALL_PENDING_KEY);
-    if (!kind) {
-      // Back on a fresh load after leaving for Shopify without finishing.
-      if (leftForShopify) notFinished();
-      return;
-    }
+    // Back on a fresh load after leaving for Shopify without finishing:
+    // nothing to say, the login page is all they need.
+    if (!kind) return;
 
     const query = new URLSearchParams(window.location.search);
     // Drop the query so a refresh can't replay it and the login form
@@ -139,11 +132,19 @@ export function ShopifyInstallNotice() {
 
     const work =
       kind === "return"
-        ? finishShopifyInstall(query.toString()).then((answer) =>
-            answer.ok
-              ? outcomeNotice(answer.outcome)
-              : failed(kind, answer.message),
-          )
+        ? finishShopifyInstall(query.toString()).then((answer) => {
+            if (!answer.ok) return failed(kind, answer.message);
+            // A reinstall: Shopify asks the owner to approve the store's
+            // plan again, then sends them back to log in.
+            if (
+              answer.outcome.result === "reconnected" &&
+              answer.outcome.plan_approval_url
+            ) {
+              window.location.assign(answer.outcome.plan_approval_url);
+              return null;
+            }
+            return outcomeNotice(answer.outcome);
+          })
         : startShopifyInstall(Object.fromEntries(query)).then((answer) => {
             if (!answer.ok) return failed(kind, answer.message);
             if (answer.authorizeUrl) {
@@ -153,7 +154,7 @@ export function ShopifyInstallNotice() {
             }
             return {
               tone: "info" as const,
-              title: "Log in to open StoreSignal",
+              title: "Log In To Open StoreSignal",
               text: "This Shopify store is already connected to StoreSignal.",
             };
           });
@@ -163,41 +164,87 @@ export function ShopifyInstallNotice() {
   }, [kind, router]);
 
   // Back from Shopify's page restored from the browser's back/forward
-  // cache: the "Connecting…" card would stay up forever.
+  // cache: the setup screen would stay up forever.
   useEffect(() => {
     const onPageShow = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
       if (!sessionStorage.getItem(SHOPIFY_INSTALL_PENDING_KEY)) return;
       sessionStorage.removeItem(SHOPIFY_INSTALL_PENDING_KEY);
       setNotice(null);
-      notFinished();
     };
     window.addEventListener("pageshow", onPageShow);
     return () => window.removeEventListener("pageshow", onPageShow);
   }, []);
 
-  if (!notice) return null;
-  const Icon = notice.tone === "busy" ? null : ICONS[notice.tone];
+  const busy = notice?.tone === "busy";
+  const Icon = notice && notice.tone !== "busy" ? ICONS[notice.tone] : null;
   return (
-    <Card className="mb-6" role={notice.tone === "error" ? "alert" : "status"}>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          {Icon ? (
-            <Icon
-              className={
-                notice.tone === "error"
-                  ? "size-5 text-destructive"
-                  : "size-5 text-primary"
-              }
-              aria-hidden
-            />
-          ) : (
-            <Spinner />
-          )}
-          {notice.title}
-        </CardTitle>
-        <CardDescription>{notice.text}</CardDescription>
-      </CardHeader>
-    </Card>
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence mode="wait" initial={false}>
+        {busy ? (
+          <motion.div
+            key="setup"
+            role="status"
+            className="flex flex-col items-center gap-6 py-10 text-center"
+            exit={{ opacity: 0, y: -12, transition: { duration: 0.15 } }}
+          >
+            {/* Store icon inside a turning ring while the backend works. */}
+            <div className="relative flex size-24 items-center justify-center rounded-full bg-primary/5">
+              <span
+                className="absolute inset-0 animate-spin rounded-full border-2 border-primary/15 border-t-primary"
+                aria-hidden
+              />
+              <div className="flex size-16 items-center justify-center rounded-full bg-primary/10">
+                <IconBuildingStore
+                  className="size-7 text-primary"
+                  aria-hidden
+                />
+              </div>
+            </div>
+            <div className="flex flex-col items-center gap-2">
+              <h1 className="text-2xl font-semibold tracking-tight">
+                {notice.title}
+              </h1>
+              <p className="text-sm text-muted-foreground">{notice.text}</p>
+            </div>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="login"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              transition: { type: "spring", bounce: 0, duration: 0.4 },
+            }}
+          >
+            {notice && (
+              <Card
+                className="mb-6"
+                role={notice.tone === "error" ? "alert" : "status"}
+              >
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    {Icon && (
+                      <Icon
+                        className={
+                          notice.tone === "error"
+                            ? "size-5 text-destructive"
+                            : "size-5 text-primary"
+                        }
+                        aria-hidden
+                      />
+                    )}
+                    {notice.title}
+                  </CardTitle>
+                  <CardDescription>{notice.text}</CardDescription>
+                </CardHeader>
+              </Card>
+            )}
+            {children}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </MotionConfig>
   );
 }

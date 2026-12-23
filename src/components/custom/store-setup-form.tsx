@@ -1,8 +1,12 @@
 "use client";
 
-import { type FormEvent, useEffect, useState } from "react";
+// Custom stores and Magento are commented out for now, so the Shopify app
+// review only sees Shopify. To bring them back, uncomment the lines marked
+// "Custom store" in this file.
+// Custom store: import { type FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
-import { useSession } from "next-auth/react";
+// Custom store: import { useSession } from "next-auth/react";
 import { IconArrowRight } from "@tabler/icons-react";
 
 import {
@@ -13,11 +17,11 @@ import {
 } from "@/lib/config";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+// Custom store: import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import {
-  CreateCustomStore,
+  // Custom store: CreateCustomStore,
   GetShopifyInstallLink,
 } from "@/redux/api-slice/onboarding-slice";
 import { useAppDispatch } from "@/redux/hooks";
@@ -30,9 +34,14 @@ import {
   FieldTitle,
 } from "@/components/ui/field";
 
+// Only Shopify is offered while custom stores and Magento are commented out.
+const OFFERED_PLATFORMS = STORE_PLATFORMS.filter(
+  (option) => option.value === "shopify",
+);
+
 export function StoreSetupForm({
   redirectToSetting = false,
-  onCustomStoreAdded,
+  // Custom store: onCustomStoreAdded,
 }: {
   /** Pass true when the form is opened from Settings → Stores, so the
    * connect returns the user there instead of the onboarding page. */
@@ -42,13 +51,13 @@ export function StoreSetupForm({
   onCustomStoreAdded?: () => void;
 }) {
   const dispatch = useAppDispatch();
-  const { update } = useSession();
+  // Custom store: const { update } = useSession();
   const [platform, setPlatform] = useState<StorePlatform>("shopify");
   // True from the click until the browser leaves for Shopify.
   const [opening, setOpening] = useState(false);
-  // A custom store: its website address, as typed (the backend cleans it).
-  const [url, setUrl] = useState("");
-  const [adding, setAdding] = useState(false);
+  // Custom store: its website address, as typed (the backend cleans it).
+  // const [url, setUrl] = useState("");
+  // const [adding, setAdding] = useState(false);
 
   // Back from Shopify restores this page from the back/forward cache with
   // the button still "Opening…": make it usable again.
@@ -80,21 +89,21 @@ export function StoreSetupForm({
     window.location.assign(result.payload);
   };
 
-  // Create the custom store; our team connects its data afterwards.
-  const addCustomStore = async (event: FormEvent) => {
-    event.preventDefault();
-    setAdding(true);
-    const result = await dispatch(CreateCustomStore(url));
-    if (!CreateCustomStore.fulfilled.match(result)) {
-      setAdding(false);
-      return;
-    }
-    // The first store moves onboarding on; the session carries the step.
-    await update();
-    setAdding(false);
-    setUrl("");
-    onCustomStoreAdded?.();
-  };
+  // Custom store: create it; our team connects its data afterwards.
+  // const addCustomStore = async (event: FormEvent) => {
+  //   event.preventDefault();
+  //   setAdding(true);
+  //   const result = await dispatch(CreateCustomStore(url));
+  //   if (!CreateCustomStore.fulfilled.match(result)) {
+  //     setAdding(false);
+  //     return;
+  //   }
+  //   // The first store moves onboarding on; the session carries the step.
+  //   await update();
+  //   setAdding(false);
+  //   setUrl("");
+  //   onCustomStoreAdded?.();
+  // };
 
   return (
     <FieldGroup>
@@ -106,7 +115,7 @@ export function StoreSetupForm({
           className="gap-3"
           onValueChange={(value) => setPlatform(value as StorePlatform)}
         >
-          {STORE_PLATFORMS.map((option) => (
+          {OFFERED_PLATFORMS.map((option) => (
             <FieldLabel
               key={option.value}
               htmlFor={`store-platform-${option.value}`}
@@ -134,7 +143,11 @@ export function StoreSetupForm({
                       <Badge variant="secondary">Coming Soon</Badge>
                     )}
                   </FieldTitle>
-                  <FieldDescription>{option.description}</FieldDescription>
+                  {/* Fill the line: the field's default balances the lines,
+                      which breaks early and leaves the right side empty. */}
+                  <FieldDescription className="text-pretty!">
+                    {option.description}
+                  </FieldDescription>
                 </FieldContent>
               </Field>
             </FieldLabel>
@@ -142,7 +155,7 @@ export function StoreSetupForm({
         </RadioGroup>
       </Field>
 
-      {platform === "custom" ? (
+      {/* Custom store: its website address form, shown when "custom" is picked.
         <form onSubmit={addCustomStore} className="flex flex-col gap-4">
           <Field>
             <FieldLabel htmlFor="custom-store-url">Store Website</FieldLabel>
@@ -174,7 +187,8 @@ export function StoreSetupForm({
             )}
           </Button>
         </form>
-      ) : (
+      */}
+      {platform === "shopify" && (
         <Field>
           <Button
             size="lg"

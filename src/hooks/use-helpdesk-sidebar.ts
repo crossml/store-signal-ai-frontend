@@ -14,14 +14,18 @@ import {
 
 // The statuses the list's filter can add (`?status=`); anything else in the
 // URL is ignored.
-const FILTER_STATUSES: SupportTicketStatus[] = ["resolved", "closed"];
+const FILTER_STATUSES: SupportTicketStatus[] = [
+  "waiting_for_customer",
+  "resolved",
+  "closed",
+];
 
 /**
  * The sub-sidebar to show, with the help desk's views counted.
  *
  * Any other area's sub-sidebar comes back untouched and nothing is fetched.
  * The counts cover the open and reopened tickets the tabs show, plus any
- * resolved or closed ones picked in the list's filter, and are fetched again
+ * waiting, resolved or closed ones picked in the list's filter, and are fetched again
  * when the store or those statuses change and whenever a ticket changes.
  */
 export function useHelpdeskSidebar(
@@ -52,10 +56,14 @@ export function useHelpdeskSidebar(
     void dispatch(
       FetchSupportTicketFilterCounts({
         storeCode,
-        status: [
-          ...HELPDESK_ACTIVE_STATUSES,
-          ...FILTER_STATUSES.filter((status) => picked.includes(status)),
-        ],
+        // "all" sends no status, so every status is counted.
+        status:
+          statusParam === "all"
+            ? []
+            : [
+                ...HELPDESK_ACTIVE_STATUSES,
+                ...FILTER_STATUSES.filter((status) => picked.includes(status)),
+              ],
       }),
     );
   }, [dispatch, isHelpdesk, storeCode, statusParam]);

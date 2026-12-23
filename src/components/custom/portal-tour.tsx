@@ -414,19 +414,17 @@ function PortalTourOverlay({ pathname }: { pathname: string | null }) {
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          {isLast ? (
-            <span />
-          ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="-ml-2 text-muted-foreground"
-              onClick={() => finish("skipped")}
-            >
-              Skip Tour
-            </Button>
-          )}
+          {/* On every step, the last one too: the tour can be left at any
+              point. */}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="-ml-2 text-muted-foreground"
+            onClick={() => finish("skipped")}
+          >
+            Skip Tour
+          </Button>
           <div className="flex gap-2">
             <Button
               type="button"
