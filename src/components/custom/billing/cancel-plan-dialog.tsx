@@ -117,23 +117,7 @@ export default function CancelPlanDialog({
                 ))}
               </ul>
             </div>
-            {cancel.features.length > 0 && (
-              <div className="flex flex-col gap-1.5">
-                <Typography variant="small" as="p">
-                  {planName} Features You Lose
-                </Typography>
-                <div className="flex flex-wrap gap-1.5">
-                  {cancel.features.map((feature) => (
-                    <span
-                      key={feature}
-                      className="rounded-md bg-muted px-2 py-0.5 text-xs"
-                    >
-                      {feature}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
+
             {scheduledName && (
               <Typography variant="muted" as="p">
                 Your planned switch to {scheduledName} is cancelled too.

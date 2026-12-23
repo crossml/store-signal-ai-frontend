@@ -10,9 +10,6 @@ import {
 } from "@/components/custom/billing/billing-format";
 import BuyCreditsDialog from "@/components/custom/billing/buy-credits-dialog";
 import CancelPlanDialog from "@/components/custom/billing/cancel-plan-dialog";
-import ChangePlanDialog, {
-  type PlanTarget,
-} from "@/components/custom/billing/change-plan-dialog";
 import {
   CreditsCard,
   CurrentPlanCard,
@@ -20,6 +17,7 @@ import {
 import PlanGrid from "@/components/custom/billing/plan-grid";
 import { PageHeading } from "@/components/custom/page-heading";
 import { Spinner } from "@/components/ui/spinner";
+import { useOnReturn } from "@/hooks/use-on-return";
 import {
   CheckoutDismissed,
   openRazorpayCheckout,
@@ -33,6 +31,7 @@ import {
   fetchBillingPlans,
   fetchTopUpPacks,
   verifyBillingPayment,
+  type BillingPlan,
   type CancelReason,
   type CheckoutRequest,
   type CheckoutResult,
@@ -116,7 +115,6 @@ export default function Billing({
 
   // The owner's pick; until then the Yearly tab.
   const [pickedCycle, setCycle] = useState<Cycle | null>(null);
-  const [target, setTarget] = useState<PlanTarget | null>(null);
   const [packsOpen, setPacksOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
   // Which payment is waiting, e.g. "top_up-3", so only its button spins.
@@ -127,6 +125,12 @@ export default function Billing({
   // Plan and credits belong to the picked store; reloaded when it changes.
   const storeCode = useAppSelector(
     (state) => state.GetStoresReducer.selectedStore,
+  );
+  // A deactivated store's chat is off for that reason, not its balance.
+  const deactivated = useAppSelector((state) =>
+    state.GetStoresReducer.GetStoresState.GetStoresListData.some(
+      (item) => item.code === storeCode && item.is_active === false,
+    ),
   );
   const refresh = useCallback(() => {
     if (!storeCode) return;
@@ -139,6 +143,10 @@ export default function Billing({
     refresh();
     dispatch(fetchTopUpPacks());
   }, [dispatch, refresh]);
+
+  // Back on this tab (a plan approved, or the app uninstalled, in Shopify):
+  // the billing again.
+  useOnReturn(refresh);
 
   // Onboarding: the store connected a moment ago may not be in the store
   // list yet; loading it lets the store switcher pick it.
@@ -219,10 +227,8 @@ export default function Billing({
             description: `${name} starts on ${formatDate(starts_on)}. Until then you keep your current plan.`,
           });
         } else if (result === "pending") {
-          toast.info("Shopify hasn't confirmed the charge yet.", {
-            description:
-              "It will show here in a minute. Please don't buy again.",
-          });
+          // Shopify confirms an approval a few seconds late: the page
+          // checks again by itself, with no message.
           RECHECK_AFTER_MS.forEach((delay) => setTimeout(refresh, delay));
         } else if (result === "declined") {
           toast.warning("The charge wasn't approved on Shopify.", {
@@ -243,7 +249,9 @@ export default function Billing({
   // Yearly is shown first (user, 2026-12-10); the owner can switch tabs.
   const cycle: Cycle = pickedCycle ?? "yearly";
 
-  const enabled = Boolean(overview?.payments_enabled);
+  // A deactivated store (app uninstalled) is read only: the banner above
+  // says how to activate it, so its plan can't be changed meanwhile.
+  const enabled = Boolean(overview?.payments_enabled) && !deactivated;
   // Billed through Shopify: dialogs name Shopify, never Razorpay.
   const onShopify = overview?.provider === "shopify";
   const onPaidPlan = Boolean(credits?.plan && !credits.is_free);
@@ -270,7 +278,6 @@ export default function Billing({
         // The plan in force simply goes on: nothing to approve.
         if (options.kept) {
           toast.success(`You're staying on ${options.description}.`);
-          setTarget(null);
           refresh();
           return;
         }
@@ -279,8 +286,7 @@ export default function Billing({
         window.location.assign(options.confirmation_url);
         return;
       }
-      // Close our dialogs so Razorpay's window is in front.
-      setTarget(null);
+      // Close our dialog so Razorpay's window is in front.
       setPacksOpen(false);
       const result = await openRazorpayCheckout(options);
       approvedInRazorpay = true;
@@ -344,20 +350,25 @@ export default function Billing({
   };
 
   /**
+   * Buy a plan at once, with no popup of ours: Shopify's approval page or
+   * Razorpay's Checkout shows the price, and when it starts is the backend's
+   * rule (a higher plan today, a smaller one when the paid period ends).
+   */
+  const choosePlan = (plan: BillingPlan, planCycle: Cycle) =>
+    pay(
+      { purpose: `${planCycle}_plan`, plan: plan.id },
+      `${planCycle}_plan-${plan.id}`,
+    );
+
+  /**
    * Keep the current plan instead of the scheduled change: buy it again to
    * start when the paid period ends (the backend schedules it), which drops
    * the change once approved.
    */
   const keepCurrentPlan = () => {
     const keepCycle = currentCycle as Cycle | null;
-    const choice = keepCycle ? currentPlan?.choices?.[keepCycle] : null;
-    if (!currentPlan || !keepCycle || !choice) return;
-    setTarget({
-      plan: currentPlan,
-      cycle: keepCycle,
-      choice,
-      keep: overview?.scheduled_change?.plan.name,
-    });
+    if (!currentPlan || !keepCycle || !currentPlan.choices?.[keepCycle]) return;
+    choosePlan(currentPlan, keepCycle);
   };
 
   /** Activate Now: the trial's own plan, started and charged today. */
@@ -367,17 +378,24 @@ export default function Billing({
   const trialChoice = trialCycle ? currentPlan?.choices?.[trialCycle] : null;
   const activateNow =
     currentPlan && trialCycle && trialChoice?.action === "activate"
+      ? () => choosePlan(currentPlan, trialCycle)
+      : undefined;
+  /** Keep the trial's own plan from the trial's end, once nothing follows it. */
+  const keepTrialPlan =
+    currentPlan && trialCycle && trialChoice?.action === "activate"
       ? () =>
-          setTarget({
-            plan: currentPlan,
-            cycle: trialCycle,
-            choice: trialChoice,
-          })
+          pay(
+            {
+              purpose: `${trialCycle}_plan`,
+              plan: currentPlan.id,
+              keep: true,
+            },
+            "keep-trial",
+          )
       : undefined;
 
   const scheduled = overview?.scheduled_change;
   const autoRenew = overview?.auto_renew;
-  const currentName = onPaidPlan ? (credits?.plan?.name ?? null) : null;
   // The plan in force can be bought again to go on (it stops renewing, or
   // its renewal failed): "Keep <plan>" on the plan card does it.
   const canKeep =
@@ -406,10 +424,12 @@ export default function Billing({
             credits={credits}
             overview={overview}
             busy={busy !== null}
+            deactivated={deactivated}
             onTurnOff={() => setConfirm(true)}
             canKeep={canKeep}
             onKeepPlan={keepCurrentPlan}
             onActivate={activateNow}
+            onKeepTrial={keepTrialPlan}
           />
           <CreditsCard
             credits={credits}
@@ -422,7 +442,11 @@ export default function Billing({
       <PlanGrid
         description={
           onboarding
-            ? description
+            ? // No trial left (a reinstall, or a company that had it): the
+              // onboarding line about the free trial would be wrong.
+              plans.some((plan) => plan.choices?.[cycle]?.free_trial)
+              ? description
+              : "Pick the plan that fits your store."
             : credits?.is_trial
               ? "A plan you pick now starts when your free trial ends."
               : undefined
@@ -431,23 +455,10 @@ export default function Billing({
         isLoading={FetchBillingPlansState.FetchBillingPlansIsLoading}
         cycle={cycle}
         onCycleChange={setCycle}
+        onboarding={onboarding}
         disabled={!enabled || busy !== null}
-        onChoose={(plan, choice) => setTarget({ plan, cycle, choice })}
-      />
-
-      <ChangePlanDialog
-        target={target}
-        currentPlanName={currentName}
-        currentCycle={currentCycle}
-        busy={busy !== null}
-        onShopify={onShopify}
-        onClose={() => setTarget(null)}
-        onConfirm={({ plan, cycle: targetCycle }) =>
-          pay(
-            { purpose: `${targetCycle}_plan`, plan: plan.id },
-            `${targetCycle}_plan-${plan.id}`,
-          )
-        }
+        busy={busy}
+        onChoose={(plan) => choosePlan(plan, cycle)}
       />
 
       <BuyCreditsDialog

@@ -83,9 +83,13 @@ export function CreateTicketAction({
           if (!CreateSupportTicket.fulfilled.match(result)) {
             return { ok: false, payload: result.payload };
           }
-          // Opened only on its own status's tab. From another tab the agent
-          // stays where they were, and the ticket waits under its own tab.
-          if (result.payload.status === helpdeskQueue) {
+          // Opened only on its own status's tab or on All. From another tab
+          // the agent stays where they were, and the ticket waits under its
+          // own tab.
+          if (
+            helpdeskQueue === "all" ||
+            result.payload.status === helpdeskQueue
+          ) {
             router.push(`/helpdesk?ticket=${result.payload.id}`);
           }
           return { ok: true };

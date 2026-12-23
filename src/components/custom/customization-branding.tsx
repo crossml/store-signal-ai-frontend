@@ -1,4 +1,5 @@
 "use client";
+import { SectionCard } from "@/components/custom/section-card";
 
 import { useRef } from "react";
 import dynamic from "next/dynamic";
@@ -42,6 +43,7 @@ const WELCOME_LIMIT = 500;
 const GREETING_LIMIT = 180;
 
 type CustomizationBrandingProps = {
+  part?: "all" | "logo" | "greeting";
   logoUrl: string | null;
   welcomeMessage: string;
   greetingMessage: string;
@@ -58,6 +60,7 @@ type CustomizationBrandingProps = {
 };
 
 export default function CustomizationBranding({
+  part = "all",
   logoUrl,
   welcomeMessage,
   greetingMessage,
@@ -69,6 +72,98 @@ export default function CustomizationBranding({
 }: CustomizationBrandingProps) {
   const greetingLength = greetingMessage.trim().length;
   const logoInputRef = useRef<HTMLInputElement | null>(null);
+
+  if (part === "greeting") {
+    return (
+      <SectionCard
+        title="Greeting"
+        description="The first message the chatbot sends when the chat opens."
+      >
+        <div className="flex flex-col gap-1">
+          <RichTextArea
+            id="greeting-message"
+            maxLength={GREETING_LIMIT}
+            placeholder="Hi there! How can I help you today?"
+            value={greetingMessage}
+            useMarkdown
+            onChange={(value) =>
+              onGreetingChange(value.slice(0, GREETING_LIMIT))
+            }
+          />
+          <Typography variant="caption">
+            {greetingLength}/{GREETING_LIMIT} characters
+          </Typography>
+          {fieldErrors?.greeting_message && (
+            <Typography variant="caption" className="text-destructive">
+              {fieldErrors.greeting_message}
+            </Typography>
+          )}
+        </div>
+      </SectionCard>
+    );
+  }
+
+  if (part === "logo") {
+    return (
+      <section className="flex items-center gap-4">
+        <input
+          ref={logoInputRef}
+          id="logo-upload"
+          type="file"
+          accept="image/*,.webp"
+          className="hidden"
+          onChange={onLogoUpload}
+        />
+        {logoUrl ? (
+          <div className="relative size-20">
+            <img
+              src={logoUrl}
+              alt="Chatbot logo"
+              className="size-20 rounded-md border bg-muted object-contain p-1"
+            />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="icon"
+                  aria-label="Edit logo"
+                  className="absolute -right-2 -top-2 size-7 rounded-full shadow"
+                >
+                  <IconPencil className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={onRemoveLogo}>
+                  <IconTrash /> Remove Logo
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => logoInputRef.current?.click()}
+                >
+                  <IconPhoto /> Upload Image
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => logoInputRef.current?.click()}
+            aria-label="Upload logo"
+            className="flex size-20 items-center justify-center rounded-md border-2 border-dashed text-muted-foreground"
+          >
+            <IconPlus className="size-6" />
+          </button>
+        )}
+        <div className="flex flex-col gap-1">
+          <FieldLabel htmlFor="logo-upload">Logo</FieldLabel>
+          <FieldDescription>
+            PNG, JPG, SVG, or WEBP, up to 2MB.
+          </FieldDescription>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <Card>
@@ -193,10 +288,13 @@ export default function CustomizationBranding({
           </div>
           <RichTextArea
             id="greeting-message"
+            maxLength={GREETING_LIMIT}
             placeholder="Hi there! How can I help you today?"
             value={greetingMessage}
             useMarkdown
-            onChange={onGreetingChange}
+            onChange={(value) =>
+              onGreetingChange(value.slice(0, GREETING_LIMIT))
+            }
           />
           <div className="flex flex-col items-start gap-1">
             {/* Over the limit reads as an error before the server says so

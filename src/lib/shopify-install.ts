@@ -27,7 +27,13 @@ export type ShopifyInstallOutcome =
       email: string;
       store_name: string;
     }
-  | { result: "reconnected"; email: null; store_name: string };
+  | {
+      result: "reconnected";
+      email: null;
+      store_name: string;
+      /** Shopify's page to approve the store's plan again after a reinstall, else "". */
+      plan_approval_url: string;
+    };
 
 type Failure = { ok: false; message: string };
 

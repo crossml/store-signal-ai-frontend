@@ -1,19 +1,15 @@
-import { Suspense } from "react";
-
-import PersonaIdentity from "@/clients/persona-identity";
+import HomePageBuilder from "@/clients/home-page-builder";
 import { AreaSubPage } from "@/components/custom/area-sub-page";
 import { areaSectionMetadata } from "@/lib/nav-areas";
 
-const HREF = "/brand-voice/persona-identity";
+const HREF = "/brand-voice/home-page-builder";
 
 export const metadata = areaSectionMetadata(HREF);
 
 export default function Page() {
   return (
     <AreaSubPage href={HREF}>
-      <Suspense fallback={null}>
-        <PersonaIdentity />
-      </Suspense>
+      <HomePageBuilder />
     </AreaSubPage>
   );
 }

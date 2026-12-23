@@ -3,6 +3,12 @@ import { Extension } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import type { Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import {
+  Table,
+  TableCell,
+  TableHeader,
+  TableRow,
+} from "@tiptap/extension-table";
 import Placeholder from "@tiptap/extension-placeholder";
 import { Markdown } from "@tiptap/markdown";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
@@ -36,6 +42,8 @@ type RichTextAreaProps = {
   onBlur?: () => void;
   /** Read and write Markdown instead of HTML. */
   useMarkdown?: boolean;
+  /** Keep Markdown tables. Without it, a table put in the editor is lost. */
+  tables?: boolean;
   disabled?: boolean;
   /** Extra classes for the frame, e.g. to change its rounding. */
   className?: string;
@@ -472,6 +480,7 @@ const RichTextArea: React.FC<RichTextAreaProps> = ({
   onChange,
   onBlur,
   useMarkdown,
+  tables,
   disabled,
   className,
   minHeight,
@@ -518,6 +527,7 @@ const RichTextArea: React.FC<RichTextAreaProps> = ({
         Placeholder.configure({ placeholder: () => placeholderRef.current }),
         Marks,
         ...(useMarkdown ? [Markdown] : []),
+        ...(tables ? [Table, TableRow, TableHeader, TableCell] : []),
         ...(maxLength ? [characterLimit(maxLength)] : []),
       ],
       content: value ?? "",
@@ -528,7 +538,7 @@ const RichTextArea: React.FC<RichTextAreaProps> = ({
       editorProps: {
         attributes: {
           ...(id ? { id } : {}),
-          class: "rich-text-content",
+          class: cn("rich-text-content", tables && "markdown-tables"),
           role: "textbox",
           "aria-multiline": "true",
         },

@@ -1,16 +1,10 @@
 "use client";
+import { Card } from "@/components/ui/card";
 
 import { cn } from "@/lib/utils";
 import type { useFormik } from "formik";
 import { type ToneStylePayload } from "@/db/chat";
 import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
 import { Slider } from "@/components/ui/slider";
@@ -147,16 +141,14 @@ export default function BrandVoiceToneControls({
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <Card>
-        <CardHeader className="border-b bg-transparent">
-          <CardTitle className="text-sm font-semibold">
-            Fine-tune the tone
-          </CardTitle>
-          <CardDescription>
+      <Card className="flex flex-col gap-4 border border-border p-5">
+        <div>
+          <h3 className="text-sm font-semibold">Fine-tune the tone</h3>
+          <p className="text-sm text-muted-foreground">
             What each setting changes in replies.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-1 flex-col justify-between gap-6">
+          </p>
+        </div>
+        <div className="flex flex-col gap-6">
           {TONE_SLIDERS.map((slider) => (
             <ToneMetricSlider
               key={slider.key}
@@ -170,17 +162,17 @@ export default function BrandVoiceToneControls({
               onBlur={formik.handleBlur}
             />
           ))}
-        </CardContent>
+        </div>
       </Card>
 
-      <Card>
-        <CardHeader className="border-b bg-transparent">
-          <CardTitle className="text-sm font-semibold">Writing rules</CardTitle>
-          <CardDescription>
+      <Card className="flex flex-col gap-4 border border-border p-5">
+        <div>
+          <h3 className="text-sm font-semibold">Writing rules</h3>
+          <p className="text-sm text-muted-foreground">
             Length, emoji, punctuation and spelling.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-1 flex-col justify-between gap-6">
+          </p>
+        </div>
+        <div className="flex flex-col gap-6">
           <ToneRadioField
             name="answer_length"
             label="Answer length"
@@ -241,7 +233,7 @@ export default function BrandVoiceToneControls({
             />
           </div>
           */}
-        </CardContent>
+        </div>
       </Card>
     </div>
   );

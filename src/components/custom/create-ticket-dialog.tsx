@@ -60,8 +60,11 @@ import {
   SyncCustomerOrders,
 } from "@/redux/api-slice/order-slice";
 import {
+  CreateHelpdeskOnlyTicket,
+  FetchHelpdeskOnlyOptions,
   FetchSupportTicketTags,
   type CreateSupportTicketPayload,
+  type HelpdeskOnlyOptions,
   type SupportTicketDraft,
   type SupportTicketPriority,
 } from "@/redux/api-slice/support-ticket-slice";
@@ -155,6 +158,9 @@ const schema = z.object({
   tagNames: z.array(z.string()).min(1, "Select at least one tag."),
   language: z.string(),
 });
+
+/** The same form for a ticket that is kept only on the helpdesk: tags are optional. */
+const helpdeskOnlySchema = schema.extend({ tagNames: z.array(z.string()) });
 
 /**
  * "42/100" just under the input's right edge, as on the tag form.
@@ -387,6 +393,12 @@ export function CreateTicketDialog({
   // render that matters.
   const [contentEl, setContentEl] = useState<HTMLElement | null>(null);
   const [drafting, setDrafting] = useState(false);
+  const [helpdeskOptions, setHelpdeskOptions] =
+    useState<HelpdeskOnlyOptions | null>(null);
+  // Set when the store's sync settings create its agents' tickets on the
+  // helpdesk alone. The ticket is then not kept in StoreSignal, so the
+  // order and language are not asked for.
+  const helpdeskOnly = helpdeskOptions?.enabled ? helpdeskOptions : null;
   const formRef = useRef<HTMLFormElement>(null);
 
   const { CreateSupportTicketIsLoading } = useAppSelector(
@@ -414,12 +426,35 @@ export function CreateTicketDialog({
       language: DEFAULT_TICKET_LANGUAGE,
     },
     validate: (values) => {
-      const result = schema.safeParse(values);
+      const result = (helpdeskOnly ? helpdeskOnlySchema : schema).safeParse(
+        values,
+      );
       if (result.success) return {};
       return formikErrorsFromZod(result.error.issues);
     },
     onSubmit: async (values) => {
       if (!storeCode || !customer) return;
+
+      if (helpdeskOnly) {
+        const created = await dispatch(
+          CreateHelpdeskOnlyTicket({
+            storeCode,
+            payload: {
+              customer: customer.email,
+              subject: values.subject.trim(),
+              description: values.description.trim(),
+              priority: values.priority,
+              tags: values.tagNames,
+            },
+          }),
+        );
+        if (CreateHelpdeskOnlyTicket.fulfilled.match(created)) {
+          onOpenChange(false);
+        } else {
+          applyServerFieldErrors(formik, created.payload);
+        }
+        return;
+      }
 
       const payload: CreateSupportTicketPayload = {
         // Both cases send an address: a picked shopper contributes theirs,
@@ -479,6 +514,15 @@ export function CreateTicketDialog({
   useEffect(() => {
     if (!open || !storeCode) return;
     dispatch(FetchSupportTicketTags({ storeCode, page: 1, limit: 100 }));
+    // Asked each time the form opens, so a change in the store's sync
+    // settings shows without a reload.
+    dispatch(FetchHelpdeskOnlyOptions({ storeCode })).then((result) =>
+      setHelpdeskOptions(
+        FetchHelpdeskOnlyOptions.fulfilled.match(result)
+          ? result.payload
+          : null,
+      ),
+    );
   }, [dispatch, open, storeCode]);
 
   // Refresh from the store first, then list what is held.
@@ -569,9 +613,12 @@ export function CreateTicketDialog({
   // not for two separate requests.
   const ordersLoading =
     SyncCustomerOrdersIsLoading || FetchCustomerOrdersIsLoading;
-  const busy = CreateSupportTicketIsLoading;
+  const busy = CreateSupportTicketIsLoading || formik.isSubmitting;
+  const helpdeskOnlyChosen = Boolean(helpdeskOnly);
   const canSubmit =
-    Boolean(customer) && schema.safeParse(formik.values).success;
+    Boolean(customer) &&
+    (helpdeskOnlyChosen ? helpdeskOnlySchema : schema).safeParse(formik.values)
+      .success;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -650,6 +697,12 @@ export function CreateTicketDialog({
             />
           </Field>
 
+          {helpdeskOnly && (
+            <p className="rounded-md border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+              {`This ticket is created in ${helpdeskOnly.platform} only and is not saved in StoreSignal. Replies, status and SLA are handled there.`}
+            </p>
+          )}
+
           <Field>
             <FieldLabel htmlFor="ticket-subject">
               Subject
@@ -717,38 +770,42 @@ export function CreateTicketDialog({
             )}
           </Field>
 
-          <Field>
-            <FieldLabel htmlFor="ticket-order">Order</FieldLabel>
-            <FieldDescription>
-              {customerId
-                ? "The order this is about, if it is about one."
-                : "Pick a customer first — orders belong to a shopper."}
-            </FieldDescription>
-            <Select
-              value={formik.values.orderId}
-              onValueChange={(value) => formik.setFieldValue("orderId", value)}
-              disabled={!customerId || ordersLoading || busy}
-            >
-              <SelectTrigger id="ticket-order" className="w-full">
-                <SelectValue
-                  placeholder={ordersLoading ? "Loading orders…" : "No order"}
-                />
-              </SelectTrigger>
-              <SelectContent position="popper" className="max-h-72">
-                <SelectItem value={NO_ORDER}>No Order</SelectItem>
-                {orders.map((order) => (
-                  <SelectItem key={order.id} value={String(order.id)}>
-                    {order.name || `#${order.order_number}`} ·{" "}
-                    {formatPrice(
-                      Number(order.total_price ?? 0),
-                      order.currency,
-                    )}{" "}
-                    · {formatDate(order.created_at)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
+          {!helpdeskOnlyChosen && (
+            <Field>
+              <FieldLabel htmlFor="ticket-order">Order</FieldLabel>
+              <FieldDescription>
+                {customerId
+                  ? "The order this is about, if it is about one."
+                  : "Pick a customer first — orders belong to a shopper."}
+              </FieldDescription>
+              <Select
+                value={formik.values.orderId}
+                onValueChange={(value) =>
+                  formik.setFieldValue("orderId", value)
+                }
+                disabled={!customerId || ordersLoading || busy}
+              >
+                <SelectTrigger id="ticket-order" className="w-full">
+                  <SelectValue
+                    placeholder={ordersLoading ? "Loading orders…" : "No order"}
+                  />
+                </SelectTrigger>
+                <SelectContent position="popper" className="max-h-72">
+                  <SelectItem value={NO_ORDER}>No Order</SelectItem>
+                  {orders.map((order) => (
+                    <SelectItem key={order.id} value={String(order.id)}>
+                      {order.name || `#${order.order_number}`} ·{" "}
+                      {formatPrice(
+                        Number(order.total_price ?? 0),
+                        order.currency,
+                      )}{" "}
+                      · {formatDate(order.created_at)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field>
@@ -773,38 +830,44 @@ export function CreateTicketDialog({
               </Select>
             </Field>
 
-            <Field>
-              <FieldLabel htmlFor="ticket-language">Language</FieldLabel>
-              <Select
-                value={formik.values.language}
-                onValueChange={(value) =>
-                  formik.setFieldValue("language", value)
-                }
-                disabled={busy}
-              >
-                <SelectTrigger id="ticket-language" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                {/* Opens below the field and scrolls, like the translate menu,
+            {!helpdeskOnlyChosen && (
+              <Field>
+                <FieldLabel htmlFor="ticket-language">Language</FieldLabel>
+                <Select
+                  value={formik.values.language}
+                  onValueChange={(value) =>
+                    formik.setFieldValue("language", value)
+                  }
+                  disabled={busy}
+                >
+                  <SelectTrigger id="ticket-language" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  {/* Opens below the field and scrolls, like the translate menu,
                     instead of stretching to fit all the languages. */}
-                <SelectContent position="popper" className="max-h-72">
-                  {SUPPORTED_LANGUAGES.map((language) => (
-                    <SelectItem key={language.code} value={language.code}>
-                      {language.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+                  <SelectContent position="popper" className="max-h-72">
+                    {SUPPORTED_LANGUAGES.map((language) => (
+                      <SelectItem key={language.code} value={language.code}>
+                        {language.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            )}
           </div>
 
           <Field>
             <FieldLabel>
               Tags
-              <span className="-ml-1 text-xs text-destructive">*</span>
+              {!helpdeskOnlyChosen && (
+                <span className="-ml-1 text-xs text-destructive">*</span>
+              )}
             </FieldLabel>
             <FieldDescription>
-              Choose at least one of the store&apos;s tags.
+              {helpdeskOnlyChosen
+                ? `Optional. The tags are put on the ticket in ${helpdeskOnly?.platform}.`
+                : "Choose at least one of the store's tags."}
             </FieldDescription>
             <MultiSelectCombobox
               options={tagOptions}
