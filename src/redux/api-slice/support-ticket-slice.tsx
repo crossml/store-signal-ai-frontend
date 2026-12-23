@@ -151,6 +151,11 @@ export type SupportTicketSla = {
     name: string;
     color: string;
   };
+  /**
+   * Set while the clocks are stopped. The reason is empty when the ticket's own
+   * status stopped them, not a hold in its helpdesk.
+   */
+  paused?: { since: string; reason: string } | null;
   first_reply: SlaTarget;
   every_reply: SlaTarget;
   resolution: SlaTarget;
