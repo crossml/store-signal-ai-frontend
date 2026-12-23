@@ -34,7 +34,6 @@ import { useEffect, useState } from "react";
 import { useFormik } from "formik";
 import { toast } from "sonner";
 import {
-  HELPDESK_SLUGS,
   INTEGRATION_ACCOUNT_DETAILS,
   INTEGRATION_GROUPS_TERM,
   INTEGRATION_REQUIREMENTS,
@@ -1158,11 +1157,11 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
   const connection = connections.find(
     (item) => item.integration === integration.id,
   );
-  // A store uses one helpdesk at a time; the backend enforces it.
-  const otherHelpdesk = integrations.find(
+  // A store uses one integration per category; the backend enforces it.
+  const otherInCategory = integrations.find(
     (item) =>
       item.id !== integration.id &&
-      HELPDESK_SLUGS.has(integrationSlug(item)) &&
+      item.category.id === integration.category.id &&
       connections.some((c) => c.integration === item.id),
   );
   const storeName =
@@ -1235,16 +1234,17 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
             ) : (
               webhookCard
             )
-          ) : otherHelpdesk ? (
+          ) : otherInCategory ? (
             <Card>
               <CardHeader>
                 <CardTitle>
-                  {otherHelpdesk.name} is connected to this store
+                  {otherInCategory.name} is connected to this store
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-sm text-muted-foreground">
-                A store can use one helpdesk at a time. Disconnect{" "}
-                {otherHelpdesk.name} first to connect {integration.name}.
+                A store can use one {integration.category.name} integration at a
+                time. Disconnect {otherInCategory.name} first to connect{" "}
+                {integration.name}.
               </CardContent>
             </Card>
           ) : (

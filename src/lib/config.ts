@@ -1340,14 +1340,6 @@ export const INTEGRATION_ACCOUNT_DETAILS = [
   { key: "username", label: "Email" },
 ];
 
-// Slugs of the helpdesks a store can connect. A store uses one at a time.
-export const HELPDESK_SLUGS = new Set([
-  "freshdesk",
-  "zendesk",
-  "gorgias",
-  "intercom",
-]);
-
 export const INTEGRATION_STATUS_BADGES = {
   connected: { label: "Connected", variant: "default", icon: IconCheck },
   paused: { label: "Off", variant: "secondary", icon: IconPlayerPause },
