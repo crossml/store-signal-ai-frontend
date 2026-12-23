@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Typography } from "@/components/ui/typography";
 import {
+  AI_CALL_COST_LABEL,
+  AI_CALL_COST_CLASS,
   KNOWLEDGE_TEST_QUESTION_MAX_LENGTH,
   KNOWLEDGE_TEST_QUESTION_MIN_LENGTH,
 } from "@/lib/config";
@@ -139,8 +141,15 @@ export function TestChatInput({
           </Typography>
         ) : (
           <Typography variant="muted" as="p" className="hidden sm:block">
-            Enter to send · Shift + Enter for a new line · Each answer is
-            charged from your balance
+            Enter to send · Shift + Enter for a new line ·
+            <span
+              className={cn(
+                "hidden text-xs font-normal xl:inline",
+                AI_CALL_COST_CLASS,
+              )}
+            >
+              {AI_CALL_COST_LABEL}
+            </span>
           </Typography>
         )}
         <span

@@ -178,7 +178,7 @@ import {
 } from "@/lib/helpers";
 import { CopilotLauncher } from "@/components/custom/helpdesk/copilot-launcher";
 
-import { AI_CALL_COST_LABEL } from "@/lib/config";
+import { AI_CALL_COST_LABEL, AI_CALL_COST_CLASS } from "@/lib/config";
 
 /** How a reply's delivery to the store's own helpdesk went. */
 function HelpdeskDelivery({
@@ -1311,7 +1311,12 @@ function ConversationPanel({
           ? `Translated To ${translatedLanguage.name}`
           : "Translate"}
       </span>
-      <span className="hidden text-xs font-normal text-destructive xl:inline">
+      <span
+        className={cn(
+          "hidden text-xs font-normal xl:inline",
+          AI_CALL_COST_CLASS,
+        )}
+      >
         {AI_CALL_COST_LABEL}
       </span>
     </Button>,
@@ -1399,7 +1404,12 @@ function ConversationPanel({
                 <span className="flex-1">
                   <span className="block text-sm">{option.label}</span>
                   {option.credit ? (
-                    <span className="block text-xs text-destructive">
+                    <span
+                      className={cn(
+                        "hidden text-xs font-normal xl:inline",
+                        AI_CALL_COST_CLASS,
+                      )}
+                    >
                       {AI_CALL_COST_LABEL}
                     </span>
                   ) : null}

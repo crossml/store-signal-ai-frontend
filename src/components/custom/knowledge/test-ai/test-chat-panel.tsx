@@ -47,6 +47,7 @@ import {
   type TestQuestionStatus,
 } from "@/redux/api-slice/knowledge-test-ai-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import { AI_CALL_COST_LABEL, AI_CALL_COST_CLASS } from "@/lib/config";
 
 /** What the user asked, on the right like a sent message, with their profile icon (their initials). */
 function QuestionBubble({ children }: { children: string }) {
@@ -95,7 +96,14 @@ function CreditChip() {
   return (
     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
       <IconCoin className="size-3.5" />
-      Charged from your balance
+      <span
+        className={cn(
+          "hidden text-xs font-normal xl:inline",
+          AI_CALL_COST_CLASS,
+        )}
+      >
+        {AI_CALL_COST_LABEL}
+      </span>
     </span>
   );
 }
