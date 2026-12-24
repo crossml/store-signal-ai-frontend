@@ -1672,7 +1672,8 @@ function ActivityTab({
             <IconShoppingBag className="size-3.5 text-sky-600" />
           ) : isTicketChange(item) ? (
             <IconPencil className="size-3.5 text-amber-600" />
-          ) : item.type === "customer_message" || item.type === "agent_message" ? (
+          ) : item.type === "customer_message" ||
+            item.type === "agent_message" ? (
             <IconMail className="size-3.5 text-sky-600" />
           ) : item.type === "copilot_action" ? (
             <IconSparkles className="size-3.5 text-violet-600" />
