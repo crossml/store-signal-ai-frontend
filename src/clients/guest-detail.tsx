@@ -106,7 +106,7 @@ export default function GuestDetail({ guestId }: { guestId: string }) {
             <IconArrowLeft />
           </Link>
         </Button>
-        <h1 className="text-xl font-bold">Guest</h1>
+        <h1 className="text-xl font-bold">Guests</h1>
       </div>
       <nav aria-label="Breadcrumb" className="hidden text-sm lg:flex">
         <Link

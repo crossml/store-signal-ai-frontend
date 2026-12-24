@@ -9,6 +9,15 @@ import { cn } from "@/lib/utils";
  * between pages. `action` holds anything that belongs on the same line as
  * the title, such as a filter or a primary button; it drops below the text
  * on narrow screens instead of squeezing it.
+ *
+ * Copy follows the Portal style (SA-650):
+ * - Title: Title Case, every word capitalized; short; the same words as the
+ *   sidebar entry and the browser tab. No abbreviations (KB, DM), IDs or
+ *   internal names.
+ * - Description: one sentence in sentence case, ending in a full stop,
+ *   speaking to the user ("you", "your AI assistant") and saying what they
+ *   can do here. At most one more sentence, for a rule they need to know.
+ *   "StoreSignal" is one word; spelling is US English.
  */
 export function PageHeading({
   title,
