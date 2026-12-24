@@ -467,7 +467,7 @@ export const NAV_AREAS = {
         description:
           "Import ready-made templates for order placed, shipped, delivered, and review requests.",
         pageDescription:
-          "Import ready-made WhatsApp templates for order updates: placed, shipped, delivered, and review requests. Imported templates go to Meta for review, then appear in WhatsApp Templates.",
+          "Import Meta-ready WhatsApp templates for your order lifecycle — placed, shipped, delivered, and review requests. Once imported, they go through the same review process as any other template and show up in WhatsApp Templates.",
         icon: IconPackage,
       },
       {
