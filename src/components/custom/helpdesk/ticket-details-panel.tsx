@@ -57,7 +57,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ticketRef } from "@/components/custom/ticket-priority-bar";
 import { useNow } from "@/hooks/use-now";
 import { capitalizeText, formatDate } from "@/lib/helpers";
-import { formatCountdown, slaDueLabel } from "@/lib/sla";
+import { slaDueLabel, slaOverdueLabel, slaPause } from "@/lib/sla";
 import {
   CHANNEL_META,
   DEFAULT_TICKET_LANGUAGE,
@@ -72,12 +72,10 @@ import {
 import { cn } from "@/lib/utils";
 import { LANGUAGE_DETECTED_NOTE } from "@/lib/config";
 import type {
-  SlaTarget,
   SupportTicket,
   SupportTicketActivityItem,
   SupportTicketCustomer,
   SupportTicketPriority,
-  SupportTicketSla,
   SupportTicketStatus,
   SupportTicketTagData,
 } from "@/redux/api-slice/support-ticket-slice";
@@ -191,20 +189,6 @@ export function formatMoney(
 }
 
 /**
- * A length of time in its two largest units: "2h 36m", "1d 0h". With
- * `trim`, a zero second unit is dropped: "13d", "21m".
- */
-function formatSpan(minutes: number, trim = false) {
-  const total = Math.max(0, Math.round(minutes));
-  const days = Math.floor(total / 1440);
-  const hours = Math.floor((total % 1440) / 60);
-  const mins = total % 60;
-  if (days) return trim && !hours ? `${days}d` : `${days}d ${hours}h`;
-  if (hours) return trim && !mins ? `${hours}h` : `${hours}h ${mins}m`;
-  return `${mins}m`;
-}
-
-/**
  * The ticket's order among the customer's: by its id when the ticket's
  * details sent one, else matched on its number (the ticket list sends only
  * the number).
@@ -275,7 +259,7 @@ const pillClass =
   "inline-flex h-8 max-w-full items-center gap-1.5 rounded-md border bg-background px-2.5 text-sm font-medium transition-colors hover:bg-muted disabled:cursor-default disabled:opacity-60 disabled:hover:bg-background";
 // The value sits at the left; MenuChevron pushes itself to the right edge.
 // Wide enough for the longest plain value ("28 Nov 2026, 12:45 PM").
-const ticketControlClass = cn(pillClass, "w-44");
+const ticketControlClass = cn(pillClass, "w-48 whitespace-nowrap");
 
 /**
  * A plain value (Channel, SLA, Created by/at) in a box the size of a
@@ -283,7 +267,7 @@ const ticketControlClass = cn(pillClass, "w-44");
  * starts exactly where the dropdowns' text does.
  */
 const ticketTextValueClass =
-  "block w-44 truncate border border-transparent px-2.5 text-left text-sm";
+  "block w-48 truncate border border-transparent px-2.5 text-left text-sm";
 
 /** A field's value on the phone page: plain text, no pill. */
 const phoneValueClass =
@@ -333,91 +317,6 @@ function Section({
       {children}
     </section>
   );
-}
-
-// --- SLA ----------------------------------------------------------------
-
-type SlaRow = {
-  key: string;
-  label: string;
-  value: string;
-  eventAt: string | null;
-  tone: "success" | "danger";
-  fraction: number;
-  caption: string;
-};
-
-const SLA_LABELS: Record<"first_reply" | "every_reply" | "resolution", string> =
-  {
-    first_reply: "First Response",
-    every_reply: "Next Response",
-    resolution: "Resolution",
-  };
-
-function slaRows(sla: SupportTicketSla, now: number): SlaRow[] {
-  return (["first_reply", "every_reply", "resolution"] as const)
-    .map((key): SlaRow | null => {
-      const target: SlaTarget = sla[key];
-      if (!target || target.status === "not_applicable" || !target.due_at) {
-        return null;
-      }
-      const due = new Date(target.due_at).getTime();
-      const span = (target.target_minutes ?? 0) * 60000;
-      const start = span ? due - span : due;
-      const targetLabel = target.target_minutes
-        ? `Target ${formatSpan(target.target_minutes)}`
-        : "";
-
-      if (target.completed_at) {
-        const done = new Date(target.completed_at).getTime();
-        const late = Boolean(target.breached_at) || done > due;
-        return {
-          key,
-          label: SLA_LABELS[key],
-          eventAt: target.completed_at || target.breached_at,
-          value: late
-            ? `Overdue by ${formatSpan((done - due) / 60000, true)}`
-            : `Met in ${formatSpan((done - start) / 60000, true)}`,
-          tone: late ? "danger" : "success",
-          fraction: late ? 1 : span ? Math.min(1, (done - start) / span) : 1,
-          caption: late
-            ? `${targetLabel} · ${key === "resolution" ? "resolved late" : "replied late"}`
-            : targetLabel,
-        };
-      }
-
-      const remaining = due - now;
-      // Only overdue rows are shown; "Due in" comes from `slaDueLabel`.
-      if (remaining >= 0 && !target.breached_at) return null;
-      return {
-        key,
-        label: SLA_LABELS[key],
-        eventAt: target.breached_at || target.due_at,
-        value: `Overdue by ${formatCountdown(Math.abs(remaining))}`,
-        tone: "danger",
-        fraction: 1,
-        caption: [
-          targetLabel,
-          `started ${formatTicketTime(new Date(start).toISOString())}`,
-        ]
-          .filter(Boolean)
-          .join(" · "),
-      };
-    })
-    .filter((row): row is SlaRow => row !== null);
-}
-
-function latestBreachedSlaRow(
-  sla: SupportTicketSla | null | undefined,
-  now: number,
-) {
-  return (sla ? slaRows(sla, now) : [])
-    .filter((row) => row.tone === "danger")
-    .sort((a, b) => {
-      const aTime = a.eventAt ? new Date(a.eventAt).getTime() : 0;
-      const bTime = b.eventAt ? new Date(b.eventAt).getTime() : 0;
-      return bTime - aTime;
-    })[0];
 }
 
 // --- Tags ---------------------------------------------------------------
@@ -898,8 +797,10 @@ function LinkedOrderSection({
     );
   };
 
+  // Either field marks a linked order: `order` (its id) is what a link or
+  // unlink sets first, so the buttons show without a reload.
   const actions =
-    editable && ticket.order_id ? (
+    editable && (ticket.order_id || ticket.order) ? (
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {picker("Change Order", IconPencil)}
         <Button
@@ -1048,7 +949,7 @@ function AssigneePicker({
       // last icon) at the right. Same gap and chevron colour as the others.
       // The name (the last span) may shrink here, so a long one truncates
       // with "…" instead of pushing the chevron out of the box.
-      triggerClassName="h-8 w-44 gap-1.5 rounded-md justify-start [&>span:last-of-type]:flex-1 [&>svg:last-child]:ml-auto [&>svg:last-child]:text-muted-foreground"
+      triggerClassName="h-8 w-48 gap-1.5 rounded-md justify-start [&>span:last-of-type]:flex-1 [&>svg:last-child]:ml-auto [&>svg:last-child]:text-muted-foreground"
       agents={staff.map((member) => ({
         email: member.email,
         name: `${member.first_name} ${member.last_name}`.trim() || member.email,
@@ -1289,20 +1190,33 @@ function TicketTab(props: TicketDetailsProps) {
     </FieldRow>
   );
 
-  const latestBreach = latestBreachedSlaRow(ticket.sla, now);
-  const dueLabel = latestBreach ? null : slaDueLabel(ticket.sla, now);
+  // What is still owed: the target overdue the longest and the one due next,
+  // or that the clocks are stopped.
+  const slaPaused = slaPause(ticket.sla);
+  const overdueLabel = slaOverdueLabel(ticket.sla, now);
+  const dueLabel = slaDueLabel(ticket.sla, now);
   const slaRow = (
     <FieldRow label="SLA" className={insetRow}>
-      <span
+      <div
         className={cn(
-          plainValueClass,
-          latestBreach
-            ? "font-medium text-red-600"
-            : !dueLabel && "text-muted-foreground",
+          textClass,
+          phone ? "text-right" : "w-48 border border-transparent px-2.5",
         )}
       >
-        {latestBreach ? `${latestBreach.value}` : (dueLabel ?? "—")}
-      </span>
+        {slaPaused ? (
+          <p className="font-medium text-amber-600">Paused</p>
+        ) : null}
+        {slaPaused?.reason ? (
+          <p className="text-xs text-muted-foreground">{slaPaused.reason}</p>
+        ) : null}
+        {overdueLabel ? (
+          <p className="font-medium text-red-600">{overdueLabel}</p>
+        ) : null}
+        {dueLabel ? <p>{dueLabel}</p> : null}
+        {!slaPaused && !overdueLabel && !dueLabel ? (
+          <p className="text-muted-foreground">—</p>
+        ) : null}
+      </div>
     </FieldRow>
   );
 

@@ -18,9 +18,16 @@ import {
   sidebarMenus,
   SubSidebarMenuItem,
 } from "@/lib/sidebar-navs";
-import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useSession } from "next-auth/react";
 import { useIsBelowLg, useIsBelowXl } from "@/hooks/use-narrow-viewport";
+import { useOnReturn } from "@/hooks/use-on-return";
 import { useStorePaused } from "@/hooks/use-plan-feature";
 import { useStoreConnection } from "@/hooks/use-store-connection";
 import { SubSidebarContext } from "@/hooks/use-sub-sidebar";
@@ -34,7 +41,8 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { isAuthPage } from "@/lib/auth-routes";
 import { cn } from "@/lib/utils";
-import { useAppSelector } from "@/redux/hooks";
+import { GetStores } from "@/redux/api-slice/stores-slice";
+import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { usePathname, useRouter } from "next/navigation";
 
 const noopSubscribe = () => () => {};
@@ -124,6 +132,15 @@ export default function MainLayout({
   // No store yet: the company hasn't onboarded, so the owner gets the
   // onboarding drawer and the page behind it makes no data calls.
   const connection = useStoreConnection();
+  // Back on this tab (the app may have been uninstalled or installed in
+  // Shopify meanwhile): the stores again, quietly, so the deactivated
+  // banner and Billing show the store as it is now.
+  const dispatch = useAppDispatch();
+  const signedIn = status === "authenticated" && !authPage;
+  const refreshStores = useCallback(() => {
+    dispatch(GetStores({ silent: true }));
+  }, [dispatch]);
+  useOnReturn(refreshStores, signedIn);
   const notConnectedPage = hydrated && connection === "none";
   const deactivatedPage =
     hydrated &&
