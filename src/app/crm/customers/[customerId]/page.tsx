@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import CustomerDetail from "@/clients/customer-detail";
 
 export const metadata = {
-  title: "Customer",
+  title: "Customer Details",
 };
 
 export default async function Page({
