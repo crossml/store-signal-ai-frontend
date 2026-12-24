@@ -24,6 +24,8 @@ import {
   IconTag,
   IconUserPlus,
   IconX,
+  IconAlertTriangle,
+  IconMessage,
   type Icon,
 } from "@tabler/icons-react";
 import Link from "next/link";
@@ -57,6 +59,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ticketRef } from "@/components/custom/ticket-priority-bar";
 import { useNow } from "@/hooks/use-now";
 import { capitalizeText, formatDate } from "@/lib/helpers";
+import { SLA_TARGET_LABELS } from "@/lib/ticket-activity";
 import { slaDueLabel, slaOverdueLabel, slaPause } from "@/lib/sla";
 import {
   CHANNEL_META,
@@ -1629,10 +1632,20 @@ const STATUS_SOURCE_LABEL: Record<string, string> = {
   auto_close: "Auto-close",
 };
 
+const ACTIVITY_PAGE_SIZE = 20;
+
+const COPILOT_ACTIVITY_LABEL: Record<string, string> = {
+  summary: "summarised the ticket",
+  kb_answer: "searched the KB and answered",
+  draft: "drafted a reply",
+};
+
 function ActivityTab({
   activity,
   activityLoading,
 }: Pick<TicketDetailsProps, "activity" | "activityLoading">) {
+  const [shown, setShown] = useState(ACTIVITY_PAGE_SIZE);
+
   if (activityLoading) {
     return <LoadingState label="Loading activity…" className="py-8" />;
   }
@@ -1645,17 +1658,27 @@ function ActivityTab({
   }
 
   return (
-    <ol className="relative flex flex-col gap-5 px-4 py-4 before:absolute before:top-7 before:bottom-7 before:left-[29px] before:w-px before:bg-border">
-      {activity.map((item, index) => {
-        const by =
-          item.actor ??
-          (item.type === "created" && item.to_value
-            ? (CREATED_BY_LABEL[item.to_value] ?? capitalizeText(item.to_value))
-            : item.type === "status_changed" && item.source
-              ? (STATUS_SOURCE_LABEL[item.source] ?? null)
-              : null);
-        const icon =
-          item.type === "created" ? (
+    <>
+      <ol className="relative flex flex-col gap-5 px-4 py-4 before:absolute before:top-7 before:bottom-7 before:left-[29px] before:w-px before:bg-border">
+        {activity.slice(0, shown).map((item, index) => {
+          const by =
+            item.actor ??
+            (item.type === "created" && item.to_value
+              ? (CREATED_BY_LABEL[item.to_value] ??
+                capitalizeText(item.to_value))
+              : item.type === "status_changed" && item.source
+                ? (STATUS_SOURCE_LABEL[item.source] ?? null)
+                : null);
+          const isSla = item.type === "sla_breached";
+          const isMessage =
+            item.type === "customer_message" || item.type === "agent_message";
+          const icon = isMessage ? (
+            <IconMessage className="size-3.5 text-sky-600" />
+          ) : item.type === "copilot_action" ? (
+            <IconSparkles className="size-3.5 text-violet-600" />
+          ) : isSla ? (
+            <IconAlertTriangle className="size-3.5 text-rose-600" />
+          ) : item.type === "created" ? (
             <IconPlus className="size-3.5 text-primary" />
           ) : item.type === SUPPORT_TICKET_CHANGE_TYPES.TAG_ADDED ||
             item.type === SUPPORT_TICKET_CHANGE_TYPES.TAG_REMOVED ? (
@@ -1671,8 +1694,25 @@ function ActivityTab({
           ) : (
             <IconCircleCheck className="size-3.5 text-emerald-600" />
           );
-        const title =
-          item.type === "created" ? (
+          const title = isMessage ? (
+            `${item.type === "customer_message" ? "Customer" : "Agent"} sent a message${
+              item.from_value ? ` via ${capitalizeText(item.from_value)}` : ""
+            }`
+          ) : item.type === "copilot_action" ? (
+            `Copilot ${COPILOT_ACTIVITY_LABEL[item.from_value ?? ""] ?? "ran an action"}${
+              item.to_value === "good"
+                ? " · rated Good"
+                : item.to_value === "bad"
+                  ? " · rated Bad"
+                  : ""
+            }`
+          ) : isSla ? (
+            `${
+              SLA_TARGET_LABELS[
+                item.from_value as keyof typeof SLA_TARGET_LABELS
+              ] ?? "SLA"
+            } SLA breached`
+          ) : item.type === "created" ? (
             "Ticket created"
           ) : isTicketChange(item) ? (
             ticketChangeTitle(item)
@@ -1696,25 +1736,43 @@ function ActivityTab({
               Reassigned from {item.from_value} to {item.to_value}
             </>
           );
-        return (
-          <li
-            key={`${item.type}-${item.created_at}-${index}`}
-            className="relative flex items-start gap-3"
+          return (
+            <li
+              key={`${item.type}-${item.created_at}-${index}`}
+              className="relative flex items-start gap-3"
+            >
+              <span
+                className={cn(
+                  "z-10 flex size-7 shrink-0 items-center justify-center rounded-full border bg-background",
+                  isSla && "border-rose-200 bg-rose-50 dark:bg-rose-950",
+                )}
+              >
+                {icon}
+              </span>
+              <div className="min-w-0 flex-1 pt-0.5">
+                <div className="text-sm font-medium">{title}</div>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {by ? `${by} · ` : ""}
+                  {formatTicketDateTime(item.created_at)}
+                </p>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      {activity.length > shown ? (
+        <div className="px-4 pb-4">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full"
+            onClick={() => setShown((n) => n + ACTIVITY_PAGE_SIZE)}
           >
-            <span className="z-10 flex size-7 shrink-0 items-center justify-center rounded-full border bg-background">
-              {icon}
-            </span>
-            <div className="min-w-0 flex-1 pt-0.5">
-              <div className="text-sm font-medium">{title}</div>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {by ? `${by} · ` : ""}
-                {formatTicketDateTime(item.created_at)}
-              </p>
-            </div>
-          </li>
-        );
-      })}
-    </ol>
+            Show more ({activity.length - shown})
+          </Button>
+        </div>
+      ) : null}
+    </>
   );
 }
 

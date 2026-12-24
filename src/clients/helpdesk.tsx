@@ -147,6 +147,7 @@ import {
   SupportTicketLanguageSentimentUpdate,
   SupportTicketMessagesTranslate,
   SupportTicketActivityFetch,
+  FetchCopilotConversation,
   type SupportTicket,
   type SupportTicketActivityItem,
   type SupportTicketCreatedBy,
@@ -179,6 +180,7 @@ import {
 import { CopilotLauncher } from "@/components/custom/helpdesk/copilot-launcher";
 
 import { AI_CALL_COST_LABEL } from "@/lib/config";
+import { buildExtraActivity } from "@/lib/ticket-activity";
 
 /** How a reply's delivery to the store's own helpdesk went. */
 function HelpdeskDelivery({
@@ -2032,6 +2034,11 @@ export default function HelpDesk() {
   } = useAppSelector(
     (state) => state.GetSupportTicketsReducer.SupportTicketActivityFetchState,
   );
+  const copilotConversations = useAppSelector(
+    (state) =>
+      state.GetSupportTicketsReducer.FetchCopilotConversationState
+        .FetchCopilotConversationData,
+  );
   const { FetchSupportTicketFilterCountsData } = useAppSelector(
     (state) =>
       state.GetSupportTicketsReducer.FetchSupportTicketFilterCountsState,
@@ -2927,10 +2934,62 @@ export default function HelpDesk() {
     return () => request?.abort();
   }, [activeTicketId, loadActivity]);
 
-  const ticketActivity: SupportTicketActivityItem[] =
-    activityTicketId === activeTicketId && !SupportTicketActivityFetchIsLoading
-      ? SupportTicketActivityFetchData
+  // Load the open ticket's Copilot answers so they join the timeline.
+  useEffect(() => {
+    if (!storeCode || !activeTicketId) return;
+    dispatch(FetchCopilotConversation({ storeCode, ticketId: activeTicketId }));
+  }, [dispatch, storeCode, activeTicketId]);
+
+  const agentName = useCallback(
+    (id: number) => {
+      const member = staff.find((candidate) => candidate.id === id);
+      if (member) {
+        return (
+          `${member.first_name} ${member.last_name}`.trim() || member.email
+        );
+      }
+      if (session?.user?.user_id === id) {
+        return session.user.name ?? session.user.email ?? null;
+      }
+      return null;
+    },
+    [staff, session],
+  );
+
+  // The API's entries plus messages, Copilot actions and SLA breaches, built
+  // from data already loaded for this ticket. Newest first.
+  const ticketActivity = useMemo<SupportTicketActivityItem[]>(() => {
+    if (
+      activityTicketId !== activeTicketId ||
+      SupportTicketActivityFetchIsLoading
+    ) {
+      return [];
+    }
+    const ticket =
+      activeSupportTicket?.id === activeTicketId ? activeSupportTicket : null;
+    const copilot = activeTicketId
+      ? (copilotConversations[activeTicketId]?.messages ?? [])
       : [];
+    const extra = buildExtraActivity(
+      ticket,
+      supportTikcetMessages,
+      copilot,
+      agentName,
+    );
+    return [...SupportTicketActivityFetchData, ...extra].sort(
+      (a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+    );
+  }, [
+    activityTicketId,
+    activeTicketId,
+    SupportTicketActivityFetchIsLoading,
+    SupportTicketActivityFetchData,
+    activeSupportTicket,
+    supportTikcetMessages,
+    copilotConversations,
+    agentName,
+  ]);
 
   // A link can name a ticket that was deleted, belongs to another store,
   // or was simply mistyped. Saying so beats "no ticket selected", which
