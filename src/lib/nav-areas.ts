@@ -102,7 +102,7 @@ export const NAV_AREAS = {
         description:
           "Every shopper this store has, with spend and contact details.",
         pageDescription:
-          "See who your best customers are and who is about to stop buying.",
+          "Who your best customers are and who is about to stop buying.",
         icon: IconUsersGroup,
       },
       {
@@ -111,7 +111,7 @@ export const NAV_AREAS = {
         description:
           "Shoppers who browsed without signing in, and what they did.",
         pageDescription:
-          "See shoppers who browsed without signing in: how often they came back, what they looked at and whether they chatted. A guest moves to Customers once they log in or share their email in a chat.",
+          "Every shopper who browsed without signing in: how often they came back, what they looked at and whether they chatted. Once a guest logs in or gives their email in a chat, they move to Customers.",
         icon: IconUserQuestion,
       },
       {
@@ -119,7 +119,7 @@ export const NAV_AREAS = {
         title: "Orders",
         description: "Every order placed, with payment and delivery state.",
         pageDescription:
-          "Track every order your store has taken, from payment to delivery.",
+          "Every order this store has taken — what was paid, what shipped, and where it got to.",
         icon: IconShoppingBag,
       },
     ],
@@ -193,7 +193,7 @@ export const NAV_AREAS = {
         title: "Staff Management",
         description: "Invite staffs and choose what each one can do.",
         pageDescription:
-          "Invite staffs and choose what each one can do. New staffs get a temporary password by email.",
+          "Manage your company's staffs and their roles. New staff receive an emailed temporary password.",
         icon: IconUsers,
       },
       {
@@ -201,7 +201,7 @@ export const NAV_AREAS = {
         title: "Stores",
         description: "The stores connected to your company.",
         pageDescription:
-          "Manage the stores connected to your company. Choose which one you're working on, limit its chat widget to specific IP addresses, or deactivate it.",
+          "Every store connected to your company. Switch which one the dashboard works on, limit its widget to specific IPs, or deactivate it.",
         icon: IconBuildingStore,
       },
       {
@@ -209,7 +209,7 @@ export const NAV_AREAS = {
         title: "Helpdesk Tags",
         description: "The labels used to sort tickets.",
         pageDescription:
-          "Create the tags your team uses to group, filter, and find tickets.",
+          "Label support tickets so they can be grouped, filtered and found quickly.",
         icon: IconTags,
       },
       {
@@ -217,7 +217,7 @@ export const NAV_AREAS = {
         title: "SLA Policies",
         description: "How quickly tickets with a tag should be answered.",
         pageDescription:
-          "Set how quickly tickets with each tag should get a reply and be resolved. When a ticket has several tags, the shortest target applies.",
+          "Set reply and resolution targets per tag. When a ticket has several tags, the policy with the shortest target decides its SLA.",
         icon: IconClockHour4,
       },
       {
@@ -225,22 +225,21 @@ export const NAV_AREAS = {
         title: "Email Channel",
         description: "Turn your support mailbox into helpdesk tickets.",
         pageDescription:
-          "Forward your support mailbox to StoreSignal so every customer email becomes a ticket you can answer from the helpdesk.",
+          "Forward your support mailbox to Store Signal and every customer email becomes a ticket you can answer from the helpdesk.",
         icon: IconMail,
       },
       {
         href: "/settings/integrations",
         title: "Integrations",
         description:
-          "Connect the tools you already use and manage them in one place.",
+          "Connect the tools you already use, and manage them in one place.",
         icon: IconPlugConnected,
       },
       {
         href: "/settings/ai-usage",
         title: "AI Usage",
         description: "Balance left, your plan cycle, and where it went.",
-        pageDescription:
-          "See what your AI assistant has cost this store, by day and by capability.",
+        pageDescription: "AI usage cost for this store by day and capability.",
         icon: IconChartBar,
         ownerOnly: true,
       },
@@ -251,7 +250,7 @@ export const NAV_AREAS = {
         // No payment provider named here: Shopify merchants must never see
         // another checkout (App Store rule 1.2.1); the dialogs name theirs.
         pageDescription:
-          "See your current plan, change plans, add balance, and review past payments.",
+          "Your current plan, every plan you can move to, extra balance and past payments.",
         icon: IconCreditCard,
         ownerOnly: true,
       },
@@ -260,7 +259,7 @@ export const NAV_AREAS = {
         title: "Payment History",
         description: "Every payment, with invoices and retries.",
         pageDescription:
-          "Review every payment on your account, newest first. Download an invoice or retry a failed payment.",
+          "Every payment on your account, newest first. Download an invoice for a paid one, or retry a failed one.",
         icon: IconReceipt,
         ownerOnly: true,
       },
@@ -270,7 +269,7 @@ export const NAV_AREAS = {
         description:
           "Connected accounts, and how the AI answers comments and DMs.",
         pageDescription:
-          "Connect your Facebook and Instagram accounts and choose how your AI assistant answers on them.",
+          "The Facebook and Instagram accounts connected to Store Signal AI, and the rules the AI follows when it answers on them.",
         icon: IconBrandMeta,
         items: [
           {
@@ -279,7 +278,7 @@ export const NAV_AREAS = {
             description:
               "Facebook and Instagram accounts connected to Store Signal AI.",
             pageDescription:
-              "Connect and manage the Facebook and Instagram accounts your AI assistant answers on.",
+              "Manage the Facebook and Instagram accounts connected to Store Signal AI.",
             icon: IconSocial,
           },
           {
@@ -323,7 +322,7 @@ export const NAV_AREAS = {
         title: "AI Workflows",
         description: "Turn the AI's workflows on or off for this store.",
         pageDescription:
-          "Choose what your Sales AI and Support AI can do for your customers. Turning a workflow off stops it for this store only, along with any workflow that depends on it.",
+          "Everything your Sales AI and Support AI can do for your customers. Turn one off and the AI stops answering those questions for this store only; workflows that depend on it turn off with it.",
         icon: IconAutomaticGearbox,
         // Order rule screens, switched off for now:
         // items: [
@@ -476,7 +475,7 @@ export const NAV_AREAS = {
         title: "WhatsApp Templates",
         description: "Message templates approved for sending on WhatsApp.",
         pageDescription:
-          "Create and manage the message templates for your connected WhatsApp number, and track Meta's review of each one.",
+          "Manage the message templates Meta has approved — or is reviewing — for your connected WhatsApp number.",
         icon: IconBrandWhatsapp,
       },
       // {

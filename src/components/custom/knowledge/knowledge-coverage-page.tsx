@@ -278,7 +278,7 @@ export function KnowledgeCoveragePage() {
         </Link>
         <PageHeading
           title="Knowledge Coverage"
-          description="See how well your knowledge answers customers, and what to add next."
+          description="How well your knowledge answers customers, and what to add next."
           action={
             <CoverageRangeFilter filters={filters} onChange={setFilters} />
           }
