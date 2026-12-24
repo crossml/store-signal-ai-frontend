@@ -1,4 +1,4 @@
-import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import { createAsyncThunk, createSlice, isAnyOf } from "@reduxjs/toolkit";
 import { axiosInstance } from "../axios-config";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
@@ -240,7 +240,75 @@ export type IntegrationWebhookSetup = {
   fields: { label: string; value: string }[];
   guides: { title: string; steps: string[] }[];
   last_event_at: string | null;
+  // Null where the webhook can only be added by hand.
+  rules: IntegrationRules | null;
 };
+
+// The two automation rules that send a helpdesk's webhooks.
+export type IntegrationRules = {
+  // Whether we added both, and whether both were on when last checked.
+  added: boolean;
+  active: boolean;
+  // Whether each was seen working: new tickets, then ticket updates.
+  created: boolean;
+  updated: boolean;
+  ready: boolean;
+};
+
+// What the backend says is wrong with a connection, if it does.
+const integrationError = (error: unknown, fallback: string): string => {
+  const data = isAxiosError(error) ? error.response?.data : undefined;
+
+  return [data?.data?.integration].flat()[0] || fallback;
+};
+
+// Adds our rules to the helpdesk, or puts right the ones that are there. No
+// toast on failure: the live updates card shows it.
+export const AddIntegrationRules = createAsyncThunk<
+  IntegrationRules,
+  { store_code: string; id: number },
+  { rejectValue: string }
+>("addIntegrationRules", async ({ store_code, id }, thunkAPI) => {
+  try {
+    const response = await axiosInstance.post(
+      ENDPOINTS.storeIntegrationRules(id),
+      {},
+      { params: { store_code } },
+    );
+
+    return response.data.data;
+  } catch (error) {
+    return thunkAPI.rejectWithValue(
+      integrationError(
+        error,
+        "Couldn't set up the rules. Please try again later.",
+      ),
+    );
+  }
+});
+
+// Looks on the helpdesk whether our rules are still there and on.
+export const CheckIntegrationRules = createAsyncThunk<
+  IntegrationRules,
+  { store_code: string; id: number },
+  { rejectValue: string }
+>("checkIntegrationRules", async ({ store_code, id }, thunkAPI) => {
+  try {
+    const response = await axiosInstance.get(
+      ENDPOINTS.storeIntegrationRules(id),
+      { params: { store_code }, useBackend: true },
+    );
+
+    return response.data.data;
+  } catch (error) {
+    return thunkAPI.rejectWithValue(
+      integrationError(
+        error,
+        "Couldn't set up the rules. Please try again later.",
+      ),
+    );
+  }
+});
 
 // No toast on failure: the setup panel polls this and shows its own error.
 export const FetchIntegrationWebhook = createAsyncThunk<
@@ -256,11 +324,11 @@ export const FetchIntegrationWebhook = createAsyncThunk<
 
     return response.data.data;
   } catch (error) {
-    const data = isAxiosError(error) ? error.response?.data : undefined;
-    const message = [data?.data?.integration].flat()[0];
-
     return thunkAPI.rejectWithValue(
-      message || "Couldn't load the webhook details. Please try again later.",
+      integrationError(
+        error,
+        "Couldn't load the webhook details. Please try again later.",
+      ),
     );
   }
 });
@@ -435,12 +503,20 @@ export type HelpdeskImportRun = {
   finished_at: string | null;
 };
 
-// What importing a period would bring in. `capped`: there are more than counted.
+// What a period would bring in and send out. `capped`: the helpdesk has more
+// than were counted. `to_export`: StoreSignal tickets that would be sent.
 export type HelpdeskImportPreview = {
   to_import: number;
   already_here: number;
   capped: boolean;
+  to_export: number;
 };
+
+// The choices a preview is counted for; `create_*` are those on screen.
+export type HelpdeskPreviewParams = Pick<
+  IntegrationSyncSettings,
+  "import_tickets" | "create_mode" | "create_types"
+>;
 
 // No toast: the progress card shows its own state, and polls again.
 export const FetchHelpdeskImport = createAsyncThunk<
@@ -453,8 +529,10 @@ export const FetchHelpdeskImport = createAsyncThunk<
       ENDPOINTS.storeIntegrationImport(id),
       { params: { store_code }, useBackend: true },
     );
+    const run = response.data.data;
 
-    return response.data.data;
+    // A connection that never imported comes back as an empty `{}` or `[]`.
+    return run?.id ? run : null;
   } catch (error) {
     const data = isAxiosError(error) ? error.response?.data : undefined;
 
@@ -494,19 +572,20 @@ export const StartHelpdeskImport = createAsyncThunk<
 // No toast: the settings form shows the count, or that it could not be made.
 export const FetchHelpdeskImportPreview = createAsyncThunk<
   HelpdeskImportPreview,
-  {
-    store_code: string;
-    id: number;
-    import_tickets: IntegrationSyncSettings["import_tickets"];
-  },
+  { store_code: string; id: number } & HelpdeskPreviewParams,
   { rejectValue: string }
 >(
   "fetchHelpdeskImportPreview",
-  async ({ store_code, id, import_tickets }, thunkAPI) => {
+  async ({ store_code, id, ...choices }, thunkAPI) => {
     try {
       const response = await axiosInstance.get(
         ENDPOINTS.storeIntegrationImportPreview(id),
-        { params: { store_code, import_tickets }, useBackend: true },
+        {
+          params: { store_code, ...choices },
+          // `create_types=ai&create_types=agent`, as the backend reads a list.
+          paramsSerializer: { indexes: null },
+          useBackend: true,
+        },
       );
 
       return response.data.data;
@@ -561,33 +640,141 @@ export const UpdateIntegrationSyncSettings = createAsyncThunk<
   },
 );
 
+const initialState = {
+  FetchIntegrationsState: {
+    FetchIntegrationsIsLoading: false,
+    FetchIntegrationsIsSuccess: false,
+    FetchIntegrationsIsError: null as null | string | object,
+    FetchIntegrationsListData: [] as Integration[],
+  },
+  ConnectStoreIntegrationState: {
+    ConnectStoreIntegrationIsLoading: false,
+    ConnectStoreIntegrationIsSuccess: false,
+    ConnectStoreIntegrationIsError: null as null | string | object,
+  },
+  FetchStoreIntegrationsState: {
+    FetchStoreIntegrationsIsLoading: false,
+    FetchStoreIntegrationsIsSuccess: false,
+    FetchStoreIntegrationsIsError: null as null | string | object,
+    FetchStoreIntegrationsListData: [] as ConnectedStoreIntegration[],
+  },
+  DisconnectStoreIntegrationState: {
+    DisconnectStoreIntegrationIsLoading: false,
+    DisconnectStoreIntegrationIsSuccess: false,
+    DisconnectStoreIntegrationIsError: null as null | string | object,
+  },
+  // `requestId` is the only request whose answer still counts: an older one
+  // may arrive late, or after the page it was for was left.
+  FetchHelpdeskAccountsState: {
+    FetchHelpdeskAccountsIsLoading: false,
+    FetchHelpdeskAccountsIsSuccess: false,
+    FetchHelpdeskAccountsIsError: null as null | string | object,
+    FetchHelpdeskAccountsListData: [] as HelpdeskAccount[],
+    requestId: "",
+  },
+  FetchHelpdeskGroupsState: {
+    FetchHelpdeskGroupsIsLoading: false,
+    FetchHelpdeskGroupsIsSuccess: false,
+    FetchHelpdeskGroupsIsError: null as null | string | object,
+    FetchHelpdeskGroupsData: null as null | HelpdeskGroupsResult,
+    requestId: "",
+  },
+  FetchConnectionGroupsState: {
+    FetchConnectionGroupsIsLoading: false,
+    FetchConnectionGroupsIsSuccess: false,
+    FetchConnectionGroupsIsError: null as null | string | object,
+    FetchConnectionGroupsListData: null as null | HelpdeskGroup[],
+    requestId: "",
+  },
+  ChooseConnectionGroupsState: {
+    ChooseConnectionGroupsIsLoading: false,
+    ChooseConnectionGroupsIsSuccess: false,
+    ChooseConnectionGroupsIsError: null as null | string | object,
+  },
+  SetStoreIntegrationEnabledState: {
+    SetStoreIntegrationEnabledIsLoading: false,
+    SetStoreIntegrationEnabledIsSuccess: false,
+    SetStoreIntegrationEnabledIsError: null as null | string | object,
+  },
+  FetchIntegrationSyncSettingsState: {
+    FetchIntegrationSyncSettingsIsLoading: false,
+    FetchIntegrationSyncSettingsIsSuccess: false,
+    FetchIntegrationSyncSettingsIsError: null as null | string,
+    FetchIntegrationSyncSettingsData:
+      null as null | SavedIntegrationSyncSettings,
+    connectionId: null as null | number,
+    requestId: "",
+  },
+  UpdateIntegrationSyncSettingsState: {
+    UpdateIntegrationSyncSettingsIsLoading: false,
+    UpdateIntegrationSyncSettingsIsSuccess: false,
+    UpdateIntegrationSyncSettingsIsError: null as null | string | object,
+  },
+  FetchHelpdeskImportState: {
+    FetchHelpdeskImportIsLoading: false,
+    FetchHelpdeskImportIsSuccess: false,
+    FetchHelpdeskImportIsError: null as null | string | object,
+    FetchHelpdeskImportData: null as null | HelpdeskImportRun,
+    requestId: "",
+  },
+  StartHelpdeskImportState: {
+    StartHelpdeskImportIsLoading: false,
+    StartHelpdeskImportIsSuccess: false,
+    StartHelpdeskImportIsError: null as null | string | object,
+  },
+  FetchHelpdeskImportPreviewState: {
+    FetchHelpdeskImportPreviewIsLoading: false,
+    FetchHelpdeskImportPreviewIsSuccess: false,
+    FetchHelpdeskImportPreviewIsError: null as null | string,
+    FetchHelpdeskImportPreviewData: null as null | HelpdeskImportPreview,
+    // The choices that were counted.
+    counted: null as null | HelpdeskPreviewParams,
+    requestId: "",
+  },
+  FetchIntegrationWebhookState: {
+    FetchIntegrationWebhookIsLoading: false,
+    FetchIntegrationWebhookIsSuccess: false,
+    FetchIntegrationWebhookIsError: null as null | string,
+    FetchIntegrationWebhookData: null as null | IntegrationWebhookSetup,
+    // The connection the data is of.
+    connectionId: null as null | number,
+    requestId: "",
+  },
+  AddIntegrationRulesState: {
+    AddIntegrationRulesIsLoading: false,
+    AddIntegrationRulesIsSuccess: false,
+    AddIntegrationRulesIsError: null as null | string,
+  },
+};
+
 const IntegrationSlice = createSlice({
   name: "Integration",
-  initialState: {
-    FetchIntegrationsState: {
-      FetchIntegrationsIsLoading: false,
-      FetchIntegrationsIsSuccess: false,
-      FetchIntegrationsIsError: null as null | string | object,
-      FetchIntegrationsListData: [] as Integration[],
+  initialState,
+  reducers: {
+    // Forgets how the last attempt went, for a page that is opened again.
+    ResetAddIntegrationRules: (state) => {
+      state.AddIntegrationRulesState = initialState.AddIntegrationRulesState;
     },
-    ConnectStoreIntegrationState: {
-      ConnectStoreIntegrationIsLoading: false,
-      ConnectStoreIntegrationIsSuccess: false,
-      ConnectStoreIntegrationIsError: null as null | string | object,
+    // Back to the credentials: the groups looked up with them no longer count.
+    ResetHelpdeskGroups: (state) => {
+      state.FetchHelpdeskGroupsState = initialState.FetchHelpdeskGroupsState;
     },
-    FetchStoreIntegrationsState: {
-      FetchStoreIntegrationsIsLoading: false,
-      FetchStoreIntegrationsIsSuccess: false,
-      FetchStoreIntegrationsIsError: null as null | string | object,
-      FetchStoreIntegrationsListData: [] as ConnectedStoreIntegration[],
+    ResetHelpdeskAccounts: (state) => {
+      state.FetchHelpdeskAccountsState =
+        initialState.FetchHelpdeskAccountsState;
     },
-    DisconnectStoreIntegrationState: {
-      DisconnectStoreIntegrationIsLoading: false,
-      DisconnectStoreIntegrationIsSuccess: false,
-      DisconnectStoreIntegrationIsError: null as null | string | object,
+    // The choice of groups is opened: nothing of the last time is shown.
+    ResetConnectionGroups: (state) => {
+      state.FetchConnectionGroupsState =
+        initialState.FetchConnectionGroupsState;
+      state.ChooseConnectionGroupsState =
+        initialState.ChooseConnectionGroupsState;
+    },
+    // An earlier import is not shown again.
+    ResetHelpdeskImport: (state) => {
+      state.FetchHelpdeskImportState = initialState.FetchHelpdeskImportState;
     },
   },
-  reducers: {},
   extraReducers: (builder) => {
     builder
       .addCase(FetchIntegrations.pending, (state) => {
@@ -655,8 +842,320 @@ const IntegrationSlice = createSlice({
         state.DisconnectStoreIntegrationState.DisconnectStoreIntegrationIsSuccess = false;
         state.DisconnectStoreIntegrationState.DisconnectStoreIntegrationIsError =
           action.payload as string | object;
-      });
+      })
+      .addCase(FetchHelpdeskAccounts.pending, (state, action) => {
+        state.FetchHelpdeskAccountsState.FetchHelpdeskAccountsIsLoading = true;
+        state.FetchHelpdeskAccountsState.FetchHelpdeskAccountsIsSuccess = false;
+        state.FetchHelpdeskAccountsState.FetchHelpdeskAccountsIsError = null;
+        state.FetchHelpdeskAccountsState.requestId = action.meta.requestId;
+      })
+      .addCase(FetchHelpdeskAccounts.fulfilled, (state, action) => {
+        if (
+          state.FetchHelpdeskAccountsState.requestId !== action.meta.requestId
+        )
+          return;
+        state.FetchHelpdeskAccountsState.FetchHelpdeskAccountsIsLoading = false;
+        state.FetchHelpdeskAccountsState.FetchHelpdeskAccountsIsSuccess = true;
+        state.FetchHelpdeskAccountsState.FetchHelpdeskAccountsListData =
+          action.payload;
+      })
+      .addCase(FetchHelpdeskAccounts.rejected, (state, action) => {
+        if (
+          state.FetchHelpdeskAccountsState.requestId !== action.meta.requestId
+        )
+          return;
+        state.FetchHelpdeskAccountsState.FetchHelpdeskAccountsIsLoading = false;
+        state.FetchHelpdeskAccountsState.FetchHelpdeskAccountsIsSuccess = false;
+        state.FetchHelpdeskAccountsState.FetchHelpdeskAccountsIsError =
+          (action.payload ?? {}) as string | object;
+      })
+      .addCase(FetchHelpdeskGroups.pending, (state, action) => {
+        state.FetchHelpdeskGroupsState.FetchHelpdeskGroupsIsLoading = true;
+        state.FetchHelpdeskGroupsState.FetchHelpdeskGroupsIsSuccess = false;
+        state.FetchHelpdeskGroupsState.FetchHelpdeskGroupsIsError = null;
+        state.FetchHelpdeskGroupsState.requestId = action.meta.requestId;
+      })
+      .addCase(FetchHelpdeskGroups.fulfilled, (state, action) => {
+        if (state.FetchHelpdeskGroupsState.requestId !== action.meta.requestId)
+          return;
+        state.FetchHelpdeskGroupsState.FetchHelpdeskGroupsIsLoading = false;
+        state.FetchHelpdeskGroupsState.FetchHelpdeskGroupsIsSuccess = true;
+        state.FetchHelpdeskGroupsState.FetchHelpdeskGroupsData = action.payload;
+      })
+      .addCase(FetchHelpdeskGroups.rejected, (state, action) => {
+        if (state.FetchHelpdeskGroupsState.requestId !== action.meta.requestId)
+          return;
+        state.FetchHelpdeskGroupsState.FetchHelpdeskGroupsIsLoading = false;
+        state.FetchHelpdeskGroupsState.FetchHelpdeskGroupsIsSuccess = false;
+        state.FetchHelpdeskGroupsState.FetchHelpdeskGroupsIsError =
+          (action.payload ?? {}) as string | object;
+      })
+      .addCase(FetchConnectionGroups.pending, (state, action) => {
+        state.FetchConnectionGroupsState.FetchConnectionGroupsIsLoading = true;
+        state.FetchConnectionGroupsState.FetchConnectionGroupsIsSuccess = false;
+        state.FetchConnectionGroupsState.FetchConnectionGroupsIsError = null;
+        state.FetchConnectionGroupsState.requestId = action.meta.requestId;
+      })
+      .addCase(FetchConnectionGroups.fulfilled, (state, action) => {
+        if (
+          state.FetchConnectionGroupsState.requestId !== action.meta.requestId
+        )
+          return;
+        state.FetchConnectionGroupsState.FetchConnectionGroupsIsLoading = false;
+        state.FetchConnectionGroupsState.FetchConnectionGroupsIsSuccess = true;
+        state.FetchConnectionGroupsState.FetchConnectionGroupsListData =
+          action.payload;
+      })
+      .addCase(FetchConnectionGroups.rejected, (state, action) => {
+        if (
+          state.FetchConnectionGroupsState.requestId !== action.meta.requestId
+        )
+          return;
+        state.FetchConnectionGroupsState.FetchConnectionGroupsIsLoading = false;
+        state.FetchConnectionGroupsState.FetchConnectionGroupsIsSuccess = false;
+        state.FetchConnectionGroupsState.FetchConnectionGroupsIsError =
+          (action.payload ?? {}) as string | object;
+      })
+      .addCase(ChooseConnectionGroups.pending, (state) => {
+        state.ChooseConnectionGroupsState.ChooseConnectionGroupsIsLoading = true;
+        state.ChooseConnectionGroupsState.ChooseConnectionGroupsIsSuccess = false;
+        state.ChooseConnectionGroupsState.ChooseConnectionGroupsIsError = null;
+      })
+      .addCase(ChooseConnectionGroups.fulfilled, (state) => {
+        state.ChooseConnectionGroupsState.ChooseConnectionGroupsIsLoading = false;
+        state.ChooseConnectionGroupsState.ChooseConnectionGroupsIsSuccess = true;
+      })
+      .addCase(ChooseConnectionGroups.rejected, (state, action) => {
+        state.ChooseConnectionGroupsState.ChooseConnectionGroupsIsLoading = false;
+        state.ChooseConnectionGroupsState.ChooseConnectionGroupsIsSuccess = false;
+        state.ChooseConnectionGroupsState.ChooseConnectionGroupsIsError =
+          (action.payload ?? {}) as string | object;
+      })
+      .addCase(SetStoreIntegrationEnabled.pending, (state) => {
+        state.SetStoreIntegrationEnabledState.SetStoreIntegrationEnabledIsLoading = true;
+        state.SetStoreIntegrationEnabledState.SetStoreIntegrationEnabledIsSuccess = false;
+        state.SetStoreIntegrationEnabledState.SetStoreIntegrationEnabledIsError =
+          null;
+      })
+      .addCase(SetStoreIntegrationEnabled.fulfilled, (state) => {
+        state.SetStoreIntegrationEnabledState.SetStoreIntegrationEnabledIsLoading = false;
+        state.SetStoreIntegrationEnabledState.SetStoreIntegrationEnabledIsSuccess = true;
+      })
+      .addCase(SetStoreIntegrationEnabled.rejected, (state, action) => {
+        state.SetStoreIntegrationEnabledState.SetStoreIntegrationEnabledIsLoading = false;
+        state.SetStoreIntegrationEnabledState.SetStoreIntegrationEnabledIsSuccess = false;
+        state.SetStoreIntegrationEnabledState.SetStoreIntegrationEnabledIsError =
+          action.payload as string | object;
+      })
+      .addCase(FetchIntegrationSyncSettings.pending, (state, action) => {
+        state.FetchIntegrationSyncSettingsState.FetchIntegrationSyncSettingsIsLoading = true;
+        state.FetchIntegrationSyncSettingsState.FetchIntegrationSyncSettingsIsSuccess = false;
+        state.FetchIntegrationSyncSettingsState.FetchIntegrationSyncSettingsIsError =
+          null;
+        state.FetchIntegrationSyncSettingsState.requestId =
+          action.meta.requestId;
+        // The same connection keeps what is on screen while it is asked again.
+        if (
+          state.FetchIntegrationSyncSettingsState.connectionId !==
+          action.meta.arg.id
+        ) {
+          state.FetchIntegrationSyncSettingsState.connectionId =
+            action.meta.arg.id;
+          state.FetchIntegrationSyncSettingsState.FetchIntegrationSyncSettingsData =
+            null;
+        }
+      })
+      .addCase(FetchIntegrationSyncSettings.fulfilled, (state, action) => {
+        if (
+          state.FetchIntegrationSyncSettingsState.requestId !==
+          action.meta.requestId
+        )
+          return;
+        state.FetchIntegrationSyncSettingsState.FetchIntegrationSyncSettingsIsLoading = false;
+        state.FetchIntegrationSyncSettingsState.FetchIntegrationSyncSettingsIsSuccess = true;
+        state.FetchIntegrationSyncSettingsState.FetchIntegrationSyncSettingsData =
+          action.payload;
+      })
+      .addCase(FetchIntegrationSyncSettings.rejected, (state, action) => {
+        if (
+          state.FetchIntegrationSyncSettingsState.requestId !==
+          action.meta.requestId
+        )
+          return;
+        state.FetchIntegrationSyncSettingsState.FetchIntegrationSyncSettingsIsLoading = false;
+        state.FetchIntegrationSyncSettingsState.FetchIntegrationSyncSettingsIsSuccess = false;
+        state.FetchIntegrationSyncSettingsState.FetchIntegrationSyncSettingsIsError =
+          action.payload ?? "Couldn't load the sync settings.";
+      })
+      .addCase(UpdateIntegrationSyncSettings.pending, (state) => {
+        state.UpdateIntegrationSyncSettingsState.UpdateIntegrationSyncSettingsIsLoading = true;
+        state.UpdateIntegrationSyncSettingsState.UpdateIntegrationSyncSettingsIsSuccess = false;
+        state.UpdateIntegrationSyncSettingsState.UpdateIntegrationSyncSettingsIsError =
+          null;
+      })
+      .addCase(UpdateIntegrationSyncSettings.fulfilled, (state, action) => {
+        state.UpdateIntegrationSyncSettingsState.UpdateIntegrationSyncSettingsIsLoading = false;
+        state.UpdateIntegrationSyncSettingsState.UpdateIntegrationSyncSettingsIsSuccess = true;
+        // The answer is the settings as saved, newer than a load under way.
+        if (
+          state.FetchIntegrationSyncSettingsState.connectionId ===
+          action.meta.arg.id
+        ) {
+          state.FetchIntegrationSyncSettingsState.FetchIntegrationSyncSettingsData =
+            action.payload;
+          state.FetchIntegrationSyncSettingsState.FetchIntegrationSyncSettingsIsLoading = false;
+          state.FetchIntegrationSyncSettingsState.requestId = "";
+        }
+      })
+      .addCase(UpdateIntegrationSyncSettings.rejected, (state, action) => {
+        state.UpdateIntegrationSyncSettingsState.UpdateIntegrationSyncSettingsIsLoading = false;
+        state.UpdateIntegrationSyncSettingsState.UpdateIntegrationSyncSettingsIsSuccess = false;
+        state.UpdateIntegrationSyncSettingsState.UpdateIntegrationSyncSettingsIsError =
+          (action.payload ?? {}) as string | object;
+      })
+      .addCase(FetchHelpdeskImport.pending, (state, action) => {
+        state.FetchHelpdeskImportState.FetchHelpdeskImportIsLoading = true;
+        state.FetchHelpdeskImportState.FetchHelpdeskImportIsSuccess = false;
+        state.FetchHelpdeskImportState.FetchHelpdeskImportIsError = null;
+        state.FetchHelpdeskImportState.requestId = action.meta.requestId;
+      })
+      .addCase(FetchHelpdeskImport.fulfilled, (state, action) => {
+        if (state.FetchHelpdeskImportState.requestId !== action.meta.requestId)
+          return;
+        state.FetchHelpdeskImportState.FetchHelpdeskImportIsLoading = false;
+        state.FetchHelpdeskImportState.FetchHelpdeskImportIsSuccess = true;
+        state.FetchHelpdeskImportState.FetchHelpdeskImportData = action.payload;
+      })
+      .addCase(FetchHelpdeskImport.rejected, (state, action) => {
+        if (state.FetchHelpdeskImportState.requestId !== action.meta.requestId)
+          return;
+        state.FetchHelpdeskImportState.FetchHelpdeskImportIsLoading = false;
+        state.FetchHelpdeskImportState.FetchHelpdeskImportIsSuccess = false;
+        state.FetchHelpdeskImportState.FetchHelpdeskImportIsError =
+          action.payload as string | object;
+      })
+      .addCase(StartHelpdeskImport.pending, (state) => {
+        state.StartHelpdeskImportState.StartHelpdeskImportIsLoading = true;
+        state.StartHelpdeskImportState.StartHelpdeskImportIsSuccess = false;
+        state.StartHelpdeskImportState.StartHelpdeskImportIsError = null;
+      })
+      .addCase(StartHelpdeskImport.fulfilled, (state, action) => {
+        state.StartHelpdeskImportState.StartHelpdeskImportIsLoading = false;
+        state.StartHelpdeskImportState.StartHelpdeskImportIsSuccess = true;
+        state.FetchHelpdeskImportState.FetchHelpdeskImportData = action.payload;
+        state.FetchHelpdeskImportState.requestId = "";
+      })
+      .addCase(StartHelpdeskImport.rejected, (state, action) => {
+        state.StartHelpdeskImportState.StartHelpdeskImportIsLoading = false;
+        state.StartHelpdeskImportState.StartHelpdeskImportIsSuccess = false;
+        state.StartHelpdeskImportState.StartHelpdeskImportIsError =
+          action.payload as string | object;
+      })
+      .addCase(FetchHelpdeskImportPreview.pending, (state, action) => {
+        state.FetchHelpdeskImportPreviewState.FetchHelpdeskImportPreviewIsLoading = true;
+        state.FetchHelpdeskImportPreviewState.FetchHelpdeskImportPreviewIsSuccess = false;
+        state.FetchHelpdeskImportPreviewState.FetchHelpdeskImportPreviewIsError =
+          null;
+        state.FetchHelpdeskImportPreviewState.requestId = action.meta.requestId;
+        state.FetchHelpdeskImportPreviewState.FetchHelpdeskImportPreviewData =
+          null;
+        const { import_tickets, create_mode, create_types } = action.meta.arg;
+        state.FetchHelpdeskImportPreviewState.counted = {
+          import_tickets,
+          create_mode,
+          create_types,
+        };
+      })
+      .addCase(FetchHelpdeskImportPreview.fulfilled, (state, action) => {
+        if (
+          state.FetchHelpdeskImportPreviewState.requestId !==
+          action.meta.requestId
+        )
+          return;
+        state.FetchHelpdeskImportPreviewState.FetchHelpdeskImportPreviewIsLoading = false;
+        state.FetchHelpdeskImportPreviewState.FetchHelpdeskImportPreviewIsSuccess = true;
+        state.FetchHelpdeskImportPreviewState.FetchHelpdeskImportPreviewData =
+          action.payload;
+      })
+      .addCase(FetchHelpdeskImportPreview.rejected, (state, action) => {
+        if (
+          state.FetchHelpdeskImportPreviewState.requestId !==
+          action.meta.requestId
+        )
+          return;
+        state.FetchHelpdeskImportPreviewState.FetchHelpdeskImportPreviewIsLoading = false;
+        state.FetchHelpdeskImportPreviewState.FetchHelpdeskImportPreviewIsSuccess = false;
+        state.FetchHelpdeskImportPreviewState.FetchHelpdeskImportPreviewIsError =
+          action.payload ?? "Couldn't count the tickets.";
+      })
+      .addCase(FetchIntegrationWebhook.pending, (state, action) => {
+        const webhook = state.FetchIntegrationWebhookState;
+        webhook.FetchIntegrationWebhookIsLoading = true;
+        webhook.FetchIntegrationWebhookIsSuccess = false;
+        webhook.requestId = action.meta.requestId;
+        // The same connection keeps what is on screen while it is asked again.
+        if (webhook.connectionId !== action.meta.arg.id) {
+          webhook.connectionId = action.meta.arg.id;
+          webhook.FetchIntegrationWebhookData = null;
+          webhook.FetchIntegrationWebhookIsError = null;
+        }
+      })
+      .addCase(FetchIntegrationWebhook.fulfilled, (state, action) => {
+        const webhook = state.FetchIntegrationWebhookState;
+        if (webhook.requestId !== action.meta.requestId) return;
+        webhook.FetchIntegrationWebhookIsLoading = false;
+        webhook.FetchIntegrationWebhookIsSuccess = true;
+        webhook.FetchIntegrationWebhookIsError = null;
+        webhook.FetchIntegrationWebhookData = action.payload;
+      })
+      .addCase(FetchIntegrationWebhook.rejected, (state, action) => {
+        const webhook = state.FetchIntegrationWebhookState;
+        if (webhook.requestId !== action.meta.requestId) return;
+        webhook.FetchIntegrationWebhookIsLoading = false;
+        webhook.FetchIntegrationWebhookIsSuccess = false;
+        webhook.FetchIntegrationWebhookIsError =
+          action.payload ?? "Couldn't load the webhook details.";
+      })
+      .addCase(AddIntegrationRules.pending, (state) => {
+        state.AddIntegrationRulesState.AddIntegrationRulesIsLoading = true;
+        state.AddIntegrationRulesState.AddIntegrationRulesIsSuccess = false;
+        state.AddIntegrationRulesState.AddIntegrationRulesIsError = null;
+      })
+      .addCase(AddIntegrationRules.fulfilled, (state) => {
+        state.AddIntegrationRulesState.AddIntegrationRulesIsLoading = false;
+        state.AddIntegrationRulesState.AddIntegrationRulesIsSuccess = true;
+      })
+      .addCase(AddIntegrationRules.rejected, (state, action) => {
+        state.AddIntegrationRulesState.AddIntegrationRulesIsLoading = false;
+        state.AddIntegrationRulesState.AddIntegrationRulesIsSuccess = false;
+        state.AddIntegrationRulesState.AddIntegrationRulesIsError =
+          action.payload ?? "Couldn't add the rules.";
+      })
+      // Both answer with how the rules now stand, which is newer than what a
+      // poll that is still under way will say.
+      .addMatcher(
+        isAnyOf(AddIntegrationRules.fulfilled, CheckIntegrationRules.fulfilled),
+        (state, action) => {
+          const webhook = state.FetchIntegrationWebhookState;
+          if (
+            webhook.connectionId === action.meta.arg.id &&
+            webhook.FetchIntegrationWebhookData
+          ) {
+            webhook.FetchIntegrationWebhookData.rules = action.payload;
+            webhook.FetchIntegrationWebhookIsLoading = false;
+            webhook.requestId = "";
+          }
+        },
+      );
   },
 });
+
+export const {
+  ResetAddIntegrationRules,
+  ResetConnectionGroups,
+  ResetHelpdeskAccounts,
+  ResetHelpdeskGroups,
+  ResetHelpdeskImport,
+} = IntegrationSlice.actions;
 
 export default IntegrationSlice.reducer;

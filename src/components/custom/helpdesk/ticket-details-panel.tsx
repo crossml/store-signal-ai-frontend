@@ -57,7 +57,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ticketRef } from "@/components/custom/ticket-priority-bar";
 import { useNow } from "@/hooks/use-now";
 import { capitalizeText, formatDate } from "@/lib/helpers";
-import { formatCountdown, slaDueLabel } from "@/lib/sla";
+import { slaDueLabel, slaOverdueLabel, slaPause } from "@/lib/sla";
 import {
   CHANNEL_META,
   DEFAULT_TICKET_LANGUAGE,
@@ -72,12 +72,10 @@ import {
 import { cn } from "@/lib/utils";
 import { LANGUAGE_DETECTED_NOTE } from "@/lib/config";
 import type {
-  SlaTarget,
   SupportTicket,
   SupportTicketActivityItem,
   SupportTicketCustomer,
   SupportTicketPriority,
-  SupportTicketSla,
   SupportTicketStatus,
   SupportTicketTagData,
 } from "@/redux/api-slice/support-ticket-slice";
@@ -188,20 +186,6 @@ export function formatMoney(
   } catch {
     return `${currency ?? ""} ${value.toFixed(2)}`.trim();
   }
-}
-
-/**
- * A length of time in its two largest units: "2h 36m", "1d 0h". With
- * `trim`, a zero second unit is dropped: "13d", "21m".
- */
-function formatSpan(minutes: number, trim = false) {
-  const total = Math.max(0, Math.round(minutes));
-  const days = Math.floor(total / 1440);
-  const hours = Math.floor((total % 1440) / 60);
-  const mins = total % 60;
-  if (days) return trim && !hours ? `${days}d` : `${days}d ${hours}h`;
-  if (hours) return trim && !mins ? `${hours}h` : `${hours}h ${mins}m`;
-  return `${mins}m`;
 }
 
 /**
@@ -333,91 +317,6 @@ function Section({
       {children}
     </section>
   );
-}
-
-// --- SLA ----------------------------------------------------------------
-
-type SlaRow = {
-  key: string;
-  label: string;
-  value: string;
-  eventAt: string | null;
-  tone: "success" | "danger";
-  fraction: number;
-  caption: string;
-};
-
-const SLA_LABELS: Record<"first_reply" | "every_reply" | "resolution", string> =
-  {
-    first_reply: "First Response",
-    every_reply: "Next Response",
-    resolution: "Resolution",
-  };
-
-function slaRows(sla: SupportTicketSla, now: number): SlaRow[] {
-  return (["first_reply", "every_reply", "resolution"] as const)
-    .map((key): SlaRow | null => {
-      const target: SlaTarget = sla[key];
-      if (!target || target.status === "not_applicable" || !target.due_at) {
-        return null;
-      }
-      const due = new Date(target.due_at).getTime();
-      const span = (target.target_minutes ?? 0) * 60000;
-      const start = span ? due - span : due;
-      const targetLabel = target.target_minutes
-        ? `Target ${formatSpan(target.target_minutes)}`
-        : "";
-
-      if (target.completed_at) {
-        const done = new Date(target.completed_at).getTime();
-        const late = Boolean(target.breached_at) || done > due;
-        return {
-          key,
-          label: SLA_LABELS[key],
-          eventAt: target.completed_at || target.breached_at,
-          value: late
-            ? `Overdue by ${formatSpan((done - due) / 60000, true)}`
-            : `Met in ${formatSpan((done - start) / 60000, true)}`,
-          tone: late ? "danger" : "success",
-          fraction: late ? 1 : span ? Math.min(1, (done - start) / span) : 1,
-          caption: late
-            ? `${targetLabel} · ${key === "resolution" ? "resolved late" : "replied late"}`
-            : targetLabel,
-        };
-      }
-
-      const remaining = due - now;
-      // Only overdue rows are shown; "Due in" comes from `slaDueLabel`.
-      if (remaining >= 0 && !target.breached_at) return null;
-      return {
-        key,
-        label: SLA_LABELS[key],
-        eventAt: target.breached_at || target.due_at,
-        value: `Overdue by ${formatCountdown(Math.abs(remaining))}`,
-        tone: "danger",
-        fraction: 1,
-        caption: [
-          targetLabel,
-          `started ${formatTicketTime(new Date(start).toISOString())}`,
-        ]
-          .filter(Boolean)
-          .join(" · "),
-      };
-    })
-    .filter((row): row is SlaRow => row !== null);
-}
-
-function latestBreachedSlaRow(
-  sla: SupportTicketSla | null | undefined,
-  now: number,
-) {
-  return (sla ? slaRows(sla, now) : [])
-    .filter((row) => row.tone === "danger")
-    .sort((a, b) => {
-      const aTime = a.eventAt ? new Date(a.eventAt).getTime() : 0;
-      const bTime = b.eventAt ? new Date(b.eventAt).getTime() : 0;
-      return bTime - aTime;
-    })[0];
 }
 
 // --- Tags ---------------------------------------------------------------
@@ -1289,20 +1188,33 @@ function TicketTab(props: TicketDetailsProps) {
     </FieldRow>
   );
 
-  const latestBreach = latestBreachedSlaRow(ticket.sla, now);
-  const dueLabel = latestBreach ? null : slaDueLabel(ticket.sla, now);
+  // What is still owed: the target overdue the longest and the one due next,
+  // or that the clocks are stopped.
+  const slaPaused = slaPause(ticket.sla);
+  const overdueLabel = slaOverdueLabel(ticket.sla, now);
+  const dueLabel = slaDueLabel(ticket.sla, now);
   const slaRow = (
     <FieldRow label="SLA" className={insetRow}>
-      <span
+      <div
         className={cn(
-          plainValueClass,
-          latestBreach
-            ? "font-medium text-red-600"
-            : !dueLabel && "text-muted-foreground",
+          textClass,
+          phone ? "text-right" : "w-48 border border-transparent px-2.5",
         )}
       >
-        {latestBreach ? `${latestBreach.value}` : (dueLabel ?? "—")}
-      </span>
+        {slaPaused ? (
+          <p className="font-medium text-amber-600">Paused</p>
+        ) : null}
+        {slaPaused?.reason ? (
+          <p className="text-xs text-muted-foreground">{slaPaused.reason}</p>
+        ) : null}
+        {overdueLabel ? (
+          <p className="font-medium text-red-600">{overdueLabel}</p>
+        ) : null}
+        {dueLabel ? <p>{dueLabel}</p> : null}
+        {!slaPaused && !overdueLabel && !dueLabel ? (
+          <p className="text-muted-foreground">—</p>
+        ) : null}
+      </div>
     </FieldRow>
   );
 

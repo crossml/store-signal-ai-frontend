@@ -81,9 +81,11 @@ export function toMinutes(value: string, unit: SlaUnit): number | null {
 
 // --- Showing a ticket's SLA ---------------------------------------------
 //
-// A ticket shows its SLA as "Overdue" once a target has been missed: the one
-// that went overdue first. Until then it shows "Due in" for the open target
-// due soonest. A ticket with no SLA, or with every target met, shows nothing.
+// A ticket shows what it still owes: the open target that has been overdue the
+// longest, and the open target due next. While its clocks are stopped it says
+// so in place of what is due next, and what is overdue stands still. A target
+// that was met, even late, is done. A ticket with no SLA, or with every target
+// met, shows nothing.
 
 export type SlaTargetKey = "first_reply" | "every_reply" | "resolution";
 
@@ -116,6 +118,31 @@ export function formatCountdown(ms: number): string {
   return formatMinutes(Math.floor(seconds / 60));
 }
 
+/**
+ * The time to judge a ticket's SLA by: now, or when its clocks were stopped
+ * if they are (waiting for the customer, or on hold in its helpdesk).
+ */
+export function slaClock(
+  sla: SupportTicketSla | null | undefined,
+  now: number,
+): number {
+  return sla?.paused ? new Date(sla.paused.since).getTime() : now;
+}
+
+/**
+ * The stop of a ticket's clocks, or null when they are running or no deadline
+ * is left to hold.
+ */
+export function slaPause(
+  sla: SupportTicketSla | null | undefined,
+): SupportTicketSla["paused"] {
+  if (!sla?.paused) return null;
+  const pending = SLA_TARGET_KEYS.some(
+    (key) => sla[key].due_at && !sla[key].completed_at,
+  );
+  return pending ? sla.paused : null;
+}
+
 /** A target that is overdue: still open, and past its deadline. */
 export type SlaBreach = {
   key: SlaTargetKey;
@@ -139,6 +166,7 @@ export function slaNearestBreach(
   now: number,
 ): SlaBreach | null {
   if (!sla) return null;
+  now = slaClock(sla, now);
 
   let worst: SlaBreach | null = null;
   for (const key of SLA_TARGET_KEYS) {
@@ -159,9 +187,21 @@ export function slaBreachLabel(breach: SlaBreach): string {
   return `Overdue ${formatCountdown(breach.overdueMs)}`;
 }
 
+/** "First Reply overdue by 30m" for `slaNearestBreach`, or null. */
+export function slaOverdueLabel(
+  sla: SupportTicketSla | null | undefined,
+  now: number,
+): string | null {
+  const breach = slaNearestBreach(sla, now);
+  return (
+    breach &&
+    `${SLA_TARGET_LABELS[breach.key]} overdue by ${formatCountdown(breach.overdueMs)}`
+  );
+}
+
 /**
- * "Due in 5m" for the open target due soonest, or null when none is still
- * ahead of its deadline: the other side of `slaNearestBreach`.
+ * "Resolution due in 5h" for the open target due soonest, or null when none is
+ * still ahead of its deadline or the clocks are stopped.
  *
  * @param sla - The ticket's SLA block, if it has one.
  * @param now - The time to judge by, in epoch milliseconds.
@@ -170,16 +210,19 @@ export function slaDueLabel(
   sla: SupportTicketSla | null | undefined,
   now: number,
 ): string | null {
-  if (!sla) return null;
+  if (!sla || sla.paused) return null;
 
-  let soonest: number | null = null;
+  let soonest: { key: SlaTargetKey; ms: number } | null = null;
   for (const key of SLA_TARGET_KEYS) {
     const target = sla[key];
     if (!target.due_at || target.completed_at || target.breached_at) continue;
 
     const dueMs = new Date(target.due_at).getTime() - now;
     if (dueMs <= 0) continue;
-    if (soonest === null || dueMs < soonest) soonest = dueMs;
+    if (!soonest || dueMs < soonest.ms) soonest = { key, ms: dueMs };
   }
-  return soonest === null ? null : `Due in ${formatCountdown(soonest)}`;
+  return (
+    soonest &&
+    `${SLA_TARGET_LABELS[soonest.key]} due in ${formatCountdown(soonest.ms)}`
+  );
 }

@@ -282,17 +282,17 @@ const HELPDESK_PLATFORM_NAMES: Record<HelpdeskPlatform, string> = {
   intercom: "Intercom",
 };
 
-/** Which of the store's own helpdesks a ticket came from, if any. */
-function HelpdeskPlatformBadge({
-  platform,
+/** Where a ticket was created, if it was on one of the store's helpdesks. */
+function HelpdeskOriginBadge({
+  origin,
 }: {
-  platform?: HelpdeskPlatform | null;
+  origin?: HelpdeskPlatform | "internal";
 }) {
-  if (!platform) return null;
-  const name = HELPDESK_PLATFORM_NAMES[platform];
+  if (!origin || origin === "internal") return null;
+  const name = HELPDESK_PLATFORM_NAMES[origin] ?? origin;
   return (
     <span
-      title={`From ${name}`}
+      title={`Created in ${name}`}
       className="inline-flex h-4 shrink-0 items-center gap-1 rounded border bg-background px-1 text-[11px] leading-4 font-medium text-foreground/80"
     >
       {name}
@@ -442,7 +442,7 @@ function TicketRow({
           </span>
           <span aria-hidden>·</span>
           <span className="shrink-0">{channelLabel(ticket.channel)}</span>
-          <HelpdeskPlatformBadge platform={ticket.helpdesk_platform} />
+          <HelpdeskOriginBadge origin={ticket.origin} />
           <CustomerSegmentBadge
             segment={ticket.customer_segment}
             // The row's own chip size (RowChip), not the default badge's.
@@ -1430,7 +1430,7 @@ function ConversationPanel({
             {ticket.order_id ? ` · Order #${ticket.order_id}` : null}
             {" · "}
             <span className="truncate">{customerName}</span>
-            <HelpdeskPlatformBadge platform={ticket.helpdesk_platform} />
+            <HelpdeskOriginBadge origin={ticket.origin} />
             <CustomerSegmentBadge
               segment={ticket.customer_segment}
               className="h-4 rounded px-1.5 text-[11px] leading-4"
@@ -1473,7 +1473,7 @@ function ConversationPanel({
                 {ticket.order_id ? ` · Order #${ticket.order_id}` : null} ·{" "}
                 {customerName}
               </span>
-              <HelpdeskPlatformBadge platform={ticket.helpdesk_platform} />
+              <HelpdeskOriginBadge origin={ticket.origin} />
             </div>
           </div>
           {translateButton}
