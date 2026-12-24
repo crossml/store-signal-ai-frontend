@@ -3625,7 +3625,16 @@ export default function HelpDesk() {
         ? findLinkedOrder(null, customerOrders, updated.order)
         : null;
 
-      applyTicketRowUpdate(ticketId, { order: updated.order });
+      // The API returns only the order's id, but the panel and the list row
+      // also read its number (`order_id`: the Change Order / Remove buttons,
+      // "Order #…", and the lookup that keeps the card on screen) and its
+      // total. Set them all, or the old order lingers until a reload.
+      applyTicketRowUpdate(ticketId, {
+        order: updated.order,
+        order_id: linked?.order_number ?? null,
+        order_total: linked?.total_price ?? null,
+        order_currency: linked?.currency ?? null,
+      });
       // The change is now part of the ticket's history.
       if (currentActiveSupportTicketIdRef.current === ticketId) {
         loadActivity(ticketId);
