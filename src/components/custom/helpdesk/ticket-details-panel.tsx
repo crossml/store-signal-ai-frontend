@@ -899,7 +899,7 @@ function LinkedOrderSection({
   };
 
   // Either field marks a linked order: `order` (its id) is what a link or
-  // unlink sets first, so the buttons show without a reload (SA-637).
+  // unlink sets first, so the buttons show without a reload.
   const actions =
     editable && (ticket.order_id || ticket.order) ? (
       <div className="mt-3 flex flex-wrap items-center gap-2">
