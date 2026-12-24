@@ -266,8 +266,10 @@ export type HelpdeskPlatform = "freshdesk" | "zendesk" | "gorgias" | "intercom";
 export type SupportTicket = {
   id: number;
   ticket_id: string;
-  /** The store's own helpdesk the ticket came from; null if raised here. */
+  /** The store's own helpdesk the ticket is linked to; null if it is not. */
   helpdesk_platform?: HelpdeskPlatform | null;
+  /** Where the ticket was first created: here, or on that helpdesk. */
+  origin?: HelpdeskPlatform | "internal";
   /** False if the store only receives this ticket from its helpdesk. */
   helpdesk_can_reply?: boolean;
   created_by_type?: SupportTicketCreatedBy;

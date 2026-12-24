@@ -10,6 +10,7 @@ import {
   type ConnectedStoreIntegration,
   type HelpdeskCreateMode,
   type HelpdeskImportPreview,
+  type HelpdeskPreviewParams,
   type HelpdeskImportRun,
   type HelpdeskTicketType,
   type Integration,
@@ -153,9 +154,9 @@ function SwitchSetting({
 
 type Settings = SavedIntegrationSyncSettings;
 
-/** How far back existing tickets are imported, by the setting's value. */
+/** How far back existing tickets are synced, by the setting's value. */
 const IMPORT_PERIODS: Record<Settings["import_tickets"], string> = {
-  none: "Don't import",
+  none: "Don't sync",
   "30_days": "Last 30 days",
   "60_days": "Last 60 days",
   "90_days": "Last 90 days",
@@ -195,7 +196,7 @@ function isShown(setting: string, { create_mode, data_sync }: Settings) {
     case "email_replies":
       return CREATES_THERE.includes(create_mode) && data_sync;
     case "import_tickets":
-      return CREATES_HERE.includes(create_mode);
+      return create_mode !== "helpdesk_only";
     default:
       return true;
   }
@@ -219,16 +220,73 @@ const changesToSave = (
   );
 
 /**
- * The period a save would import, or null if it starts no import. A saved
- * period is imported again when tickets start to be created here again.
+ * Whether a save imports the helpdesk's tickets. A saved period is imported
+ * again when tickets start to be created here again.
  */
-const periodToImport = (values: Settings, saved: Settings) =>
-  isShown("import_tickets", values) &&
+const importsOnSave = (values: Settings, saved: Settings) =>
+  CREATES_HERE.includes(values.create_mode) &&
   values.import_tickets !== "none" &&
   (values.import_tickets !== saved.import_tickets ||
-    !isShown("import_tickets", saved))
-    ? values.import_tickets
+    !CREATES_HERE.includes(saved.create_mode));
+
+/** Whether the choices send our existing tickets to the helpdesk at all. */
+const sendsTickets = ({
+  create_mode,
+  create_types,
+  import_tickets,
+}: Settings) =>
+  CREATES_THERE.includes(create_mode) &&
+  create_types.length > 0 &&
+  import_tickets !== "none";
+
+/**
+ * Whether a save sends our existing tickets to the helpdesk: when they start to
+ * be sent, or the period or the kinds of ticket change.
+ */
+const exportsOnSave = (values: Settings, saved: Settings, setup: boolean) =>
+  sendsTickets(values) &&
+  (setup ||
+    !sendsTickets(saved) ||
+    values.import_tickets !== saved.import_tickets ||
+    JSON.stringify(values.create_types) !== JSON.stringify(saved.create_types));
+
+/** The choices to count for, or null if a save would not sync anything old. */
+const previewParams = (
+  values: Settings,
+  saved: Settings,
+  setup: boolean,
+): HelpdeskPreviewParams | null =>
+  importsOnSave(values, saved) || exportsOnSave(values, saved, setup)
+    ? {
+        import_tickets: values.import_tickets,
+        create_mode: values.create_mode,
+        create_types: values.create_types,
+      }
     : null;
+
+/** How the existing tickets section reads, by where new tickets are created. */
+const describeExisting = (
+  mode: HelpdeskCreateMode,
+  name: string,
+): { title: string; text: string; none: string } =>
+  ({
+    two_way: {
+      title: "Sync existing tickets",
+      text: `${name} tickets come into StoreSignal, and StoreSignal tickets of the types chosen above go to ${name}. This happens gradually, in the background.`,
+      none: "Don't sync",
+    },
+    from_helpdesk: {
+      title: `Import from ${name}`,
+      text: "Tickets opened before you connected. They come in gradually, in the background.",
+      none: "Don't import",
+    },
+    to_helpdesk: {
+      title: `Send to ${name}`,
+      text: `StoreSignal tickets of the types chosen above are created in ${name}. They go gradually, in the background.`,
+      none: "Don't send",
+    },
+    helpdesk_only: { title: "", text: "", none: "" },
+  })[mode];
 
 /** What keeping tickets updated does, by where they are created. */
 const describeUpdates = (mode: HelpdeskCreateMode, name: string): string =>
@@ -280,14 +338,14 @@ type ImportCount = {
 };
 
 /**
- * Counts what saving the chosen period would bring in, on the helpdesk, as soon
- * as the period is picked. `period` is null for one that is already saved,
- * since saving it again imports nothing.
+ * Counts what saving the chosen period would bring in and send out, as soon as
+ * it is picked. `params` is null when a save would sync nothing old, since
+ * saving the same choices again does nothing.
  *
  * @returns The count, null while it is being made, and whether it is.
  */
 function useImportCount(
-  period: Settings["import_tickets"] | null,
+  params: HelpdeskPreviewParams | null,
   storeCode: string,
   connectionId: number,
 ) {
@@ -295,42 +353,49 @@ function useImportCount(
   const {
     FetchHelpdeskImportPreviewData: preview,
     FetchHelpdeskImportPreviewIsError: error,
-    period: counted,
+    counted,
   } = useAppSelector(
     (state) => state.GetIntegrationReducer.FetchHelpdeskImportPreviewState,
   );
+  const key = params && JSON.stringify(params);
 
   useEffect(() => {
-    if (!period) return;
+    if (!key) return;
     dispatch(
       FetchHelpdeskImportPreview({
         store_code: storeCode,
         id: connectionId,
-        import_tickets: period,
+        ...(JSON.parse(key) as HelpdeskPreviewParams),
       }),
     );
-  }, [dispatch, period, storeCode, connectionId]);
+  }, [dispatch, key, storeCode, connectionId]);
 
   const result: ImportCount | null =
-    period && counted === period && (preview || error)
+    key && JSON.stringify(counted) === key && (preview || error)
       ? { preview, error }
       : null;
 
-  return { result, counting: !!period && !result };
+  return { result, counting: !!key && !result };
 }
 
-/** What saving the chosen period would bring in; see `useImportCount`. */
+const countTickets = (count: number, more = "") =>
+  `${count.toLocaleString()}${more} ticket${count === 1 && !more ? "" : "s"}`;
+
+/** What saving the chosen period would bring in and send out; see `useImportCount`. */
 function ImportPreview({
-  active,
+  importing,
+  sending,
   result,
   name,
 }: {
-  /** Whether a period is being previewed at all. */
-  active: boolean;
+  /** Whether the save imports the helpdesk's tickets. */
+  importing: boolean;
+  /** Whether the save sends StoreSignal's tickets to the helpdesk. */
+  sending: boolean;
   result: ImportCount | null;
   name: string;
 }) {
-  if (!active) return null;
+  if (!importing && !sending) return null;
   const preview = result?.preview;
   const more = preview?.capped ? "+" : "";
 
@@ -338,7 +403,7 @@ function ImportPreview({
     <div
       role="status"
       className={cn(
-        "rounded-md border px-3 py-2 text-sm",
+        "flex flex-col gap-1 rounded-md border px-3 py-2 text-sm",
         result?.error
           ? "border-destructive/40 bg-destructive/5 text-destructive"
           : "border-primary/30 bg-primary/5",
@@ -347,24 +412,47 @@ function ImportPreview({
       {!result && (
         <span className="flex items-center gap-2 text-muted-foreground">
           <Spinner className="size-3.5" />
-          {`Counting the tickets in ${name}…`}
+          {`Counting the tickets…`}
         </span>
       )}
       {result?.error}
-      {preview &&
-        (preview.to_import ? (
-          <>
-            <strong className="font-semibold">{`${preview.to_import.toLocaleString()}${more} ticket${preview.to_import === 1 && !more ? "" : "s"}`}</strong>
-            {" will be imported when you save."}
-          </>
-        ) : (
-          <strong className="font-semibold">No new tickets to import.</strong>
-        ))}
-      {preview?.already_here ? (
-        <span className="text-muted-foreground">
-          {` ${preview.already_here.toLocaleString()}${more} already in StoreSignal will be left as they are.`}
-        </span>
-      ) : null}
+      {preview && importing && (
+        <p>
+          {preview.to_import ? (
+            <>
+              <strong className="font-semibold">
+                {countTickets(preview.to_import, more)}
+              </strong>
+              {` from ${name} will be imported into StoreSignal.`}
+            </>
+          ) : (
+            <strong className="font-semibold">
+              {`No new tickets to import from ${name}.`}
+            </strong>
+          )}
+          {preview.already_here ? (
+            <span className="text-muted-foreground">
+              {` ${preview.already_here.toLocaleString()}${more} already in StoreSignal will be left as they are.`}
+            </span>
+          ) : null}
+        </p>
+      )}
+      {preview && sending && (
+        <p>
+          {preview.to_export ? (
+            <>
+              <strong className="font-semibold">
+                {countTickets(preview.to_export)}
+              </strong>
+              {` from StoreSignal will be sent to ${name}.`}
+            </>
+          ) : (
+            <strong className="font-semibold">
+              {`No StoreSignal tickets to send to ${name}.`}
+            </strong>
+          )}
+        </p>
+      )}
     </div>
   );
 }
@@ -481,7 +569,7 @@ function SyncSettingsForm({
         : {},
     onSubmit: (values): Promise<void> =>
       onSave(changesToSave(values, saved), {
-        starts: !!periodToImport(values, saved),
+        starts: importsOnSave(values, saved),
         count: importCount?.preview?.to_import,
       }),
   });
@@ -489,11 +577,12 @@ function SyncSettingsForm({
   const changed = Object.keys(changesToSave(values, saved)).length > 0;
   const mode = values.create_mode;
   const helpdeskOnly = mode === "helpdesk_only";
-  const createsHere = CREATES_HERE.includes(mode);
   const createsThere = CREATES_THERE.includes(mode);
-  const previewPeriod = periodToImport(values, saved);
+  const importing = importsOnSave(values, saved);
+  const sending = exportsOnSave(values, saved, setup);
+  const existing = describeExisting(mode, name);
   const { result: importCount, counting } = useImportCount(
-    previewPeriod,
+    previewParams(values, saved, setup),
     storeCode,
     connectionId,
   );
@@ -646,20 +735,21 @@ function SyncSettingsForm({
           </Section>
         )}
 
-        {createsHere && (
+        {!helpdeskOnly && (
           <Section title="Existing tickets">
             <SelectSetting
-              title={`Import from ${name}`}
-              description="Tickets opened before you connected. They come in gradually, in the background."
+              title={existing.title}
+              description={existing.text}
               value={values.import_tickets}
               onChange={(value) => choose({ import_tickets: value })}
               options={Object.entries(IMPORT_PERIODS).map(([value, label]) => ({
                 value: value as Settings["import_tickets"],
-                label,
+                label: value === "none" ? existing.none : label,
               }))}
             />
             <ImportPreview
-              active={!!previewPeriod}
+              importing={importing}
+              sending={sending}
               result={importCount}
               name={name}
             />

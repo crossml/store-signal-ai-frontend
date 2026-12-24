@@ -503,12 +503,20 @@ export type HelpdeskImportRun = {
   finished_at: string | null;
 };
 
-// What importing a period would bring in. `capped`: there are more than counted.
+// What a period would bring in and send out. `capped`: the helpdesk has more
+// than were counted. `to_export`: StoreSignal tickets that would be sent.
 export type HelpdeskImportPreview = {
   to_import: number;
   already_here: number;
   capped: boolean;
+  to_export: number;
 };
+
+// The choices a preview is counted for; `create_*` are those on screen.
+export type HelpdeskPreviewParams = Pick<
+  IntegrationSyncSettings,
+  "import_tickets" | "create_mode" | "create_types"
+>;
 
 // No toast: the progress card shows its own state, and polls again.
 export const FetchHelpdeskImport = createAsyncThunk<
@@ -521,8 +529,10 @@ export const FetchHelpdeskImport = createAsyncThunk<
       ENDPOINTS.storeIntegrationImport(id),
       { params: { store_code }, useBackend: true },
     );
+    const run = response.data.data;
 
-    return response.data.data;
+    // A connection that never imported comes back as an empty `{}` or `[]`.
+    return run?.id ? run : null;
   } catch (error) {
     const data = isAxiosError(error) ? error.response?.data : undefined;
 
@@ -562,19 +572,20 @@ export const StartHelpdeskImport = createAsyncThunk<
 // No toast: the settings form shows the count, or that it could not be made.
 export const FetchHelpdeskImportPreview = createAsyncThunk<
   HelpdeskImportPreview,
-  {
-    store_code: string;
-    id: number;
-    import_tickets: IntegrationSyncSettings["import_tickets"];
-  },
+  { store_code: string; id: number } & HelpdeskPreviewParams,
   { rejectValue: string }
 >(
   "fetchHelpdeskImportPreview",
-  async ({ store_code, id, import_tickets }, thunkAPI) => {
+  async ({ store_code, id, ...choices }, thunkAPI) => {
     try {
       const response = await axiosInstance.get(
         ENDPOINTS.storeIntegrationImportPreview(id),
-        { params: { store_code, import_tickets }, useBackend: true },
+        {
+          params: { store_code, ...choices },
+          // `create_types=ai&create_types=agent`, as the backend reads a list.
+          paramsSerializer: { indexes: null },
+          useBackend: true,
+        },
       );
 
       return response.data.data;
@@ -716,8 +727,8 @@ const initialState = {
     FetchHelpdeskImportPreviewIsSuccess: false,
     FetchHelpdeskImportPreviewIsError: null as null | string,
     FetchHelpdeskImportPreviewData: null as null | HelpdeskImportPreview,
-    // The period that was counted.
-    period: null as null | IntegrationSyncSettings["import_tickets"],
+    // The choices that were counted.
+    counted: null as null | HelpdeskPreviewParams,
     requestId: "",
   },
   FetchIntegrationWebhookState: {
@@ -1048,8 +1059,12 @@ const IntegrationSlice = createSlice({
         state.FetchHelpdeskImportPreviewState.requestId = action.meta.requestId;
         state.FetchHelpdeskImportPreviewState.FetchHelpdeskImportPreviewData =
           null;
-        state.FetchHelpdeskImportPreviewState.period =
-          action.meta.arg.import_tickets;
+        const { import_tickets, create_mode, create_types } = action.meta.arg;
+        state.FetchHelpdeskImportPreviewState.counted = {
+          import_tickets,
+          create_mode,
+          create_types,
+        };
       })
       .addCase(FetchHelpdeskImportPreview.fulfilled, (state, action) => {
         if (
