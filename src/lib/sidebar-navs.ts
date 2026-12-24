@@ -316,7 +316,7 @@ export const sidebarMenus: SideBarMenus = {
     },
     areaMenuItem("helpdesk", { permission: "conversations" }),
     // Social AI is admin-only until its roles are decided.
-    // areaMenuItem("socialAI", { adminOnly: true }),
+    areaMenuItem("socialAI", { adminOnly: true }),
     areaMenuItem("crm", { permission: "conversations" }),
     areaMenuItem("campaign", { permission: "marketing" }),
     areaMenuItem("brandVoice", { permission: "setup" }),
