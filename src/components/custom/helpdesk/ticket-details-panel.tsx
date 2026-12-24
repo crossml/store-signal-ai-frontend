@@ -1620,6 +1620,12 @@ function ActivityPill({ status }: { status: string }) {
   );
 }
 
+const SLA_BREACH_LABELS: Record<string, string> = {
+  first_reply: "First reply",
+  every_reply: "Every reply",
+  resolution: "Resolution",
+};
+
 const CREATED_BY_LABEL: Record<string, string> = {
   ai: "AI Agent",
   agent: "Agent",
@@ -1668,6 +1674,13 @@ function ActivityTab({
             <IconShoppingBag className="size-3.5 text-sky-600" />
           ) : isTicketChange(item) ? (
             <IconPencil className="size-3.5 text-amber-600" />
+          ) : item.type === "customer_message" ||
+            item.type === "agent_message" ? (
+            <IconMail className="size-3.5 text-sky-600" />
+          ) : item.type === "copilot_action" ? (
+            <IconSparkles className="size-3.5 text-violet-600" />
+          ) : item.type === "sla_breached" ? (
+            <IconClockHour4 className="size-3.5 text-red-600" />
           ) : item.type === "assigned" ? (
             <IconArrowUpRight className="size-3.5 text-blue-600" />
           ) : (
@@ -1689,6 +1702,14 @@ function ActivityTab({
               ) : null}
               {item.to_value ? <ActivityPill status={item.to_value} /> : null}
             </span>
+          ) : item.type === "customer_message" ? (
+            "Customer sent a message"
+          ) : item.type === "agent_message" ? (
+            "Agent sent a message"
+          ) : item.type === "copilot_action" ? (
+            `Copilot: ${capitalizeText((item.from_value ?? "reply").replace(/_/g, " "))}${item.to_value ? ` (feedback: ${item.to_value})` : ""}`
+          ) : item.type === "sla_breached" ? (
+            `${SLA_BREACH_LABELS[item.from_value ?? ""] ?? "Response"} SLA breached`
           ) : !item.to_value ? (
             <>Unassigned {item.from_value}</>
           ) : !item.from_value ? (
