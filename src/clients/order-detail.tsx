@@ -512,7 +512,7 @@ export default function OrderDetail({ orderId }: { orderId: number }) {
             <IconArrowLeft />
           </Link>
         </Button>
-        <h1 className="text-xl font-semibold tracking-tight">Order Details</h1>
+        <h1 className="text-xl font-bold">Order</h1>
       </div>
       <nav aria-label="Breadcrumb" className="hidden text-sm lg:flex">
         <Link
@@ -528,9 +528,7 @@ export default function OrderDetail({ orderId }: { orderId: number }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-semibold tracking-tight">
-              {orderLabel(order)}
-            </h2>
+            <h2 className="text-xl font-semibold">{orderLabel(order)}</h2>
             <StatusBadge status={order.financial_status} />
             <OrderFulfillment order={order} />
           </div>

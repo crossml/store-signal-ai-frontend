@@ -386,11 +386,11 @@ export const NAV_AREAS = {
       // },
       {
         href: "/brand-voice/customisation",
-        title: "Widget Customization",
+        title: "Widget Customisation",
         description:
           "Colors, logo, messages, and quick links for the chat widget.",
         pageDescription:
-          "Customize how the chat widget looks on your storefront: colors, branding, messages, and quick links.",
+          "Customise how the chat widget looks on your storefront: colors, branding, messages, and quick links.",
         icon: IconImageGeneration,
       },
       {

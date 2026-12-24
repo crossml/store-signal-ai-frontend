@@ -1067,9 +1067,7 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
           >
             <IconArrowLeft />
           </Button>
-          <h1 className="ml-3 text-xl font-semibold tracking-tight">
-            Thread Details
-          </h1>
+          <h1 className="ml-3 text-xl font-bold">Thread</h1>
         </div>
         <div className="flex w-full items-start gap-3 px-5 py-7 lg:px-6 lg:py-4">
           <div className="min-w-0 flex-1">
@@ -1096,9 +1094,7 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
                 {getInitials(customerName) ?? "?"}
               </span>
               <div className="min-w-0">
-                <h1 className="truncate text-xl font-semibold tracking-tight">
-                  {customerName}
-                </h1>
+                <h1 className="truncate text-2xl font-bold">{customerName}</h1>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   {(threadTags as ThreadTagData[]).map((tag) => (
                     <TagBadge key={tag.name} tag={tag} />

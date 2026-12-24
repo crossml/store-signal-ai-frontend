@@ -106,7 +106,7 @@ export default function GuestDetail({ guestId }: { guestId: string }) {
             <IconArrowLeft />
           </Link>
         </Button>
-        <h1 className="text-xl font-semibold tracking-tight">Guest Details</h1>
+        <h1 className="text-xl font-bold">Guest</h1>
       </div>
       <nav aria-label="Breadcrumb" className="hidden text-sm lg:flex">
         <Link
@@ -123,9 +123,7 @@ export default function GuestDetail({ guestId }: { guestId: string }) {
         {/* No name, so the avatar shows its plain person icon. */}
         <CustomerAvatar size="size-12" />
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="truncate text-xl font-semibold tracking-tight">
-            Guest #{guestId}
-          </h2>
+          <h2 className="truncate text-xl font-semibold">Guest #{guestId}</h2>
           <ReturningBadge summary={summary} />
         </div>
       </div>
