@@ -1306,7 +1306,15 @@ export type SupportTicketChangeType =
 
 /** One line of a ticket's history: its creation, a status change, an assignment or another change. */
 export type SupportTicketActivityItem = {
-  type: "created" | "status_changed" | "assigned" | SupportTicketChangeType;
+  type:
+    | "created"
+    | "status_changed"
+    | "assigned"
+    | SupportTicketChangeType
+    | "customer_message"
+    | "agent_message"
+    | "copilot_action"
+    | "sla_breached";
   /** Who did it, or null when the system did (creation) or the name is unknown. */
   actor: string | null;
   /** status_changed only: what made the change when no person did, e.g. "auto_close". */
