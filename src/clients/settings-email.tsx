@@ -34,6 +34,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { useNow } from "@/hooks/use-now";
+import { PRODUCT_NAME } from "@/lib/brand";
 import {
   EMAIL_CONFIRMATION_WAIT_MS,
   EMAIL_PATTERN,
@@ -175,7 +176,9 @@ function SetupCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Forward {channel.email} To Store Signal</CardTitle>
+        <CardTitle>
+          Forward {channel.email} To {PRODUCT_NAME}
+        </CardTitle>
         <CardDescription>
           Add this address as a forwarding destination in your mailbox.
         </CardDescription>

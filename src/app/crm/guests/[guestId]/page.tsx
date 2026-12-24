@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import GuestDetail from "@/clients/guest-detail";
 
 export const metadata = {
-  title: "Guest",
+  title: "Guest Details",
 };
 
 export default async function Page({
