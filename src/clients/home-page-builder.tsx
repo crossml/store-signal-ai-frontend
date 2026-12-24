@@ -4,21 +4,19 @@ import { useEffect, useState } from "react";
 import {
   IconArrowsDiagonal,
   IconChevronRight,
-  IconClick,
   IconDeviceFloppy,
   IconExternalLink,
   IconHome,
-  IconInfoCircle,
-  IconLink,
   IconLock,
   IconMessage,
-  IconPhoto,
   IconX,
 } from "@tabler/icons-react";
 import { toast } from "sonner";
 import { getReadableText, mix, normalizeHex } from "@/lib/color";
 
-import { SectionCard } from "@/components/custom/section-card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoIcon } from "@/components/custom/info-icon";
+import CustomizationLivePreview from "@/components/custom/customization-live-preview";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
@@ -62,182 +60,162 @@ function HomePagePreview({
   const tint = mix(primary, "#ffffff", 0.88);
 
   return (
-    <div className="rounded-xl border border-border bg-muted/40 shadow-sm">
-      <div className="flex items-center gap-2 border-b border-border px-5 py-4">
-        <span className="text-sm font-semibold">Live Chatbot Preview</span>
-        <IconInfoCircle className="size-4 text-muted-foreground" />
-      </div>
-
-      <div className="p-4">
-        <div className="flex h-[680px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-md">
-          <div
-            className="px-4 pt-3"
-            style={{ backgroundColor: primary, color: headerText }}
-          >
-            <div className="flex items-center gap-3">
-              {logoUrl && (
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={logoUrl} alt="" className="size-6 object-contain" />
+    <Card className="overflow-hidden shadow-lg">
+      <CardHeader>
+        <div className="flex w-full items-center justify-between gap-2">
+          <CardTitle className="flex items-center gap-2">
+            Live Chatbot Preview
+            <InfoIcon text="A live preview of your widget homepage with your welcome header, quick actions and quick links. Hit Save changes to publish them to your store." />
+          </CardTitle>
+        </div>
+      </CardHeader>
+      <CardContent className="p-0">
+        <div className="p-4">
+          <div className="flex h-[calc(60vh+120px)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-sm">
+            <div
+              className="px-4 pt-3"
+              style={{ backgroundColor: primary, color: headerText }}
+            >
+              <div className="flex items-center gap-3">
+                {logoUrl && (
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={logoUrl} alt="" className="size-6 object-contain" />
+                  </span>
+                )}
+                <span className="min-w-0 flex-1 truncate text-sm font-bold">
+                  {storeName}
                 </span>
-              )}
-              <span className="min-w-0 flex-1 truncate text-sm font-bold">
-                {storeName}
-              </span>
-              <IconArrowsDiagonal className="size-4" />
-              <IconX className="size-4" />
+                <IconArrowsDiagonal className="size-4" />
+                <IconX className="size-4" />
+              </div>
+              <p className="break-words pb-4 pt-5 text-lg font-bold leading-snug">
+                {welcomeMessage}
+              </p>
             </div>
-            <p className="break-words pb-4 pt-5 text-lg font-bold leading-snug">
-              {welcomeMessage}
+
+            <div className="flex-1 overflow-y-auto p-3">
+              <div className="flex flex-col gap-3">
+                {actions.length > 0 && (
+                  <div className="flex flex-col gap-2">
+                    {actions.map((action, index) => (
+                      <div
+                        key={index}
+                        className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5"
+                      >
+                        <span
+                          className="flex size-9 shrink-0 items-center justify-center rounded-lg"
+                          style={{ color: primary, backgroundColor: tint }}
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                            aria-hidden="true"
+                            className="size-5"
+                          >
+                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z" />
+                          </svg>
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate text-sm font-semibold">
+                            {action.name}
+                          </span>
+                          {action.message && (
+                            <span className="truncate text-xs text-slate-500">
+                              {action.message}
+                            </span>
+                          )}
+                        </span>
+                        <IconChevronRight className="size-4 shrink-0 text-slate-400" />
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {links.length > 0 && (
+                  <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200">
+                    {links.map((link, index) => {
+                      const href = /^https?:\/\//i.test(link.url.trim())
+                        ? link.url.trim()
+                        : undefined;
+
+                      return (
+                        <a
+                          key={index}
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-3 px-3 py-2.5 text-sm hover:bg-slate-50"
+                        >
+                          <span className="min-w-0 flex-1 truncate">
+                            {link.label}
+                          </span>
+                          <IconExternalLink className="size-3.5 shrink-0 text-slate-400" />
+                        </a>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="pointer-events-none grid select-none grid-cols-2 border-t border-slate-200">
+              <div
+                className="flex flex-col items-center gap-0.5 py-2 text-xs"
+                style={{ color: primary }}
+              >
+                <IconHome className="size-5" />
+                Home
+              </div>
+              <div className="flex flex-col items-center gap-0.5 py-2 text-xs text-slate-900">
+                <IconMessage className="size-5" />
+                Messages
+              </div>
+            </div>
+
+            <p className="border-t border-slate-200 py-2 text-center text-[11px] text-slate-500">
+              Powered By <span className="font-semibold">StoreSignal</span>
             </p>
           </div>
-
-          <div className="flex-1 overflow-y-auto p-3">
-            <div className="flex flex-col gap-3">
-              {actions.length > 0 && (
-                <div className="flex flex-col gap-2">
-                  {actions.map((action, index) => (
-                    <div
-                      key={index}
-                      className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5"
-                    >
-                      <span
-                        className="flex size-9 shrink-0 items-center justify-center rounded-lg"
-                        style={{ color: primary, backgroundColor: tint }}
-                      >
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="currentColor"
-                          aria-hidden="true"
-                          className="size-5"
-                        >
-                          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z" />
-                        </svg>
-                      </span>
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-[13px] font-semibold">
-                          {action.name}
-                        </span>
-                        {action.message && (
-                          <span className="truncate text-xs text-slate-500">
-                            {action.message}
-                          </span>
-                        )}
-                      </span>
-                      <IconChevronRight className="size-4 shrink-0 text-slate-400" />
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {links.length > 0 && (
-                <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200">
-                  {links.map((link, index) => {
-                    const href = /^https?:\/\//i.test(link.url.trim())
-                      ? link.url.trim()
-                      : undefined;
-
-                    return (
-                      <a
-                        key={index}
-                        href={href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-3 px-3 py-2.5 text-[13px] hover:bg-slate-50"
-                      >
-                        <span className="min-w-0 flex-1 truncate">
-                          {link.label}
-                        </span>
-                        <IconExternalLink className="size-3.5 shrink-0 text-slate-400" />
-                      </a>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="pointer-events-none grid select-none grid-cols-2 border-t border-slate-200">
-            <div
-              className="flex flex-col items-center gap-0.5 py-2 text-xs"
-              style={{ color: primary }}
-            >
-              <IconHome className="size-5" />
-              Home
-            </div>
-            <div className="flex flex-col items-center gap-0.5 py-2 text-xs text-slate-900">
-              <IconMessage className="size-5" />
-              Messages
-            </div>
-          </div>
-
-          <p className="border-t border-slate-200 py-2 text-center text-[11px] text-slate-500">
-            Powered By <span className="font-semibold">StoreSignal</span>
-          </p>
         </div>
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 }
 
 function BlockRow({
-  icon,
   title,
   description,
   badge,
   control,
-  open,
-  onToggle,
+  disabled,
   children,
 }: {
-  icon: ReactNode;
   title: string;
   description: string;
   badge?: ReactNode;
   control?: ReactNode;
-  open: boolean;
-  onToggle: () => void;
+  disabled: boolean;
   children: ReactNode;
 }) {
   return (
-    <div
-      className={`overflow-hidden rounded-lg border transition-colors ${
-        open ? "border-primary/60" : "border-foreground/15"
-      }`}
-    >
-      <div className="flex items-center gap-3 pr-3 transition-colors hover:bg-muted/50">
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={open}
-          className="flex w-full items-center gap-3 px-3 py-3 text-left"
-        >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-            {icon}
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-sm font-medium">{title}</span>
-            <span className="text-xs text-foreground/65">{description}</span>
-          </span>
+    <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+      <div className="flex items-center justify-between gap-4 border-b border-border px-5 py-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-sm font-semibold">{title}</span>
+          <span className="text-xs text-muted-foreground">{description}</span>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
           {badge}
-          <IconChevronRight
-            className={`size-4 shrink-0 text-muted-foreground transition-transform ${
-              open ? "rotate-90" : ""
-            }`}
-          />
-        </button>
-        {control}
+          {control}
+        </div>
       </div>
-      {/* Stays mounted so unsaved input and error state aren't lost */}
-      <div
-        className={
-          open
-            ? "border-t border-border p-3 [&>div>div:first-child]:hidden"
-            : "hidden"
-        }
+      <fieldset
+        disabled={disabled}
+        className="min-w-0 p-5 disabled:opacity-50 [&>div>div:first-child]:hidden [&>div]:border-0 [&>div]:p-0 [&>div]:shadow-none [&>div]:ring-0"
       >
         {children}
-      </div>
+      </fieldset>
     </div>
   );
 }
@@ -278,10 +256,6 @@ export default function HomePageBuilder() {
   const [linkErrors, setLinkErrors] = useState<Record<string, string>[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [openBlock, setOpenBlock] = useState<string | null>(null);
-
-  const toggleBlock = (id: string) =>
-    setOpenBlock((current) => (current === id ? null : id));
 
   const hasLinkErrors = linkErrors.some((row) => Object.keys(row).length > 0);
 
@@ -547,172 +521,192 @@ export default function HomePageBuilder() {
             <Spinner />
           </div>
         ) : (
-          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_414px]">
+            <div className="relative z-10 flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-muted/40 px-5 py-2.5 shadow-sm xl:col-start-2 xl:-mt-[4.5rem]">
+              <div className="flex flex-col">
+                <span className="text-xs font-semibold">
+                  {enabled ? "Homepage on" : "Homepage off"}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {enabled
+                    ? "Shoppers land on the homepage first"
+                    : "The widget opens straight into chat"}
+                </span>
+              </div>
+              <Switch
+                checked={enabled}
+                onCheckedChange={setEnabled}
+                disabled={saving || storeId == null}
+                aria-label="Show a homepage in the chat widget"
+              />
+            </div>
+
             {/* Left column: settings */}
             <div className="flex min-w-0 flex-col gap-4">
-              <SectionCard
-                title="Homepage"
-                description="The first screen shoppers see when they open the chat widget."
-              >
-                <div className="flex items-center justify-between gap-4">
-                  <div className="flex flex-col gap-1">
-                    <Typography className="text-sm font-medium">
-                      Show a homepage in the chat widget
-                    </Typography>
-                    <Typography variant="muted" className="text-xs">
-                      {enabled
-                        ? "Shoppers land on the homepage, then start a chat from it."
-                        : "Off. The widget opens straight into a chat with your greeting."}
-                    </Typography>
-                  </div>
-
-                  <Switch
-                    checked={enabled}
-                    onCheckedChange={setEnabled}
-                    disabled={saving || storeId == null}
-                    aria-label="Show a homepage in the chat widget"
-                  />
-                </div>
-              </SectionCard>
-
-              <SectionCard
-                title="Blocks"
-                description="Blocks show on the homepage in this order."
-              >
-                <div
-                  className={`flex flex-col gap-2 ${enabled ? "" : "opacity-85"}`}
+              <div className="flex flex-col gap-4">
+                <BlockRow
+                  title="Welcome header"
+                  description="Big heading on the home tab. Always shown."
+                  disabled={!enabled}
                 >
-                  <BlockRow
-                    icon={<IconPhoto className="size-4" />}
-                    title="Welcome header"
-                    description="Big heading on the home tab. Always shown."
-                    badge={
-                      <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                        <IconLock className="size-3" /> Always on
-                      </span>
-                    }
-                    open={openBlock === "welcome"}
-                    onToggle={() => toggleBlock("welcome")}
-                  >
-                    <>
-                      <Input
-                        id="homepage-welcome-message"
-                        aria-label="Welcome header"
-                        value={welcomeMessage}
-                        onChange={(event) =>
-                          setWelcomeMessage(event.target.value)
-                        }
-                        placeholder={DEFAULT_WELCOME}
-                        maxLength={WELCOME_LIMIT}
-                        disabled={saving}
-                      />
-                      <Typography variant="muted" className="mt-2 text-xs">
-                        {welcomeMessage.length}/{WELCOME_LIMIT} characters
-                      </Typography>
-                    </>
-                  </BlockRow>
-
-                  <BlockRow
-                    icon={<IconClick className="size-4" />}
-                    title="Quick actions"
-                    badge={
-                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-foreground/70">
-                        {actionButtons.length} added
-                      </span>
-                    }
-                    description="Tap-to-send buttons shown in the chat. Remove one with its ×, or add new ones below."
-                    control={
-                      <Switch
-                        checked={quickActionsEnabled}
-                        onCheckedChange={setQuickActionsEnabled}
-                        disabled={saving || storeId == null}
-                        aria-label="Enable quick actions"
-                      />
-                    }
-                    open={openBlock === "actions" || pendingActionError}
-                    onToggle={() => toggleBlock("actions")}
-                  >
-                    <CustomizationActionButtons
-                      actionButtons={actionButtons}
-                      onChange={setActionButtons}
-                      validateActionButton={validateActionButton}
-                      onPendingErrorChange={setPendingActionError}
+                  <>
+                    <Input
+                      id="homepage-welcome-message"
+                      aria-label="Welcome header"
+                      value={welcomeMessage}
+                      onChange={(event) =>
+                        setWelcomeMessage(event.target.value)
+                      }
+                      placeholder={DEFAULT_WELCOME}
+                      maxLength={WELCOME_LIMIT}
+                      disabled={saving}
                     />
-                  </BlockRow>
+                    <Typography variant="muted" className="mt-2 text-xs">
+                      {welcomeMessage.length}/{WELCOME_LIMIT} characters
+                    </Typography>
+                  </>
+                </BlockRow>
 
-                  <BlockRow
-                    icon={<IconLink className="size-4" />}
-                    title="Quick links"
-                    badge={
-                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-foreground/70">
-                        {quickLinks.length} added
-                      </span>
-                    }
-                    description="Links shown inside the chat. Order follows priority (1–9); inactive links are hidden."
-                    control={
-                      <Switch
-                        checked={quickLinksEnabled}
-                        onCheckedChange={setQuickLinksEnabled}
-                        disabled={saving || storeId == null}
-                        aria-label="Enable quick links"
-                      />
-                    }
-                    open={openBlock === "links" || hasLinkErrors}
-                    onToggle={() => toggleBlock("links")}
-                  >
-                    <CustomizationQuickLinks
-                      quickLinks={quickLinks}
-                      rowErrors={linkErrors}
-                      onUpdate={(index, patch) => {
-                        setQuickLinks((current) =>
-                          current.map((link, i) =>
-                            i === index ? { ...link, ...patch } : link,
-                          ),
-                        );
-                        setLinkErrors([]);
-                      }}
-                      onAdd={() => {
-                        if (quickLinks.length >= 9) {
-                          toast.error("You can add up to 9 quick links.");
-                          return;
-                        }
-                        setQuickLinks((current) => [
-                          ...current,
-                          {
-                            label: "",
-                            url: "",
-                            priority: current.length + 1,
-                            active: true,
-                          },
-                        ]);
-                      }}
-                      onRemove={(index) => {
-                        setQuickLinks((current) =>
-                          current.filter((_, i) => i !== index),
-                        );
-                        setLinkErrors([]);
-                      }}
+                <BlockRow
+                  title="Quick actions"
+                  badge={
+                    <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-foreground/70">
+                      {actionButtons.length} added
+                    </span>
+                  }
+                  description="Tap-to-send buttons shown in the chat. Remove one with its ×, or add new ones below."
+                  control={
+                    <Switch
+                      checked={enabled && quickActionsEnabled}
+                      onCheckedChange={setQuickActionsEnabled}
+                      disabled={saving || storeId == null || !enabled}
+                      aria-label="Enable quick actions"
                     />
-                  </BlockRow>
-                </div>
-              </SectionCard>
+                  }
+                  disabled={
+                    !(enabled && quickActionsEnabled) && !pendingActionError
+                  }
+                >
+                  <CustomizationActionButtons
+                    actionButtons={actionButtons}
+                    onChange={setActionButtons}
+                    validateActionButton={validateActionButton}
+                    onPendingErrorChange={setPendingActionError}
+                  />
+                </BlockRow>
+
+                <BlockRow
+                  title="Quick links"
+                  badge={
+                    <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-foreground/70">
+                      {quickLinks.length} added
+                    </span>
+                  }
+                  description="Links shown inside the chat. Order follows priority (1–9); inactive links are hidden."
+                  control={
+                    <Switch
+                      checked={enabled && quickLinksEnabled}
+                      onCheckedChange={setQuickLinksEnabled}
+                      disabled={saving || storeId == null || !enabled}
+                      aria-label="Enable quick links"
+                    />
+                  }
+                  disabled={!(enabled && quickLinksEnabled) && !hasLinkErrors}
+                >
+                  <CustomizationQuickLinks
+                    quickLinks={quickLinks}
+                    rowErrors={linkErrors}
+                    onUpdate={(index, patch) => {
+                      setQuickLinks((current) =>
+                        current.map((link, i) =>
+                          i === index ? { ...link, ...patch } : link,
+                        ),
+                      );
+                      setLinkErrors([]);
+                    }}
+                    onAdd={() => {
+                      if (quickLinks.length >= 9) {
+                        toast.error("You can add up to 9 quick links.");
+                        return;
+                      }
+                      setQuickLinks((current) => [
+                        ...current,
+                        {
+                          label: "",
+                          url: "",
+                          priority: current.length + 1,
+                          active: true,
+                        },
+                      ]);
+                    }}
+                    onRemove={(index) => {
+                      setQuickLinks((current) =>
+                        current.filter((_, i) => i !== index),
+                      );
+                      setLinkErrors([]);
+                    }}
+                  />
+                </BlockRow>
+              </div>
             </div>
 
             {/* Right column: widget preview, follows the homepage switch */}
             <div className="xl:sticky xl:top-4">
-              <HomePagePreview
-                storeName={
-                  (
-                    previewData as { persona_name?: string } | null
-                  )?.persona_name?.trim() ||
-                  (store?.name ?? "Your Store")
-                }
-                logoUrl={previewData?.logo ?? null}
-                accent={previewData?.primary_color || "#6c5ce7"}
-                welcomeMessage={welcomeMessage}
-                actions={quickActionsEnabled ? actionButtons : []}
-                links={quickLinksEnabled ? previewQuickLinks : []}
-              />
+              {enabled ? (
+                <HomePagePreview
+                  storeName={
+                    (
+                      previewData as { persona_name?: string } | null
+                    )?.persona_name?.trim() ||
+                    (store?.name ?? "Your Store")
+                  }
+                  logoUrl={previewData?.logo ?? null}
+                  accent={previewData?.primary_color || "#6c5ce7"}
+                  welcomeMessage={welcomeMessage}
+                  actions={quickActionsEnabled ? actionButtons : []}
+                  links={quickLinksEnabled ? previewQuickLinks : []}
+                />
+              ) : (
+                <CustomizationLivePreview
+                  infoText="A live preview of your chat screen. Click Save changes to publish it to your store."
+                  readOnly
+                  showHomeTab={false}
+                  storeLabel={store?.name ?? "Your Store"}
+                  personaName={
+                    (previewData as { persona_name?: string } | null)
+                      ?.persona_name
+                  }
+                  logoUrl={previewData?.logo ?? null}
+                  welcomeMessage={welcomeMessage}
+                  greetingMessage={
+                    previewData?.greeting_message ||
+                    "Hi there! How can I help you today?"
+                  }
+                  themeColor={previewData?.primary_color || "#6c5ce7"}
+                  secondaryColor={previewData?.secondary_color || "#f1f5f9"}
+                  themeVars={
+                    {
+                      "--cb-primary": previewData?.primary_color || "#6c5ce7",
+                      "--cb-header-text": getReadableText(
+                        normalizeHex(previewData?.primary_color || "#6c5ce7") ??
+                          "#6c5ce7",
+                      ),
+                      "--cb-icon-bg": mix(
+                        normalizeHex(previewData?.primary_color || "#6c5ce7") ??
+                          "#6c5ce7",
+                        "#ffffff",
+                        0.88,
+                      ),
+                    } as React.CSSProperties
+                  }
+                  actionButtons={quickActionsEnabled ? actionButtons : []}
+                  quickLinks={[]}
+                  aiDisclaimer={{
+                    title: previewData?.ai_disclaimer_title,
+                    description: previewData?.ai_disclaimer_description,
+                  }}
+                />
+              )}
             </div>
           </div>
         )}
