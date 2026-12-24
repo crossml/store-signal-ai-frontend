@@ -3,6 +3,7 @@
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 
+import { useAppSelector } from "@/redux/hooks";
 import { InfoIcon } from "@/components/custom/info-icon";
 import { LauncherPreview } from "@/components/custom/customization-launcher";
 import type {
@@ -56,6 +57,9 @@ type CustomizationLivePreviewProps = {
   initialTab?: "home" | "messages";
   homeOnly?: boolean;
   whiteHomeHeader?: boolean;
+  showHomeTab?: boolean;
+  readOnly?: boolean;
+  infoText?: string;
 };
 
 export default function CustomizationLivePreview({
@@ -78,6 +82,9 @@ export default function CustomizationLivePreview({
   initialTab = "messages",
   homeOnly = false,
   whiteHomeHeader = false,
+  showHomeTab,
+  readOnly = false,
+  infoText = "Preview your widget's colors, logo, messages and button style as you edit. Click Save Changes to publish them to your store.",
 }: CustomizationLivePreviewProps) {
   const [previewTab, setPreviewTab] = useState<"home" | "messages">(initialTab);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
@@ -85,6 +92,15 @@ export default function CustomizationLivePreview({
   const [inputMessage, setInputMessage] = useState("");
   const [showAiInfo, setShowAiInfo] = useState(false);
   const ai = aiDisclaimer ?? aiInfo ?? {};
+  const savedHomeEnabled = useAppSelector(
+    (state) =>
+      state.GetCustomizationReducer.FetchWidgetCustomizationState
+        .FetchWidgetCustomizationData?.is_home_page_enabled === true,
+  );
+  const showHome = showHomeTab ?? savedHomeEnabled;
+  if (!showHome && !homeOnly && previewTab === "home") {
+    setPreviewTab("messages");
+  }
 
   return (
     <div className="desktop:sticky desktop:top-6">
@@ -93,7 +109,7 @@ export default function CustomizationLivePreview({
           <div className="flex w-full items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2">
               Live Chatbot Preview
-              <InfoIcon text="A live approximation of the chat widget with your colors, logo, messages, quick actions, and links. Changes appear here as you edit — hit Save Changes to publish them to your store." />
+              <InfoIcon text={infoText} />
             </CardTitle>
           </div>
         </CardHeader>
@@ -114,7 +130,7 @@ export default function CustomizationLivePreview({
               />
             ) : (
               <div
-                className={`relative mx-auto flex h-[calc(60vh+120px)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-gray-100 shadow-sm ${device === "mobile" ? "max-w-[280px]" : "w-full"}`}
+                className={`${readOnly ? "[&_button]:pointer-events-none [&_input]:pointer-events-none" : ""} relative mx-auto flex h-[calc(60vh+120px)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-gray-100 shadow-sm ${device === "mobile" ? "max-w-[280px]" : "w-full"}`}
               >
                 {homeOnly || previewTab === "home" ? (
                   <>
@@ -359,15 +375,19 @@ export default function CustomizationLivePreview({
                   </div>
                 )}
 
-                {!homeOnly && (
-                  <div className="grid shrink-0 grid-cols-2 border-t border-slate-200 bg-gray-100">
-                    <div
-                      aria-disabled="true"
-                      className="pointer-events-none flex select-none flex-col items-center gap-1 px-3 py-3 text-xs font-medium text-slate-500"
-                    >
-                      <IconHome className="size-5" />
-                      <span>Home</span>
-                    </div>
+                {!homeOnly && !readOnly && (
+                  <div
+                    className={`grid shrink-0 ${showHome ? "grid-cols-2" : "grid-cols-1"} border-t border-slate-200 bg-gray-100`}
+                  >
+                    {showHome && (
+                      <div
+                        aria-disabled="true"
+                        className="pointer-events-none flex select-none flex-col items-center gap-1 px-3 py-3 text-xs font-medium text-slate-500"
+                      >
+                        <IconHome className="size-5" />
+                        <span>Home</span>
+                      </div>
+                    )}
                     <button
                       type="button"
                       onClick={() => setPreviewTab("messages")}
