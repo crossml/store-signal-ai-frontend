@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { toast } from "sonner";
 
 import { InfoIcon } from "@/components/custom/info-icon";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -80,16 +79,17 @@ export default function CustomizationAiInfo({
     onChange(payload);
   };
 
-  const warnTitleLimit = () =>
-    toast.error(`You've reached the ${AI_TITLE_LIMITS.max} character limit.`, {
-      id: "ai-title-limit",
-    });
+  const titleError =
+    fieldErrors?.ai_disclaimer_title ||
+    (state.title.length >= AI_TITLE_LIMITS.max
+      ? `You've reached the ${AI_TITLE_LIMITS.max} character limit.`
+      : undefined);
 
-  const warnDescriptionLimit = () =>
-    toast.error(
-      `You've reached the ${AI_DESCRIPTION_LIMITS.max.toLocaleString()} character limit.`,
-      { id: "ai-description-limit" },
-    );
+  const descriptionError =
+    fieldErrors?.ai_disclaimer_description ||
+    (descriptionLength >= AI_DESCRIPTION_LIMITS.max
+      ? `You've reached the ${AI_DESCRIPTION_LIMITS.max.toLocaleString()} character limit.`
+      : undefined);
 
   return (
     <div className="flex flex-col gap-6">
@@ -101,11 +101,9 @@ export default function CustomizationAiInfo({
           maxLength={AI_TITLE_LIMITS.max}
           aria-invalid={!!fieldErrors?.ai_disclaimer_title}
           // No leading spaces: they would only be trimmed on save.
-          onChange={(e) => {
-            const title = e.target.value.trimStart();
-            if (title.length >= AI_TITLE_LIMITS.max) warnTitleLimit();
-            update({ ...state, title });
-          }}
+          onChange={(e) =>
+            update({ ...state, title: e.target.value.trimStart() })
+          }
           onBlur={() => update({ ...state, title: state.title.trim() })}
         />
         <div className="flex items-center justify-end gap-2">
@@ -120,9 +118,9 @@ export default function CustomizationAiInfo({
             {titleLength}/{AI_TITLE_LIMITS.max}
           </Typography>
         </div>
-        {fieldErrors?.ai_disclaimer_title ? (
+        {titleError ? (
           <Typography variant="caption" className="text-destructive">
-            {fieldErrors.ai_disclaimer_title}
+            {titleError}
           </Typography>
         ) : null}
       </Field>
@@ -134,12 +132,7 @@ export default function CustomizationAiInfo({
           value={state.description}
           minHeight="160px"
           maxLength={AI_DESCRIPTION_LIMITS.max}
-          onChange={(next) => {
-            if (richTextLength(next, false) >= AI_DESCRIPTION_LIMITS.max) {
-              warnDescriptionLimit();
-            }
-            update({ ...state, description: next });
-          }}
+          onChange={(next) => update({ ...state, description: next })}
           onBlur={() =>
             update({ ...state, description: trimRichText(state.description) })
           }
@@ -156,9 +149,9 @@ export default function CustomizationAiInfo({
             {descriptionLength}/{AI_DESCRIPTION_LIMITS.max}
           </Typography>
         </div>
-        {fieldErrors?.ai_disclaimer_description ? (
+        {descriptionError ? (
           <Typography variant="caption" className="text-destructive">
-            {fieldErrors.ai_disclaimer_description}
+            {descriptionError}
           </Typography>
         ) : null}
       </Field>
