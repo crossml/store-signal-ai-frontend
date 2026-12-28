@@ -1,4 +1,5 @@
 "use client";
+import { toast } from "sonner";
 
 import { useEffect, useState } from "react";
 import { FieldError } from "@/components/custom/field-error";
@@ -107,9 +108,15 @@ function AddActionButtonForm({
     <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_1fr_auto]">
       <div>
         <Input
+          maxLength={30}
           value={name}
           onChange={(event) => {
             setName(event.target.value);
+            if (event.target.value.trim().length >= 30) {
+              toast.error("Name can be up to 30 characters.", {
+                id: "quick-action-name-limit",
+              });
+            }
             setNameError("");
           }}
           placeholder='Name e.g. "Track Order"'
@@ -121,9 +128,15 @@ function AddActionButtonForm({
       </div>
       <div>
         <Input
+          maxLength={100}
           value={message}
           onChange={(event) => {
             setMessage(event.target.value);
+            if (event.target.value.trim().length >= 100) {
+              toast.error("Message can be up to 100 characters.", {
+                id: "quick-action-message-limit",
+              });
+            }
             setMessageError("");
           }}
           placeholder='Message e.g. "I want to track my order"'

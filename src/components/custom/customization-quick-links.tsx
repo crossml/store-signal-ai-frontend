@@ -68,7 +68,7 @@ export default function CustomizationQuickLinks({
           const urlError = rowError?.url;
           return (
             <div
-              key={link.id ?? index}
+              key={link.id != null ? `saved-${link.id}` : `new-${index}`}
               className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_88px_120px_auto] md:items-start"
             >
               <div className="flex flex-col gap-1">

@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import {
   IconArrowsDiagonal,
-  IconChevronRight,
   IconDeviceFloppy,
   IconExternalLink,
   IconHome,
@@ -37,6 +36,7 @@ import {
 } from "@/redux/api-slice/customization-slice";
 
 import { DEFAULT_WELCOME, WELCOME_LIMIT } from "@/lib/config";
+import { quickAction } from "@/lib/drizzle/schema";
 
 type PreviewProps = {
   storeName: string;
@@ -130,7 +130,6 @@ function HomePagePreview({
                             </span>
                           )}
                         </span>
-                        <IconChevronRight className="size-4 shrink-0 text-slate-400" />
                       </div>
                     ))}
                   </div>
@@ -593,7 +592,11 @@ export default function HomePageBuilder() {
                 >
                   <CustomizationActionButtons
                     actionButtons={actionButtons}
-                    onChange={setActionButtons}
+                    onChange={(quickActions) =>
+                      quickActions.length > 5
+                        ? toast.error("You can add up to 5 quick actions.")
+                        : setActionButtons(quickActions)
+                    }
                     validateActionButton={validateActionButton}
                     onPendingErrorChange={setPendingActionError}
                   />
@@ -606,7 +609,7 @@ export default function HomePageBuilder() {
                       {quickLinks.length} added
                     </span>
                   }
-                  description="Links shown inside the chat. Order follows priority (1–9); inactive links are hidden."
+                  description="Add up to 9 links with unique names and full URLs Shown in chat by priority (1–9); inactive links are hidden."
                   control={
                     <Switch
                       checked={enabled && quickLinksEnabled}
