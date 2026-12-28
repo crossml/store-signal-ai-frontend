@@ -240,7 +240,10 @@ export const FetchStoreDetails = createAsyncThunk(
       );
       return response.data.data as StoreDetails;
     } catch (error) {
-      const message = bestErrorMessage(errorEnvelope(error), "Please try again later.");
+      const message = bestErrorMessage(
+        errorEnvelope(error),
+        "Please try again later.",
+      );
       toast.error("Couldn't load the store.", { description: message });
       return thunkAPI.rejectWithValue(message);
     }
@@ -250,7 +253,10 @@ export const FetchStoreDetails = createAsyncThunk(
 export const UpdateStoreDetails = createAsyncThunk(
   "UpdateStoreDetails",
   async (
-    { code, ...changes }: { code: string; currency?: string; default_language?: string },
+    {
+      code,
+      ...changes
+    }: { code: string; currency?: string; default_language?: string },
     thunkAPI,
   ) => {
     try {
@@ -262,7 +268,10 @@ export const UpdateStoreDetails = createAsyncThunk(
       toast.success(response.data?.message);
       return response.data.data as StoreDetails;
     } catch (error) {
-      const message = bestErrorMessage(errorEnvelope(error), "Try again in a moment.");
+      const message = bestErrorMessage(
+        errorEnvelope(error),
+        "Try again in a moment.",
+      );
       toast.error("Couldn't save the store.", { description: message });
       return thunkAPI.rejectWithValue(message);
     }
