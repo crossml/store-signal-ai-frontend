@@ -8,6 +8,12 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Typography } from "@/components/ui/typography";
 import { richTextLength, trimRichText } from "@/lib/rich-text";
+import {
+  AI_DESCRIPTION_LIMIT_ERROR,
+  AI_DESCRIPTION_LIMITS,
+  AI_TITLE_LIMIT_ERROR,
+  AI_TITLE_LIMITS,
+} from "@/lib/config";
 import type { AiDisclaimer } from "@/redux/api-slice/customization-slice";
 
 const RichTextArea = dynamic(
@@ -19,11 +25,9 @@ const RichTextArea = dynamic(
 export const DEFAULTS = {
   button_label: "Got it",
 };
-
 // The description limits count visible text only — characters, spaces and line
 // breaks, not the HTML tags — with leading and trailing blank space ignored.
-export const AI_TITLE_LIMITS = { min: 10, max: 80 };
-export const AI_DESCRIPTION_LIMITS = { min: 100, max: 1000 };
+export { AI_TITLE_LIMITS, AI_DESCRIPTION_LIMITS };
 
 type EditorState = { title: string; description: string };
 
@@ -82,13 +86,13 @@ export default function CustomizationAiInfo({
   const titleError =
     fieldErrors?.ai_disclaimer_title ||
     (state.title.length >= AI_TITLE_LIMITS.max
-      ? `You've reached the ${AI_TITLE_LIMITS.max} character limit.`
+      ? AI_TITLE_LIMIT_ERROR
       : undefined);
 
   const descriptionError =
     fieldErrors?.ai_disclaimer_description ||
     (descriptionLength >= AI_DESCRIPTION_LIMITS.max
-      ? `You've reached the ${AI_DESCRIPTION_LIMITS.max.toLocaleString()} character limit.`
+      ? AI_DESCRIPTION_LIMIT_ERROR
       : undefined);
 
   return (
