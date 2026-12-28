@@ -210,7 +210,7 @@ function SuggestedReplies({
       {suggestions.map((suggestion, index) => (
         <span
           key={index}
-          className="inline-flex h-7 items-center rounded-full border border-border bg-background px-3 text-sm text-foreground"
+          className="inline-flex h-7 items-center rounded-md border border-border bg-background px-3 text-sm text-foreground"
         >
           {suggestion}
         </span>
