@@ -87,7 +87,6 @@ import {
   FetchUserMetadata,
   GenerateAIInsight,
   ThreadCustomerLink,
-  type Thread,
   type ThreadMessage,
   type ThreadTagData,
 } from "@/redux/api-slice/thread-slice";
