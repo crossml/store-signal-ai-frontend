@@ -2,10 +2,20 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
 import OrderDetail from "@/clients/order-detail";
+import { generatePageMetadata } from "@/lib/generate-page-metadata";
 
-export const metadata = {
-  title: "Order Details",
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ orderId: string }>;
+}) {
+  const { orderId } = await params;
+
+  return generatePageMetadata({
+    type: "order",
+    id: orderId,
+  });
+}
 
 export default async function Page({
   params,

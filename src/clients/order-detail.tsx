@@ -1,6 +1,5 @@
 "use client";
 
-import { usePageTitle } from "@/hooks/use-page-title";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -459,18 +458,6 @@ export default function OrderDetail({ orderId }: { orderId: number }) {
     dispatch(FetchOrderDetails({ storeCode, orderId }));
     dispatch(FetchOrderProfile({ storeCode, orderId }));
   }, [dispatch, storeCode, orderId]);
-
-  // The row clicked in the list names the tab while the details load.
-  const listRow = useAppSelector((state) =>
-    state.GetOrderReducer.FetchOrdersState.FetchOrdersData.results.find(
-      (row) => row.id === orderId,
-    ),
-  );
-  const titleLabel =
-    FetchOrderDetailsData?.id === orderId
-      ? orderLabel(FetchOrderDetailsData)
-      : listRow?.label;
-  usePageTitle(titleLabel ? `Order ${titleLabel}` : null);
 
   if (FetchOrderDetailsIsLoading) {
     return <LoadingState label="Loading order…" />;

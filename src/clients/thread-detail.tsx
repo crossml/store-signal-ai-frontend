@@ -1,6 +1,5 @@
 "use client";
 
-import { usePageTitle } from "@/hooks/use-page-title";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -678,17 +677,6 @@ export default function ThreadDetail({ threadId }: { threadId: string }) {
     !details?.customer &&
     !details?.customer_name &&
     !details?.customer_email;
-
-  // The row clicked in the list names the tab while the details load.
-  const listRow = useAppSelector((state) =>
-    state.GetThreadReducer.FetchThreadsState.FetchThreadsListData.results.find(
-      (row: Thread) => row.id === threadId,
-    ),
-  );
-  const titleName = details
-    ? customerName
-    : listRow && (listRow.customer?.name || listRow.customer?.email || "Guest");
-  usePageTitle(titleName ? `${titleName}` : null);
 
   if (details?.is_active) {
     return <LoadingState label="Opening Live Chat…" className="min-h-64" />;

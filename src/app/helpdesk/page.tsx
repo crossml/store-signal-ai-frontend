@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import HelpDesk from "@/clients/helpdesk";
+import { generatePageMetadata } from "@/lib/generate-page-metadata";
 
 /**
  * Rendered per request. What this screen shows is decided by the
@@ -10,9 +11,18 @@ import HelpDesk from "@/clients/helpdesk";
  */
 export const dynamic = "force-dynamic";
 
-export const metadata = {
-  title: "Helpdesk",
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ ticket?: string }>;
+}) {
+  const { ticket } = await searchParams;
+
+  return generatePageMetadata({
+    type: "ticket",
+    id: ticket,
+  });
+}
 
 export default function Page() {
   return (
