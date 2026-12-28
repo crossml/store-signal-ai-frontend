@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageTitle } from "@/hooks/use-page-title";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -565,6 +566,18 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
     dispatch(FetchCustomerProfile({ storeCode, customerId }));
     dispatch(FetchShopperJourneySummary({ storeCode, shopper }));
   }, [dispatch, storeCode, customerId, shopper]);
+
+  // The row clicked in the list names the tab while the details load.
+  const listRow = useAppSelector((state) =>
+    state.GetCustomerReducer.FetchCustomersState.FetchCustomersData.results.find(
+      (row) => row.id === customerId,
+    ),
+  );
+  const titled =
+    FetchCustomerDetailsData?.id === customerId
+      ? FetchCustomerDetailsData
+      : listRow;
+  usePageTitle(titled ? customerDisplayName(titled) : null);
 
   if (FetchCustomerDetailsIsLoading) {
     return <LoadingState label="Loading customer…" />;

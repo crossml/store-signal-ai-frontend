@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageTitle } from "@/hooks/use-page-title";
 import {
   useCallback,
   useEffect,
@@ -2949,6 +2950,17 @@ export default function HelpDesk() {
     typeof activeSupportTicket.customer === "object"
       ? activeSupportTicket.customer
       : null;
+
+  // The clicked row names the tab while the ticket's details load.
+  const titled =
+    activeSupportTicket?.id === activeTicketId
+      ? activeSupportTicket
+      : ticketRows.find((row) => row.id === activeTicketId);
+  usePageTitle(
+    titled
+      ? `Ticket ${ticketRef(titled.ticket_id)} - ${customerLabel(titled.customer)}`
+      : null,
+  );
 
   useEffect(() => {
     if (!storeCode || !ticketCustomer?.id) return;

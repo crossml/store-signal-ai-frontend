@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageTitle } from "@/hooks/use-page-title";
 import { useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -60,6 +61,8 @@ export default function GuestDetail({ guestId }: { guestId: string }) {
     if (!storeCode) return;
     dispatch(FetchShopperJourneySummary({ storeCode, shopper }));
   }, [dispatch, storeCode, shopper]);
+
+  usePageTitle(summaryError ? null : `Guest #${guestId}`);
 
   // The summary 404s for a guest of another store or an unknown id.
   if (summaryError) {
