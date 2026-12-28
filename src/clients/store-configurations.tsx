@@ -6,7 +6,13 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { bestErrorMessage, errorEnvelope } from "@/lib/api-errors";
@@ -26,8 +32,16 @@ type Config = {
   product_faq_available: boolean;
 };
 
-function Section({ title, help, action, children }: {
-  title: string; help: string; action?: React.ReactNode; children: React.ReactNode;
+function Section({
+  title,
+  help,
+  action,
+  children,
+}: {
+  title: string;
+  help: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
 }) {
   return (
     <Card className="gap-0 border pb-0 shadow-none ring-0">
@@ -38,7 +52,9 @@ function Section({ title, help, action, children }: {
         </div>
         {action}
       </CardHeader>
-      <CardContent className="flex flex-col divide-y p-0">{children}</CardContent>
+      <CardContent className="flex flex-col divide-y p-0">
+        {children}
+      </CardContent>
     </Card>
   );
 }
@@ -61,8 +77,18 @@ function Steps({ items }: { items: string[] }) {
   );
 }
 
-function Toggle({ title, help, checked, disabled, onChange }: {
-  title: string; help: string; checked: boolean; disabled?: boolean; onChange: (value: boolean) => void;
+function Toggle({
+  title,
+  help,
+  checked,
+  disabled,
+  onChange,
+}: {
+  title: string;
+  help: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (value: boolean) => void;
 }) {
   return (
     <div className="flex items-center justify-between gap-3">
@@ -70,16 +96,29 @@ function Toggle({ title, help, checked, disabled, onChange }: {
         <p className="text-sm font-medium">{title}</p>
         <p className="text-xs text-muted-foreground">{help}</p>
       </div>
-      <Switch aria-label={title} checked={checked} disabled={disabled} onCheckedChange={onChange} />
+      <Switch
+        aria-label={title}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onChange}
+      />
     </div>
   );
 }
 
-export function StoreConfigurations({ storeCode, storeName, embedUrl }: {
-  storeCode: string; storeName?: string; embedUrl?: string | null;
+export function StoreConfigurations({
+  storeCode,
+  storeName,
+  embedUrl,
+}: {
+  storeCode: string;
+  storeName?: string;
+  embedUrl?: string | null;
 }) {
   const dispatch = useAppDispatch();
-  const live = useAppSelector((state) => state.GetStoresReducer.WidgetLive[storeCode]);
+  const live = useAppSelector(
+    (state) => state.GetStoresReducer.WidgetLive[storeCode],
+  );
   const [saved, setSaved] = useState<Config | null>(null);
   const [form, setForm] = useState<Config | null>(null);
   const [ip, setIp] = useState("");
@@ -101,21 +140,30 @@ export function StoreConfigurations({ storeCode, storeName, embedUrl }: {
       .catch(() => setFailed(true));
   }, [dispatch, storeCode, url]);
 
-  if (failed) return <p className="text-sm text-destructive">Couldn&apos;t load the configuration.</p>;
-  if (!form || !saved) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (failed)
+    return (
+      <p className="text-sm text-destructive">
+        Couldn&apos;t load the configuration.
+      </p>
+    );
+  if (!form || !saved)
+    return <p className="text-sm text-muted-foreground">Loading…</p>;
 
-  const set = (changes: Partial<Config>) => setForm((current) => current && { ...current, ...changes });
+  const set = (changes: Partial<Config>) =>
+    setForm((current) => current && { ...current, ...changes });
 
   const addIp = () => {
     const value = ip.trim();
-    if (value && !form.allowed_ips.includes(value)) set({ allowed_ips: [...form.allowed_ips, value] });
+    if (value && !form.allowed_ips.includes(value))
+      set({ allowed_ips: [...form.allowed_ips, value] });
     setIp("");
   };
 
   // Send only what changed.
   const changes = Object.fromEntries(
     Object.entries(form).filter(
-      ([key, value]) => JSON.stringify(value) !== JSON.stringify(saved[key as keyof Config]),
+      ([key, value]) =>
+        JSON.stringify(value) !== JSON.stringify(saved[key as keyof Config]),
     ),
   );
   const dirty = Object.keys(changes).length > 0;
@@ -123,12 +171,17 @@ export function StoreConfigurations({ storeCode, storeName, embedUrl }: {
   const save = async () => {
     setSaving(true);
     try {
-      const response = await axiosInstance.patch(url, changes, { useBackend: true });
+      const response = await axiosInstance.patch(url, changes, {
+        useBackend: true,
+      });
       load(response.data.data);
       toast.success("Configuration saved.");
     } catch (error) {
       toast.error("Couldn't save the configuration.", {
-        description: bestErrorMessage(errorEnvelope(error), "Try again in a moment."),
+        description: bestErrorMessage(
+          errorEnvelope(error),
+          "Try again in a moment.",
+        ),
       });
     } finally {
       setSaving(false);
@@ -143,16 +196,32 @@ export function StoreConfigurations({ storeCode, storeName, embedUrl }: {
     </Button>
   );
 
-  const status = live === undefined ? "Checking…" : live === null ? "Unknown" : live ? "Live" : "Not live";
+  const status =
+    live === undefined
+      ? "Checking…"
+      : live === null
+        ? "Unknown"
+        : live
+          ? "Live"
+          : "Not live";
 
   return (
     <div className="flex w-full flex-col gap-4">
-      <Section title="Chat widget" help="Add the chat to your storefront and choose who sees it." action={themeButton}>
+      <Section
+        title="Chat widget"
+        help="Add the chat to your storefront and choose who sees it."
+        action={themeButton}
+      >
         <div className="flex flex-col gap-3 px-4 py-3">
           <div className="flex items-center gap-2 text-sm font-medium">
             <ShoppingBag className="size-4 text-green-600" />
             Live theme
-            <Badge variant="outline" className={live ? "border-green-200 bg-green-50 text-green-700" : ""}>
+            <Badge
+              variant="outline"
+              className={
+                live ? "border-green-200 bg-green-50 text-green-700" : ""
+              }
+            >
               ● {status}
             </Badge>
           </div>
@@ -169,7 +238,8 @@ export function StoreConfigurations({ storeCode, storeName, embedUrl }: {
         <div className="flex flex-col gap-1.5 px-4 py-3">
           <p className="text-sm font-medium">Allowed IPs</p>
           <p className="text-xs text-muted-foreground">
-            Limit the widget to certain public IP addresses, for example while you test it.
+            Limit the widget to certain public IP addresses, for example while
+            you test it.
           </p>
           {form.allowed_ips.length > 0 && (
             <div className="flex flex-wrap gap-2">
@@ -179,7 +249,11 @@ export function StoreConfigurations({ storeCode, storeName, embedUrl }: {
                   <button
                     type="button"
                     aria-label={`Remove ${item}`}
-                    onClick={() => set({ allowed_ips: form.allowed_ips.filter((x) => x !== item) })}
+                    onClick={() =>
+                      set({
+                        allowed_ips: form.allowed_ips.filter((x) => x !== item),
+                      })
+                    }
                   >
                     <X className="size-3" />
                   </button>
@@ -206,13 +280,19 @@ export function StoreConfigurations({ storeCode, storeName, embedUrl }: {
         </div>
       </Section>
 
-      <Section title="Product page questions" help="Questions under the buy button on each product page." action={themeButton}>
+      <Section
+        title="Product page questions"
+        help="Questions under the buy button on each product page."
+        action={themeButton}
+      >
         <div className="px-4 py-3">
           <Toggle
             title={`Show questions on ${storeName ? `${storeName}’s ` : ""}product pages`}
             help="A few questions per product. A tap opens the chat with the answer."
             checked={form.is_product_faq_enabled}
-            disabled={!form.product_faq_available && !form.is_product_faq_enabled}
+            disabled={
+              !form.product_faq_available && !form.is_product_faq_enabled
+            }
             onChange={(v) => set({ is_product_faq_enabled: v })}
           />
         </div>
@@ -230,16 +310,25 @@ export function StoreConfigurations({ storeCode, storeName, embedUrl }: {
               type="button"
               variant="secondary"
               size="sm"
-              onClick={() => navigator.clipboard.writeText(SNIPPET).then(() => toast.success("Snippet copied."))}
+              onClick={() =>
+                navigator.clipboard
+                  .writeText(SNIPPET)
+                  .then(() => toast.success("Snippet copied."))
+              }
             >
               <Copy data-icon="inline-start" /> Copy snippet
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">A product shows questions a short while after it syncs.</p>
+          <p className="text-xs text-muted-foreground">
+            A product shows questions a short while after it syncs.
+          </p>
         </div>
       </Section>
 
-      <Section title="Assistant behaviour" help="What the assistant does in this store’s chats.">
+      <Section
+        title="Assistant behaviour"
+        help="What the assistant does in this store’s chats."
+      >
         <div className="flex flex-col gap-3 px-4 py-3">
           <Toggle
             title="Follow-ups"
@@ -263,33 +352,42 @@ export function StoreConfigurations({ storeCode, storeName, embedUrl }: {
               className="w-20"
               aria-label="Minutes"
               value={form.thread_inactivity_timeout || ""}
-              onChange={(e) => set({ thread_inactivity_timeout: Number(e.target.value) })}
+              onChange={(e) =>
+                set({ thread_inactivity_timeout: Number(e.target.value) })
+              }
               onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
             />
             minutes
           </div>
-          <p className="text-xs text-muted-foreground">Time without a new message before a chat closes.</p>
+          <p className="text-xs text-muted-foreground">
+            Time without a new message before a chat closes.
+          </p>
         </div>
       </Section>
 
-     <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex items-center justify-between gap-2 border-t bg-background px-4 py-3 md:-mx-6 md:-mb-6 md:px-6">
+      <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex items-center justify-between gap-2 border-t bg-background px-4 py-3 md:-mx-6 md:-mb-6 md:px-6">
         <span className="flex items-center gap-2 text-sm">
-            {dirty && (
+          {dirty && (
             <>
-                <span className="size-2 rounded-full bg-orange-400" />
-                You have unsaved changes
+              <span className="size-2 rounded-full bg-orange-400" />
+              You have unsaved changes
             </>
-            )}
+          )}
         </span>
         <div className="flex gap-2">
-            <Button type="button" variant="outline" disabled={!dirty || saving} onClick={() => load(saved)}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!dirty || saving}
+            onClick={() => load(saved)}
+          >
             Discard
-            </Button>
-            <Button type="button" disabled={!dirty || saving} onClick={save}>
+          </Button>
+          <Button type="button" disabled={!dirty || saving} onClick={save}>
             <Save data-icon="inline-start" /> Save changes
-            </Button>
+          </Button>
         </div>
-        </div>
+      </div>
     </div>
   );
 }
