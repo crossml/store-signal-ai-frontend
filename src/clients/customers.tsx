@@ -119,10 +119,7 @@ export default function Customers() {
     to: searchParams?.get("last_order_to") ?? "",
   }));
   // Search waits for typing to pause, so a request isn't fired per keystroke.
-  // An emptied box applies at once, so clearing sends no request with the
-  // old search.
-  const debouncedSearch = useDebounce(searchInput.trim());
-  const search = searchInput.trim() ? debouncedSearch : "";
+  const search = useDebounce(searchInput.trim());
 
   // Back to page 1 whenever the store, search, sort, tab or dates change
   // (render-phase, so the fetch below never asks for a page past the end).

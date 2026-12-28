@@ -115,10 +115,7 @@ export default function Orders() {
     to: searchParams?.get("placed_to") ?? "",
   }));
   // Search waits for typing to pause, so a request isn't fired per keystroke.
-  // An emptied box applies at once, so clearing sends no request with the
-  // old search.
-  const debouncedSearch = useDebounce(searchInput.trim());
-  const search = searchInput.trim() ? debouncedSearch : "";
+  const search = useDebounce(searchInput.trim());
 
   // Back to page 1 whenever the selection changes (render-phase, so the
   // fetch below never asks for a page past the end).
