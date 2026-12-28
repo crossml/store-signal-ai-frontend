@@ -2,15 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { toast } from "sonner";
 
 import { InfoIcon } from "@/components/custom/info-icon";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Typography } from "@/components/ui/typography";
@@ -86,86 +80,88 @@ export default function CustomizationAiInfo({
     onChange(payload);
   };
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardDescription>
-          Change the title and description of the &quot;About this AI
-          Chatbot&quot; popup shown in your widget.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-6">
-        <Field className="gap-2">
-          <FieldLabel htmlFor="ai-title">Title</FieldLabel>
-          <Input
-            id="ai-title"
-            value={state.title}
-            maxLength={AI_TITLE_LIMITS.max}
-            aria-invalid={!!fieldErrors?.ai_disclaimer_title}
-            // No leading spaces: they would only be trimmed on save.
-            onChange={(e) =>
-              update({ ...state, title: e.target.value.trimStart() })
-            }
-            onBlur={() => update({ ...state, title: state.title.trim() })}
-          />
-          <div className="flex items-center justify-between gap-2">
-            <Typography variant="caption" className="text-muted-foreground">
-              Minimum {AI_TITLE_LIMITS.min} characters
-            </Typography>
-            <Typography
-              variant="caption"
-              className={
-                outOfRange(titleLength, AI_TITLE_LIMITS)
-                  ? "text-destructive"
-                  : undefined
-              }
-            >
-              {titleLength}/{AI_TITLE_LIMITS.max}
-            </Typography>
-          </div>
-          {fieldErrors?.ai_disclaimer_title &&
-          !outOfRange(titleLength, AI_TITLE_LIMITS) ? (
-            <Typography variant="caption" className="text-destructive">
-              {fieldErrors.ai_disclaimer_title}
-            </Typography>
-          ) : null}
-        </Field>
+  const warnTitleLimit = () =>
+    toast.error(`You've reached the ${AI_TITLE_LIMITS.max} character limit.`, {
+      id: "ai-title-limit",
+    });
 
-        <Field className="gap-2">
-          <FieldLabel htmlFor="ai-description">Description</FieldLabel>
-          <RichTextArea
-            id="ai-description"
-            value={state.description}
-            minHeight="160px"
-            maxLength={AI_DESCRIPTION_LIMITS.max}
-            onChange={(next) => update({ ...state, description: next })}
-            onBlur={() =>
-              update({ ...state, description: trimRichText(state.description) })
+  const warnDescriptionLimit = () =>
+    toast.error(
+      `You've reached the ${AI_DESCRIPTION_LIMITS.max.toLocaleString()} character limit.`,
+      { id: "ai-description-limit" },
+    );
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Field className="gap-2">
+        <FieldLabel htmlFor="ai-title">Title</FieldLabel>
+        <Input
+          id="ai-title"
+          value={state.title}
+          maxLength={AI_TITLE_LIMITS.max}
+          aria-invalid={!!fieldErrors?.ai_disclaimer_title}
+          // No leading spaces: they would only be trimmed on save.
+          onChange={(e) => {
+            const title = e.target.value.trimStart();
+            if (title.length >= AI_TITLE_LIMITS.max) warnTitleLimit();
+            update({ ...state, title });
+          }}
+          onBlur={() => update({ ...state, title: state.title.trim() })}
+        />
+        <div className="flex items-center justify-end gap-2">
+          <Typography
+            variant="caption"
+            className={
+              outOfRange(titleLength, AI_TITLE_LIMITS)
+                ? "text-destructive"
+                : undefined
             }
-          />
-          <div className="flex items-center justify-between gap-2">
-            <Typography variant="caption" className="text-muted-foreground">
-              Minimum {AI_DESCRIPTION_LIMITS.min} characters
-            </Typography>
-            <Typography
-              variant="caption"
-              className={
-                outOfRange(descriptionLength, AI_DESCRIPTION_LIMITS)
-                  ? "text-destructive"
-                  : undefined
-              }
-            >
-              {descriptionLength}/{AI_DESCRIPTION_LIMITS.max}
-            </Typography>
-          </div>
-          {fieldErrors?.ai_disclaimer_description &&
-          !outOfRange(descriptionLength, AI_DESCRIPTION_LIMITS) ? (
-            <Typography variant="caption" className="text-destructive">
-              {fieldErrors.ai_disclaimer_description}
-            </Typography>
-          ) : null}
-        </Field>
-      </CardContent>
-    </Card>
+          >
+            {titleLength}/{AI_TITLE_LIMITS.max}
+          </Typography>
+        </div>
+        {fieldErrors?.ai_disclaimer_title ? (
+          <Typography variant="caption" className="text-destructive">
+            {fieldErrors.ai_disclaimer_title}
+          </Typography>
+        ) : null}
+      </Field>
+
+      <Field className="gap-2">
+        <FieldLabel htmlFor="ai-description">Description</FieldLabel>
+        <RichTextArea
+          id="ai-description"
+          value={state.description}
+          minHeight="160px"
+          maxLength={AI_DESCRIPTION_LIMITS.max}
+          onChange={(next) => {
+            if (richTextLength(next, false) >= AI_DESCRIPTION_LIMITS.max) {
+              warnDescriptionLimit();
+            }
+            update({ ...state, description: next });
+          }}
+          onBlur={() =>
+            update({ ...state, description: trimRichText(state.description) })
+          }
+        />
+        <div className="flex items-center justify-end gap-2">
+          <Typography
+            variant="caption"
+            className={
+              outOfRange(descriptionLength, AI_DESCRIPTION_LIMITS)
+                ? "text-destructive"
+                : undefined
+            }
+          >
+            {descriptionLength}/{AI_DESCRIPTION_LIMITS.max}
+          </Typography>
+        </div>
+        {fieldErrors?.ai_disclaimer_description ? (
+          <Typography variant="caption" className="text-destructive">
+            {fieldErrors.ai_disclaimer_description}
+          </Typography>
+        ) : null}
+      </Field>
+    </div>
   );
 }

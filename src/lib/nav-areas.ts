@@ -407,7 +407,7 @@ export const NAV_AREAS = {
         description:
           "Manage the transparency notice shown to shoppers when they interact with your AI assistant.",
         pageDescription:
-          "Manage the notice that lets shoppers know they're interacting with an AI assistant.",
+          'Change the title and description of the "About this AI Chatbot" popup shown in your widget.',
         icon: IconShield,
       },
     ],
