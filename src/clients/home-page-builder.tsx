@@ -256,6 +256,7 @@ export default function HomePageBuilder() {
   const [quickLinks, setQuickLinks] = useState<QuickLinkItem[]>([]);
   const [savedQuickLinks, setSavedQuickLinks] = useState<QuickLinkItem[]>([]);
   const [pendingActionError, setPendingActionError] = useState(false);
+  const [showActionLimit, setShowActionLimit] = useState(false);
   const [linkErrors, setLinkErrors] = useState<Record<string, string>[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -592,14 +593,19 @@ export default function HomePageBuilder() {
                 >
                   <CustomizationActionButtons
                     actionButtons={actionButtons}
-                    onChange={(quickActions) =>
-                      quickActions.length > 5
-                        ? toast.error("You can add up to 5 quick actions.")
-                        : setActionButtons(quickActions)
-                    }
+                    onChange={(quickActions) => {
+                      const over = quickActions.length > 5;
+                      setShowActionLimit(over);
+                      if (!over) setActionButtons(quickActions);
+                    }}
                     validateActionButton={validateActionButton}
                     onPendingErrorChange={setPendingActionError}
                   />
+                  {showActionLimit && actionButtons.length >= 5 && (
+                    <p className="mt-2 text-xs text-destructive">
+                      You can add up to 5 quick actions.
+                    </p>
+                  )}
                 </BlockRow>
 
                 <BlockRow

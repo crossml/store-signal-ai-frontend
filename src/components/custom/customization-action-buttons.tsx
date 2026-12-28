@@ -1,5 +1,4 @@
 "use client";
-import { toast } from "sonner";
 
 import { useEffect, useState } from "react";
 import { FieldError } from "@/components/custom/field-error";
@@ -95,7 +94,9 @@ function AddActionButtonForm({
 
     const added = onAdd({ name: trimmedName, message: trimmedMessage });
     if (!added) {
-      setNameError("This quick action already exists.");
+      if (actionButtons.length < 5) {
+        setNameError("This quick action already exists.");
+      }
       return;
     }
     setNameError("");
@@ -112,18 +113,15 @@ function AddActionButtonForm({
           value={name}
           onChange={(event) => {
             setName(event.target.value);
-            if (event.target.value.trim().length >= 30) {
-              toast.error("Name can be up to 30 characters.", {
-                id: "quick-action-name-limit",
-              });
-            }
             setNameError("");
           }}
           placeholder='Name e.g. "Track Order"'
           aria-invalid={Boolean(nameError)}
         />
-        {nameError && (
-          <p className="mt-1 text-xs text-destructive">{nameError}</p>
+        {(nameError || name.length >= 30) && (
+          <p className="mt-1 text-xs text-destructive">
+            {nameError || "Name can be up to 30 characters."}
+          </p>
         )}
       </div>
       <div>
@@ -132,18 +130,15 @@ function AddActionButtonForm({
           value={message}
           onChange={(event) => {
             setMessage(event.target.value);
-            if (event.target.value.trim().length >= 100) {
-              toast.error("Message can be up to 100 characters.", {
-                id: "quick-action-message-limit",
-              });
-            }
             setMessageError("");
           }}
           placeholder='Message e.g. "I want to track my order"'
           aria-invalid={Boolean(messageError)}
         />
-        {messageError && (
-          <p className="mt-1 text-xs text-destructive">{messageError}</p>
+        {(messageError || message.length >= 100) && (
+          <p className="mt-1 text-xs text-destructive">
+            {messageError || "Message can be up to 100 characters."}
+          </p>
         )}
       </div>
       <Button type="button" variant="outline" size="sm" onClick={handleAdd}>
@@ -247,7 +242,7 @@ export default function CustomizationActionButtons({
                 onChange([...actionButtons, button]);
                 onQuickActionChange?.();
               }
-              return !isDuplicate;
+              return !isDuplicate && actionButtons.length < 5;
             }}
           />
         </div>
