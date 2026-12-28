@@ -119,7 +119,10 @@ export default function Customers() {
     to: searchParams?.get("last_order_to") ?? "",
   }));
   // Search waits for typing to pause, so a request isn't fired per keystroke.
-  const search = useDebounce(searchInput.trim());
+  // An emptied box applies at once, so clearing sends no request with the
+  // old search.
+  const debouncedSearch = useDebounce(searchInput.trim());
+  const search = searchInput.trim() ? debouncedSearch : "";
 
   // Back to page 1 whenever the store, search, sort, tab or dates change
   // (render-phase, so the fetch below never asks for a page past the end).
@@ -166,6 +169,21 @@ export default function Customers() {
 
   const hasRange = Boolean(lastOrder.from || lastOrder.to);
   const hasQuery = Boolean(search) || tab !== "all" || hasRange;
+
+  // How many controls are off their default; it picks the button's wording.
+  const activeCount = [
+    Boolean(searchInput),
+    tab !== "all",
+    ordering !== "-lifetime_value",
+    hasRange,
+  ].filter(Boolean).length;
+
+  const clearFilters = () => {
+    setSearchInput("");
+    setTab("all");
+    setOrdering("-lifetime_value");
+    setLastOrder(NO_RANGE);
+  };
 
   const listQuery = useMemo(() => {
     const params = new URLSearchParams();
@@ -222,18 +240,6 @@ export default function Customers() {
           disabled={{ after: new Date() }}
           onRangeChange={(from, to) => setLastOrder({ from, to })}
         />
-        {hasRange ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="text-muted-foreground"
-            onClick={() => setLastOrder(NO_RANGE)}
-          >
-            <IconX />
-            Clear
-          </Button>
-        ) : null}
 
         <Select
           value={ordering}
@@ -259,6 +265,19 @@ export default function Customers() {
             ))}
           </SelectContent>
         </Select>
+
+        {activeCount > 0 ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground"
+            onClick={clearFilters}
+          >
+            <IconX />
+            {activeCount === 1 ? "Clear Filter" : "Clear Filters"}
+          </Button>
+        ) : null}
       </div>
 
       <DataTable
