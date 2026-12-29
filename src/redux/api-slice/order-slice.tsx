@@ -319,15 +319,12 @@ export const FetchUnlinkedCustomerOrders = createAsyncThunk(
       let page = 1;
       let hasMore = true;
       while (hasMore) {
-        const params = new URLSearchParams({
-          store_code: storeCode,
-          page: String(page),
-          limit: "100",
+        const params = toQueryParams(storeCode, page, 100, {
           ordering: "-created_at",
         });
         const response = await axiosInstance.get(
           `${ENDPOINTS.fetchUnlinkedCustomerOrders(customerId)}?${params}`,
-          { useBackend: true, signal: thunkAPI.signal },
+          { useBackend: true },
         );
         const result = toPaginatedList<OrderListRow>(
           response.data?.data ?? response.data,
@@ -338,11 +335,13 @@ export const FetchUnlinkedCustomerOrders = createAsyncThunk(
       }
       return orders;
     } catch (error) {
-      if (thunkAPI.signal.aborted) throw error;
       const response = isAxiosError(error) ? error.response : undefined;
-      toast.error("Couldn't load this customer's orders.");
+      const data = response?.data;
+      toast.error("Couldn't load this customer's orders.", {
+        description: data?.message || "Please try again later.",
+      });
       return thunkAPI.rejectWithValue(
-        response?.data || "Couldn't load this customer's orders.",
+        data || "Couldn't load this customer's orders.",
       );
     }
   },

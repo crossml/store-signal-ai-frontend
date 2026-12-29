@@ -635,18 +635,15 @@ function OrderCard({
 }
 
 /**
- * Pick one of the customer's orders for the ticket. The list is the one
- * the sidebar already holds, searched here by order number.
+ * Pick one of the customer's unlinked orders, searched by order number.
  */
 function OrderPicker({
-  orders,
   customerId,
   loading,
   disabled,
   onPick,
   children,
 }: {
-  orders: OrderData[];
   customerId: number;
   loading?: boolean;
   disabled?: boolean;
@@ -717,7 +714,6 @@ function OrderPicker({
           ) : (
             shown.map((order) => {
               const badge = fulfillmentBadge(order.fulfillment_status);
-              const detail = orders.find((item) => item.id === order.id);
               return (
                 <button
                   key={order.id}
@@ -746,7 +742,6 @@ function OrderPicker({
                     </span>
                     <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                       {formatTicketDate(order.created_at)}
-                      {detail ? ` · ${itemCount(detail)}` : ""}
                     </span>
                   </span>
                   <span className="shrink-0 font-medium">
@@ -797,7 +792,6 @@ function LinkedOrderSection({
     const PickerIcon = icon;
     return (
       <OrderPicker
-        orders={orders ?? []}
         customerId={customerId!}
         loading={ordersLoading}
         disabled={orderUpdating}
