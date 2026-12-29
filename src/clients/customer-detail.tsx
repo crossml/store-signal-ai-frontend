@@ -569,12 +569,21 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
 
   useEffect(() => {
     const customer = FetchCustomerDetailsData;
-    if (!storeCode || FetchCustomerDetailsIsLoading || customer?.id !== customerId) {
+    if (
+      !storeCode ||
+      FetchCustomerDetailsIsLoading ||
+      customer?.id !== customerId
+    ) {
       document.title = tabTitle(`Customer #${customerId}`);
       return;
     }
     document.title = tabTitle(customerDisplayName(customer));
-  }, [customerId, storeCode, FetchCustomerDetailsData, FetchCustomerDetailsIsLoading]);
+  }, [
+    customerId,
+    storeCode,
+    FetchCustomerDetailsData,
+    FetchCustomerDetailsIsLoading,
+  ]);
 
   if (FetchCustomerDetailsIsLoading) {
     return <LoadingState label="Loading customer…" />;

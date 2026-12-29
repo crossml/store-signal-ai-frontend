@@ -1986,7 +1986,8 @@ export default function HelpDesk() {
   const [activeSupportTicket, setActiveSupportTicket] =
     useState<SupportTicket | null>(null);
   useEffect(() => {
-    const ticket = activeSupportTicket?.id === activeTicketId ? activeSupportTicket : null;
+    const ticket =
+      activeSupportTicket?.id === activeTicketId ? activeSupportTicket : null;
     document.title = tabTitle(
       ticket?.ticket_id
         ? `Ticket ${ticketRef(ticket.ticket_id)}`
