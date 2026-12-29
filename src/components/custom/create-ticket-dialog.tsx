@@ -606,12 +606,14 @@ export function CreateTicketDialog({
     ]),
   ].map((name) => ({ value: name, label: name }));
 
-  const orders = unlinkedOrders.storeCode === storeCode && unlinkedOrders.customerId === customerId
-    ? unlinkedOrders.data : [];
+  const orders =
+    unlinkedOrders.storeCode === storeCode &&
+    unlinkedOrders.customerId === customerId
+      ? unlinkedOrders.data
+      : [];
   // One spinner for the pair: the agent asked for "this shopper's orders",
   // not for two separate requests.
-  const ordersLoading =
-    SyncCustomerOrdersIsLoading || unlinkedOrders.loading;
+  const ordersLoading = SyncCustomerOrdersIsLoading || unlinkedOrders.loading;
   const busy = CreateSupportTicketIsLoading || formik.isSubmitting;
   const helpdeskOnlyChosen = Boolean(helpdeskOnly);
   const canSubmit =

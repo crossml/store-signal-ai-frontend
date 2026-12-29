@@ -657,10 +657,17 @@ function OrderPicker({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const dispatch = useAppDispatch();
-  const storeCode = useAppSelector((state) => state.GetStoresReducer.selectedStore);
-  const unlinkedOrders = useAppSelector((state) => state.GetOrderReducer.FetchUnlinkedCustomerOrdersState);
-  const available = unlinkedOrders.storeCode === storeCode && unlinkedOrders.customerId === customerId
-    ? unlinkedOrders.data : [];
+  const storeCode = useAppSelector(
+    (state) => state.GetStoresReducer.selectedStore,
+  );
+  const unlinkedOrders = useAppSelector(
+    (state) => state.GetOrderReducer.FetchUnlinkedCustomerOrdersState,
+  );
+  const available =
+    unlinkedOrders.storeCode === storeCode &&
+    unlinkedOrders.customerId === customerId
+      ? unlinkedOrders.data
+      : [];
   const wanted = search.trim().replace(/^#/, "").toLowerCase();
   const shown = wanted
     ? available.filter((order) =>
@@ -739,7 +746,8 @@ function OrderPicker({
                       </span>
                     </span>
                     <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                      {formatTicketDate(order.created_at)}{detail ? ` · ${itemCount(detail)}` : ""}
+                      {formatTicketDate(order.created_at)}
+                      {detail ? ` · ${itemCount(detail)}` : ""}
                     </span>
                   </span>
                   <span className="shrink-0 font-medium">
