@@ -15,10 +15,7 @@ import { LoadingState } from "@/components/custom/loading-state";
 import { UnsavedChangesDialog } from "@/components/custom/unsaved-changes-dialog";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import {
-  AI_DESCRIPTION_LIMITS,
-  AI_TITLE_LIMITS,
-} from "@/components/custom/customization-ai-info";
+import { AI_DESCRIPTION_LIMITS, AI_TITLE_LIMITS } from "@/lib/config";
 import { darken, getReadableText, mix, normalizeHex } from "@/lib/color";
 import { richTextLength, trimRichText } from "@/lib/rich-text";
 import { applyServerFieldErrors, formikErrorsFromZod } from "@/lib/form-errors";
