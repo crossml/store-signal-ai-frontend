@@ -25,9 +25,6 @@ const RichTextArea = dynamic(
 export const DEFAULTS = {
   button_label: "Got it",
 };
-// The description limits count visible text only — characters, spaces and line
-// breaks, not the HTML tags — with leading and trailing blank space ignored.
-export { AI_TITLE_LIMITS, AI_DESCRIPTION_LIMITS };
 
 type EditorState = { title: string; description: string };
 
