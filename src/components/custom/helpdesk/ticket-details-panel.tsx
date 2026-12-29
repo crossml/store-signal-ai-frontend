@@ -756,14 +756,20 @@ function OrderPicker({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const wanted = search.trim().replace(/^#/, "").toLowerCase();
+  // Hide orders that already have a ticket, except this ticket's own order.
+  const available = orders.filter(
+    (order) =>
+      !(order as OrderData & { has_active_ticket?: boolean })
+        .has_active_ticket || order.id === linkedId,
+  );
   const shown = wanted
-    ? orders.filter((order) =>
+    ? available.filter((order) =>
         String(order.order_number ?? "")
           .replace(/^#/, "")
           .toLowerCase()
           .includes(wanted),
       )
-    : orders;
+    : available;
 
   return (
     // Modal: below `xl` the panel is a drawer, which locks scrolling and
@@ -796,7 +802,9 @@ function OrderPicker({
             <LoadingState label="Loading orders…" className="py-6" />
           ) : shown.length === 0 ? (
             <p className="px-2 py-4 text-center text-sm text-muted-foreground">
-              {wanted ? "No orders found." : "This customer has no orders."}
+              {wanted
+                ? "No orders found."
+                : "This customer has no unlinked orders."}
             </p>
           ) : (
             shown.map((order) => {

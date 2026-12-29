@@ -608,7 +608,14 @@ export function CreateTicketDialog({
     ]),
   ].map((name) => ({ value: name, label: name }));
 
-  const orders = customerId ? (FetchCustomerOrdersData?.results ?? []) : [];
+  // Orders that already have a ticket are not offered.
+  const orders = customerId
+    ? (FetchCustomerOrdersData?.results ?? []).filter(
+        (order) =>
+          !(order as typeof order & { has_active_ticket?: boolean })
+            .has_active_ticket,
+      )
+    : [];
   // One spinner for the pair: the agent asked for "this shopper's orders",
   // not for two separate requests.
   const ordersLoading =
