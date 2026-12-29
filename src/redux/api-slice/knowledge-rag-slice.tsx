@@ -62,7 +62,8 @@ export type KnowledgeFailureReason =
   | "unreadable_file"
   | "duplicate_content"
   | "temporary_error"
-  | "processing_error";
+  | "processing_error"
+  | "page_removed";
 
 /** The item a failed item was refused for repeating. */
 export type DuplicateOf = {

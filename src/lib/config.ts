@@ -1221,13 +1221,14 @@ export const KNOWLEDGE_FILE_ACCEPT =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet," +
   "application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.presentationml.presentation";
 // Failures that trying a failed document or page again can get past: the
-// service was down, the cause is not known, or the store was out of vector
-// storage (which the person can free up). The others come from the file or
-// page itself, so it has to change instead.
+// service was down, the cause is not known, the store was out of vector storage
+// (which the person can free up), or a removed page is back on the website. The
+// others come from the file or page itself, so it has to change instead.
 export const KNOWLEDGE_RETRYABLE_FAILURES: readonly KnowledgeFailureReason[] = [
   "temporary_error",
   "processing_error",
   "storage_limit",
+  "page_removed",
 ];
 // The Add Knowledge page.
 export const KNOWLEDGE_NEW_HREF = "/knowledge/new";
