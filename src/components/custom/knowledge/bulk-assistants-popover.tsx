@@ -11,6 +11,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
+import { useAppSelector } from "@/redux/hooks";
 import type { AIScope } from "@/redux/api-slice/knowledge-rag-slice";
 import { AI_SCOPE_OPTIONS } from "@/components/custom/knowledge/knowledge-meta";
 
@@ -30,13 +31,12 @@ export function BulkAssistantsPopover({
 }) {
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<AIScope[]>([]);
-  const [isSaving, setIsSaving] = useState(false);
+  const { UpdateKnowledgeItemsScopeIsLoading: isSaving } = useAppSelector(
+    (state) => state.GetKnowledgeRagReducer.UpdateKnowledgeItemsScopeState,
+  );
 
   const apply = async () => {
-    setIsSaving(true);
-    const saved = await onApply(chosen);
-    setIsSaving(false);
-    if (saved) setOpen(false);
+    if (await onApply(chosen)) setOpen(false);
   };
 
   return (

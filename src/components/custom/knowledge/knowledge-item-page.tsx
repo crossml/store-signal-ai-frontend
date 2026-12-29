@@ -9,6 +9,7 @@ import {
   IconPencil,
   IconPlus,
   IconRefresh,
+  IconReplace,
   IconSend,
   IconTrash,
   IconUpload,
@@ -53,6 +54,8 @@ import {
   DeleteKnowledgeItem,
   FetchKnowledgeItem,
   PublishKnowledgeItems,
+  ReplaceExistingKnowledgeItem,
+  ResetKnowledgeItem,
   UpdateKnowledgeItem,
   type KnowledgeItem,
 } from "@/redux/api-slice/knowledge-rag-slice";
@@ -69,6 +72,7 @@ import {
   type UnsavedChangesDialogHandle,
 } from "@/components/custom/unsaved-changes-dialog";
 import {
+  canReplaceExistingDocument,
   canReplaceKnowledgeFile,
   canAddKnowledgeItemAnyway,
   canRetryKnowledgeItem,
@@ -187,10 +191,21 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
     (state) => state.GetStoresReducer.selectedStore,
   );
 
-  const [loadState, setLoadState] = useState<"loading" | "ready" | "missing">(
-    "loading",
+  const {
+    FetchKnowledgeItemData,
+    FetchKnowledgeItemId,
+    FetchKnowledgeItemIsError,
+  } = useAppSelector(
+    (state) => state.GetKnowledgeRagReducer.FetchKnowledgeItemState,
   );
-  const [item, setItem] = useState<KnowledgeItem | null>(null);
+  // The store may still hold the item another page read.
+  const isThisItem = FetchKnowledgeItemId === itemId;
+  // Articles have their own editor, which the page then moves on to.
+  const item =
+    isThisItem && FetchKnowledgeItemData?.source !== "article"
+      ? FetchKnowledgeItemData
+      : null;
+  const isMissing = isThisItem && FetchKnowledgeItemIsError !== null;
   const [reloads, setReloads] = useState(0);
 
   // What is being edited, while editing; `null` otherwise.
@@ -210,13 +225,14 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
   // leave the field.
   const [questionLimitHit, setQuestionLimitHit] = useState(false);
   const [answerLimitHit, setAnswerLimitHit] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
   // What the server refused in the question or the answer, shown under that
   // field until it is edited.
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
 
   const [publishOpen, setPublishOpen] = useState(false);
-  const [isPublishing, setIsPublishing] = useState(false);
+  const { PublishKnowledgeItemsIsLoading: isPublishing } = useAppSelector(
+    (state) => state.GetKnowledgeRagReducer.PublishKnowledgeItemsState,
+  );
   // A document's new file, once picked, waits here until the edits are saved.
   const [replacement, setReplacement] = useState<File | null>(null);
   // Ticked to read a website page again when saving, to pick up changes made
@@ -224,9 +240,22 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
   const [resync, setResync] = useState(false);
   // Saving asks first when it reads the page or file again.
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [isReprocessing, setIsReprocessing] = useState(false);
+  const { UpdateKnowledgeItemIsLoading } = useAppSelector(
+    (state) => state.GetKnowledgeRagReducer.UpdateKnowledgeItemState,
+  );
+  // The same request saves the edits and, outside editing, tries a failed item
+  // again or adds a copy anyway.
+  const isSaving = UpdateKnowledgeItemIsLoading && editing;
+  const isReprocessing = UpdateKnowledgeItemIsLoading && !editing;
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const { DeleteKnowledgeItemIsLoading: isDeleting } = useAppSelector(
+    (state) => state.GetKnowledgeRagReducer.DeleteKnowledgeItemState,
+  );
+  const [replaceOpen, setReplaceOpen] = useState(false);
+  const { ReplaceExistingKnowledgeItemIsLoading: isReplacing } = useAppSelector(
+    (state) => state.GetKnowledgeRagReducer.ReplaceExistingKnowledgeItemState,
+  );
+  const [addAnywayOpen, setAddAnywayOpen] = useState(false);
   const replacementInput = useRef<HTMLInputElement>(null);
   // On a tablet or phone the usage and details panel is a drawer, opened
   // from the header.
@@ -240,17 +269,13 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
     void dispatch(FetchKnowledgeItem({ id: itemId, storeCode })).then(
       (result) => {
         if (cancelled) return;
-        if (!FetchKnowledgeItem.fulfilled.match(result)) {
-          setLoadState("missing");
-          return;
-        }
+        if (!FetchKnowledgeItem.fulfilled.match(result)) return;
         const loaded = result.payload;
         // Articles have their own editor.
         if (loaded.source === "article") {
           router.replace(`/knowledge/articles/${loaded.id}`);
           return;
         }
-        setItem(loaded);
         setScope(scopeOfItem(loaded));
         setKnowledgeCategories(categoryIdsOf(loaded));
         setQuestion(loaded.question ?? "");
@@ -261,7 +286,6 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
         if (wantsEdit && reloads === 0 && canEdit) {
           setEditing(isKnowledgeItemEditableNow(loaded));
         }
-        setLoadState("ready");
       },
     );
 
@@ -270,6 +294,14 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
     };
   }, [dispatch, router, itemId, storeCode, reloads, wantsEdit, canEdit]);
 
+  // Leaving the page (or moving on to another item) forgets this one.
+  useEffect(
+    () => () => {
+      dispatch(ResetKnowledgeItem());
+    },
+    [dispatch, itemId, storeCode],
+  );
+
   const canEditItem =
     canEdit && item !== null && isKnowledgeItemEditableNow(item);
 
@@ -277,9 +309,12 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
 
   // While the item is being processed (after a replaced file or a sync, say)
   // its status is read again until it settles, so the page shows when it is
-  // done without a refresh.
+  // done without a refresh. The same goes for the document this one repeats, as
+  // it can be replaced once it is done.
+  const isUnfinished = (status?: string | null) =>
+    status === "pending" || status === "processing";
   const inPipeline =
-    item?.status === "pending" || item?.status === "processing";
+    isUnfinished(item?.status) || isUnfinished(item?.duplicateOf?.status);
   useEffect(() => {
     if (!inPipeline) return;
     const timer = setInterval(
@@ -388,7 +423,6 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
     }
 
     setServerErrors({});
-    setIsSaving(true);
     const result = await dispatch(
       UpdateKnowledgeItem({
         id: item.id,
@@ -420,7 +454,6 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
         },
       }),
     );
-    setIsSaving(false);
     if (!UpdateKnowledgeItem.fulfilled.match(result)) {
       // A refusal that names the question or the answer stays on the form, with
       // what was typed, so the message sits under the field to fix. Reading the
@@ -463,9 +496,7 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
 
   const handlePublish = async () => {
     if (!storeCode) return;
-    setIsPublishing(true);
     await dispatch(PublishKnowledgeItems({ ids: [itemId], storeCode }));
-    setIsPublishing(false);
     setPublishOpen(false);
     reload();
   };
@@ -490,7 +521,6 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
   // the Back button does; trying again stays to show how it goes.
   const handleReprocess = async (addAnyway = false) => {
     if (!item || !storeCode) return;
-    setIsReprocessing(true);
     const result = await dispatch(
       UpdateKnowledgeItem({
         id: item.id,
@@ -504,7 +534,6 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
         },
       }),
     );
-    setIsReprocessing(false);
     if (UpdateKnowledgeItem.fulfilled.match(result)) {
       toast.success(addAnyway ? "Adding it anyway" : "Trying again", {
         description: "It's being processed again.",
@@ -518,11 +547,9 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
   // from the Add Knowledge page.
   const handleDeleteAndAddAgain = async () => {
     if (!item || !storeCode) return;
-    setIsDeleting(true);
     const result = await dispatch(
       DeleteKnowledgeItem({ id: item.id, storeCode }),
     );
-    setIsDeleting(false);
     if (DeleteKnowledgeItem.fulfilled.match(result)) {
       router.push(KNOWLEDGE_NEW_HREF);
       return;
@@ -530,16 +557,22 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
     setDeleteOpen(false);
   };
 
-  if (loadState === "loading") {
-    return (
-      <div className="flex flex-1 items-center justify-center gap-2 p-10 text-sm text-muted-foreground">
-        <Spinner className="size-4" />
-        Loading…
-      </div>
+  // Puts this document in place of the one it repeats. This item is gone then,
+  // so the page moves on to the document being updated.
+  const handleReplaceExisting = async () => {
+    if (!item || !storeCode) return;
+    const result = await dispatch(
+      ReplaceExistingKnowledgeItem({ id: item.id, storeCode }),
     );
-  }
+    setReplaceOpen(false);
+    if (ReplaceExistingKnowledgeItem.fulfilled.match(result)) {
+      router.replace(getKnowledgeItemHref(result.payload.existingId));
+      return;
+    }
+    reload();
+  };
 
-  if (loadState === "missing" || !item || !scope) {
+  if (isMissing) {
     return (
       <div className="mx-auto flex max-w-md flex-col items-center gap-3 p-10 text-center">
         <p className="font-semibold">We couldn&apos;t find this knowledge</p>
@@ -556,10 +589,20 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
     );
   }
 
+  if (!item || !scope) {
+    return (
+      <div className="flex flex-1 items-center justify-center gap-2 p-10 text-sm text-muted-foreground">
+        <Spinner className="size-4" />
+        Loading…
+      </div>
+    );
+  }
+
   const extension = (fileExtension(item) ?? "").toUpperCase();
   const locked = isKnowledgeItemLocked(item);
   const canRetry = canRetryKnowledgeItem(item);
   const canAddAnyway = canAddKnowledgeItemAnyway(item);
+  const canReplaceExisting = canEdit && canReplaceExistingDocument(item);
   const fixWhat = item.source === "file" ? "file" : "page address";
   // While a failed item is being edited, Add Anyway and Try Again are disabled:
   // they act on the item as it was, and would leave the new input behind.
@@ -589,7 +632,8 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
       serverErrors.answer);
 
   // While a save or publish is on its way nothing on the page can be changed.
-  const isBusy = isSaving || isPublishing || isReprocessing || isDeleting;
+  const isBusy =
+    isSaving || isPublishing || isReprocessing || isDeleting || isReplacing;
 
   // A failed item's categories and scope are not edited; only its file or
   // address can be.
@@ -801,6 +845,9 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
                   {item.previousVersionLive
                     ? "Your assistant is still answering from the earlier version."
                     : "Your assistant isn't using this yet."}{" "}
+                  {canReplaceExisting && !editing
+                    ? "If this is a newer version, press Replace Existing. "
+                    : ""}
                   {locked
                     ? "It failed too many times, so it can't be changed. Delete it and add it again."
                     : editing
@@ -829,13 +876,24 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
                         </Link>
                       </Button>
                     )}
+                    {canReplaceExisting && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={isBusy || editing}
+                        onClick={() => setReplaceOpen(true)}
+                      >
+                        <IconReplace className="size-4" />
+                        Replace Existing
+                      </Button>
+                    )}
                     {canEdit && canAddAnyway && (
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
                         disabled={isBusy || editing}
-                        onClick={() => void handleReprocess(true)}
+                        onClick={() => setAddAnywayOpen(true)}
                       >
                         {isReprocessing ? (
                           <Spinner data-icon="inline-start" />
@@ -1224,6 +1282,103 @@ export function KnowledgeItemPage({ itemId }: { itemId: string }) {
                 </>
               ) : (
                 "Delete"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={addAnywayOpen}
+        onOpenChange={(open) => {
+          if (!isReprocessing) setAddAnywayOpen(open);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Add It Anyway?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your assistant will use both{" "}
+              <strong className="font-semibold text-foreground [overflow-wrap:anywhere]">
+                {item.fileName || item.title}
+              </strong>{" "}
+              and{" "}
+              <strong className="font-semibold text-foreground [overflow-wrap:anywhere]">
+                {item.duplicateOf?.title ?? "the existing item"}
+              </strong>
+              .{" "}
+              {canReplaceExisting
+                ? "If this is a newer version, press Cancel and choose Replace Existing instead."
+                : "If they say different things, it may give the wrong answer."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isReprocessing}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isReprocessing}
+              onClick={(event) => {
+                event.preventDefault();
+                void handleReprocess(true).finally(() =>
+                  setAddAnywayOpen(false),
+                );
+              }}
+            >
+              {isReprocessing ? (
+                <>
+                  <Spinner data-icon="inline-start" />
+                  Adding…
+                </>
+              ) : (
+                "Add Anyway"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={replaceOpen}
+        onOpenChange={(open) => {
+          if (!isReplacing) setReplaceOpen(open);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Replace The Existing Document?</AlertDialogTitle>
+            <AlertDialogDescription>
+              <strong className="font-semibold text-foreground [overflow-wrap:anywhere]">
+                {item.fileName || item.title}
+              </strong>{" "}
+              takes the place of{" "}
+              <strong className="font-semibold text-foreground [overflow-wrap:anywhere]">
+                {item.duplicateOf?.title}
+              </strong>
+              , which keeps its categories and where it applies.{" "}
+              {item.duplicateOf?.relation === "inside"
+                ? "The new file has only part of the existing document: the rest of it is removed. "
+                : ""}
+              Your assistant keeps using the current content until the new file
+              is read.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isReplacing}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isReplacing}
+              onClick={(event) => {
+                event.preventDefault();
+                void handleReplaceExisting();
+              }}
+            >
+              {isReplacing ? (
+                <>
+                  <Spinner data-icon="inline-start" />
+                  Replacing…
+                </>
+              ) : (
+                "Replace"
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

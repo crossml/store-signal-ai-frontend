@@ -141,6 +141,20 @@ export function canAddKnowledgeItemAnyway(item: KnowledgeItem) {
   );
 }
 
+/** A document refused as a copy of another document can take its place, while
+ * that one is published (not while it is processed or has failed). Not one whose
+ * own earlier version still answers: that would be lost. */
+export function canReplaceExistingDocument(item: KnowledgeItem) {
+  return (
+    item.source === "file" &&
+    item.status === "failed" &&
+    item.failureReason === "duplicate_content" &&
+    item.duplicateOf?.source === "file" &&
+    item.duplicateOf.status === "published" &&
+    !item.previousVersionLive
+  );
+}
+
 /** Whether Edit can be pressed: a draft or published item, or a failed one
  * that can still be fixed (it then offers only the new file or address). */
 export function isKnowledgeItemEditableNow(item: KnowledgeItem) {

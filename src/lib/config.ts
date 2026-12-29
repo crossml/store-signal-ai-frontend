@@ -260,6 +260,8 @@ export const ENDPOINTS = {
   createKnowledgeItem: () => `/knowledge/knowledge-items/`,
   knowledgeItemDetail: (id: number) => `/knowledge/knowledge-items/${id}/`,
   knowledgeItemsBulkScope: () => `/knowledge/knowledge-items/bulk-scope/`,
+  knowledgeItemReplaceExisting: (id: number) =>
+    `/knowledge/knowledge-items/${id}/replace-existing/`,
   knowledgeItemPublish: (id: number) =>
     `/knowledge/knowledge-items/${id}/publish/`,
   // Vector storage (used / limit / by kind, in bytes) and item counts. Django.

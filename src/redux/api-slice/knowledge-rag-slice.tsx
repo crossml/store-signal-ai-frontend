@@ -75,6 +75,9 @@ export type DuplicateOf = {
   /** The new item is almost the same text (`same`), is inside the existing one
    * (`inside`), or holds all of it (`contains`). Absent on older records. */
   relation?: "same" | "inside" | "contains";
+  /** The matched item's status now, `null` once it was deleted. Only sent with a
+   * single item, not in a list. */
+  status?: KnowledgeStatus | null;
 };
 
 export type AIScope = "sales" | "support" | "social" | "internal";
@@ -1113,6 +1116,33 @@ export const DeleteKnowledgeItem = createAsyncThunk(
 );
 
 /**
+ * Puts a document refused as a copy in place of the document it repeats: that
+ * one gets this one's file and is processed again, and this one is removed.
+ * Resolves to the id of the document being updated.
+ */
+export const ReplaceExistingKnowledgeItem = createAsyncThunk(
+  "ReplaceExistingKnowledgeItem",
+  async ({ id, storeCode }: { id: string; storeCode: string }, thunkAPI) => {
+    try {
+      const response = await axiosInstance.post(
+        `${ENDPOINTS.knowledgeItemReplaceExisting(Number(id))}?store_code=${storeCode}`,
+      );
+      toast.success("Replacing the existing document", {
+        description:
+          "Your assistant keeps using its current content until the new file is read.",
+      });
+      return { existingId: String(response.data.data.id) };
+    } catch (error) {
+      const data = isAxiosError(error) ? error.response?.data : undefined;
+      toast.error("Couldn't replace the existing document.", {
+        description: bestErrorMessage(data, "Please try again later."),
+      });
+      return thunkAPI.rejectWithValue(data);
+    }
+  },
+);
+
+/**
  * Deletes several knowledge items one after another (there is no bulk
  * endpoint) and reports once, rather than one toast per item. Items that
  * fail stay in `failedIds` so the caller can keep them selected.
@@ -1486,6 +1516,35 @@ const KnowledgeRagSlice = createSlice({
       DeleteKnowledgeItemIsSuccess: false,
       DeleteKnowledgeItemIsError: null as null | string | object,
     },
+    FetchKnowledgeItemState: {
+      FetchKnowledgeItemIsLoading: false,
+      FetchKnowledgeItemIsSuccess: false,
+      FetchKnowledgeItemIsError: null as null | string | object,
+      FetchKnowledgeItemData: null as KnowledgeItem | null,
+      /** The item last asked for: what is above belongs to it. */
+      FetchKnowledgeItemId: null as string | null,
+      FetchKnowledgeItemLatestRequestId: null as string | null,
+    },
+    ReplaceExistingKnowledgeItemState: {
+      ReplaceExistingKnowledgeItemIsLoading: false,
+      ReplaceExistingKnowledgeItemIsSuccess: false,
+      ReplaceExistingKnowledgeItemIsError: null as null | string | object,
+    },
+    DeleteKnowledgeItemsState: {
+      DeleteKnowledgeItemsIsLoading: false,
+      DeleteKnowledgeItemsIsSuccess: false,
+      DeleteKnowledgeItemsIsError: null as null | string | object,
+    },
+    PublishKnowledgeItemsState: {
+      PublishKnowledgeItemsIsLoading: false,
+      PublishKnowledgeItemsIsSuccess: false,
+      PublishKnowledgeItemsIsError: null as null | string | object,
+    },
+    UpdateKnowledgeItemsScopeState: {
+      UpdateKnowledgeItemsScopeIsLoading: false,
+      UpdateKnowledgeItemsScopeIsSuccess: false,
+      UpdateKnowledgeItemsScopeIsError: null as null | string | object,
+    },
     FetchKnowledgeStatsState: {
       FetchKnowledgeStatsIsLoading: false,
       FetchKnowledgeStatsIsSuccess: false,
@@ -1497,6 +1556,17 @@ const KnowledgeRagSlice = createSlice({
       FetchKnowledgeCategoriesIsSuccess: false,
       FetchKnowledgeCategoriesIsError: null as null | string | object,
       FetchKnowledgeCategoriesData: null as KnowledgeCategories | null,
+    },
+    FetchScopeOptionsByIdsState: {
+      FetchScopeOptionsByIdsIsLoading: false,
+      FetchScopeOptionsByIdsIsSuccess: false,
+      FetchScopeOptionsByIdsIsError: null as null | string | object,
+      /** The names found so far, by kind and then id. */
+      FetchScopeOptionsByIdsNames: {
+        product: {},
+        category: {},
+        collection: {},
+      } as Record<Exclude<ScopeKind, "general">, Record<string, string>>,
     },
     FetchProductOptionsState: {
       FetchProductOptionsIsLoading: false,
@@ -1530,6 +1600,18 @@ const KnowledgeRagSlice = createSlice({
       const upload = state.UploadKnowledgeDocumentsState;
       upload.UploadKnowledgeDocumentsOutcomes = null;
       upload.UploadKnowledgeDocumentsActive = [];
+    },
+    /** Forgets the item that was open, so the next visit starts from a fresh
+     * read of it. An answer still on its way is ignored. */
+    ResetKnowledgeItem: (state) => {
+      state.FetchKnowledgeItemState = {
+        FetchKnowledgeItemIsLoading: false,
+        FetchKnowledgeItemIsSuccess: false,
+        FetchKnowledgeItemIsError: null,
+        FetchKnowledgeItemData: null,
+        FetchKnowledgeItemId: null,
+        FetchKnowledgeItemLatestRequestId: null,
+      };
     },
     /** Clears the website-scan results (list, flags, errors). */
     ResetDiscoverWebsiteUrls: (state) => {
@@ -1654,6 +1736,101 @@ const KnowledgeRagSlice = createSlice({
         state.DeleteKnowledgeItemState.DeleteKnowledgeItemIsError =
           "Couldn't delete knowledge.";
       })
+      // FetchKnowledgeItem
+      .addCase(FetchKnowledgeItem.pending, (state, action) => {
+        const s = state.FetchKnowledgeItemState;
+        // Reading the same item again keeps what is shown until the answer.
+        if (s.FetchKnowledgeItemId !== action.meta.arg.id) {
+          s.FetchKnowledgeItemData = null;
+        }
+        s.FetchKnowledgeItemId = action.meta.arg.id;
+        s.FetchKnowledgeItemLatestRequestId = action.meta.requestId;
+        s.FetchKnowledgeItemIsLoading = true;
+        s.FetchKnowledgeItemIsSuccess = false;
+        s.FetchKnowledgeItemIsError = null;
+      })
+      .addCase(FetchKnowledgeItem.fulfilled, (state, action) => {
+        const s = state.FetchKnowledgeItemState;
+        if (action.meta.requestId !== s.FetchKnowledgeItemLatestRequestId)
+          return;
+        s.FetchKnowledgeItemIsLoading = false;
+        s.FetchKnowledgeItemIsSuccess = true;
+        s.FetchKnowledgeItemData = action.payload;
+      })
+      .addCase(FetchKnowledgeItem.rejected, (state, action) => {
+        const s = state.FetchKnowledgeItemState;
+        if (action.meta.requestId !== s.FetchKnowledgeItemLatestRequestId)
+          return;
+        s.FetchKnowledgeItemIsLoading = false;
+        s.FetchKnowledgeItemIsSuccess = false;
+        s.FetchKnowledgeItemIsError = "Couldn't load this knowledge item.";
+      })
+      // ReplaceExistingKnowledgeItem
+      .addCase(ReplaceExistingKnowledgeItem.pending, (state) => {
+        state.ReplaceExistingKnowledgeItemState.ReplaceExistingKnowledgeItemIsLoading = true;
+        state.ReplaceExistingKnowledgeItemState.ReplaceExistingKnowledgeItemIsSuccess = false;
+        state.ReplaceExistingKnowledgeItemState.ReplaceExistingKnowledgeItemIsError =
+          null;
+      })
+      .addCase(ReplaceExistingKnowledgeItem.fulfilled, (state) => {
+        state.ReplaceExistingKnowledgeItemState.ReplaceExistingKnowledgeItemIsLoading = false;
+        state.ReplaceExistingKnowledgeItemState.ReplaceExistingKnowledgeItemIsSuccess = true;
+      })
+      .addCase(ReplaceExistingKnowledgeItem.rejected, (state) => {
+        state.ReplaceExistingKnowledgeItemState.ReplaceExistingKnowledgeItemIsLoading = false;
+        state.ReplaceExistingKnowledgeItemState.ReplaceExistingKnowledgeItemIsSuccess = false;
+        state.ReplaceExistingKnowledgeItemState.ReplaceExistingKnowledgeItemIsError =
+          "Couldn't replace the existing document.";
+      })
+      // DeleteKnowledgeItems
+      .addCase(DeleteKnowledgeItems.pending, (state) => {
+        state.DeleteKnowledgeItemsState.DeleteKnowledgeItemsIsLoading = true;
+        state.DeleteKnowledgeItemsState.DeleteKnowledgeItemsIsSuccess = false;
+        state.DeleteKnowledgeItemsState.DeleteKnowledgeItemsIsError = null;
+      })
+      .addCase(DeleteKnowledgeItems.fulfilled, (state) => {
+        state.DeleteKnowledgeItemsState.DeleteKnowledgeItemsIsLoading = false;
+        state.DeleteKnowledgeItemsState.DeleteKnowledgeItemsIsSuccess = true;
+      })
+      .addCase(DeleteKnowledgeItems.rejected, (state) => {
+        state.DeleteKnowledgeItemsState.DeleteKnowledgeItemsIsLoading = false;
+        state.DeleteKnowledgeItemsState.DeleteKnowledgeItemsIsSuccess = false;
+        state.DeleteKnowledgeItemsState.DeleteKnowledgeItemsIsError =
+          "Couldn't delete the selected knowledge.";
+      })
+      // PublishKnowledgeItems
+      .addCase(PublishKnowledgeItems.pending, (state) => {
+        state.PublishKnowledgeItemsState.PublishKnowledgeItemsIsLoading = true;
+        state.PublishKnowledgeItemsState.PublishKnowledgeItemsIsSuccess = false;
+        state.PublishKnowledgeItemsState.PublishKnowledgeItemsIsError = null;
+      })
+      .addCase(PublishKnowledgeItems.fulfilled, (state) => {
+        state.PublishKnowledgeItemsState.PublishKnowledgeItemsIsLoading = false;
+        state.PublishKnowledgeItemsState.PublishKnowledgeItemsIsSuccess = true;
+      })
+      .addCase(PublishKnowledgeItems.rejected, (state) => {
+        state.PublishKnowledgeItemsState.PublishKnowledgeItemsIsLoading = false;
+        state.PublishKnowledgeItemsState.PublishKnowledgeItemsIsSuccess = false;
+        state.PublishKnowledgeItemsState.PublishKnowledgeItemsIsError =
+          "Couldn't publish knowledge.";
+      })
+      // UpdateKnowledgeItemsScope
+      .addCase(UpdateKnowledgeItemsScope.pending, (state) => {
+        state.UpdateKnowledgeItemsScopeState.UpdateKnowledgeItemsScopeIsLoading = true;
+        state.UpdateKnowledgeItemsScopeState.UpdateKnowledgeItemsScopeIsSuccess = false;
+        state.UpdateKnowledgeItemsScopeState.UpdateKnowledgeItemsScopeIsError =
+          null;
+      })
+      .addCase(UpdateKnowledgeItemsScope.fulfilled, (state) => {
+        state.UpdateKnowledgeItemsScopeState.UpdateKnowledgeItemsScopeIsLoading = false;
+        state.UpdateKnowledgeItemsScopeState.UpdateKnowledgeItemsScopeIsSuccess = true;
+      })
+      .addCase(UpdateKnowledgeItemsScope.rejected, (state) => {
+        state.UpdateKnowledgeItemsScopeState.UpdateKnowledgeItemsScopeIsLoading = false;
+        state.UpdateKnowledgeItemsScopeState.UpdateKnowledgeItemsScopeIsSuccess = false;
+        state.UpdateKnowledgeItemsScopeState.UpdateKnowledgeItemsScopeIsError =
+          "Couldn't change the AI scope.";
+      })
       // DiscoverWebsiteUrls
       .addCase(DiscoverWebsiteUrls.pending, (state) => {
         const s = state.DiscoverWebsiteUrlsState;
@@ -1766,6 +1943,27 @@ const KnowledgeRagSlice = createSlice({
         state.FetchKnowledgeCategoriesState.FetchKnowledgeCategoriesIsError =
           "Couldn't load knowledge categories.";
       })
+      // FetchScopeOptionsByIds
+      .addCase(FetchScopeOptionsByIds.pending, (state) => {
+        const s = state.FetchScopeOptionsByIdsState;
+        s.FetchScopeOptionsByIdsIsLoading = true;
+        s.FetchScopeOptionsByIdsIsSuccess = false;
+        s.FetchScopeOptionsByIdsIsError = null;
+      })
+      .addCase(FetchScopeOptionsByIds.fulfilled, (state, action) => {
+        const s = state.FetchScopeOptionsByIdsState;
+        s.FetchScopeOptionsByIdsIsLoading = false;
+        s.FetchScopeOptionsByIdsIsSuccess = true;
+        for (const { id, name } of action.payload) {
+          s.FetchScopeOptionsByIdsNames[action.meta.arg.kind][id] = name;
+        }
+      })
+      .addCase(FetchScopeOptionsByIds.rejected, (state) => {
+        const s = state.FetchScopeOptionsByIdsState;
+        s.FetchScopeOptionsByIdsIsLoading = false;
+        s.FetchScopeOptionsByIdsIsSuccess = false;
+        s.FetchScopeOptionsByIdsIsError = "Couldn't load the selected options.";
+      })
       // FetchProductOptions
       .addCase(FetchProductOptions.pending, (state) => {
         state.FetchProductOptionsState.FetchProductOptionsIsLoading = true;
@@ -1819,6 +2017,7 @@ const KnowledgeRagSlice = createSlice({
 
 export const {
   ResetDiscoverWebsiteUrls,
+  ResetKnowledgeItem,
   SetDocumentUploadSnapshot,
   ResetDocumentUpload,
 } = KnowledgeRagSlice.actions;

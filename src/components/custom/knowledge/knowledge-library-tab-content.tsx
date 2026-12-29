@@ -237,8 +237,12 @@ export default function KnowledgeLibraryTabContent({
   // (see `selectedItems`), and it is emptied whenever the URL params change.
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
-  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
-  const [isPublishing, setIsPublishing] = useState(false);
+  const { DeleteKnowledgeItemsIsLoading: isBulkDeleting } = useAppSelector(
+    (state) => state.GetKnowledgeRagReducer.DeleteKnowledgeItemsState,
+  );
+  const { PublishKnowledgeItemsIsLoading: isPublishing } = useAppSelector(
+    (state) => state.GetKnowledgeRagReducer.PublishKnowledgeItemsState,
+  );
   // Drafts waiting on the publish confirmation; empty when it is closed.
   const [publishTargets, setPublishTargets] = useState<KnowledgeItem[]>([]);
 
@@ -520,9 +524,7 @@ export default function KnowledgeLibraryTabContent({
       .map((item) => item.id);
     if (ids.length === 0) return;
 
-    setIsPublishing(true);
     const result = await dispatch(PublishKnowledgeItems({ ids, storeCode }));
-    setIsPublishing(false);
 
     if (PublishKnowledgeItems.fulfilled.match(result)) {
       // Whatever was published leaves the selection; the rest stays to retry.
@@ -540,14 +542,12 @@ export default function KnowledgeLibraryTabContent({
   };
 
   const handleConfirmBulkDelete = async () => {
-    setIsBulkDeleting(true);
     const result = await dispatch(
       DeleteKnowledgeItems({
         ids: selectedItems.map((item) => item.id),
         storeCode,
       }),
     );
-    setIsBulkDeleting(false);
 
     if (DeleteKnowledgeItems.fulfilled.match(result)) {
       // Whatever could not be deleted stays selected, to retry.

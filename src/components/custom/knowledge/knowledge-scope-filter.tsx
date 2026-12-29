@@ -92,8 +92,15 @@ export function KnowledgeScopeFilter({
   // What is ticked in the dropdown, which is not applied until Apply.
   const [draft, setDraft] = useState(selected);
   const debouncedSearch = useDebounce(search, 300);
-  // Names of the chosen entries, which a search may not return.
-  const [names, setNames] = useState<Record<string, string>>({});
+  // Names of the chosen entries, which a search may not return: those read by
+  // id, and those remembered from the options when they were picked.
+  const fetchedNames = useAppSelector(
+    (state) =>
+      state.GetKnowledgeRagReducer.FetchScopeOptionsByIdsState
+        .FetchScopeOptionsByIdsNames[kind],
+  );
+  const [pickedNames, setNames] = useState<Record<string, string>>({});
+  const names: Record<string, string> = { ...fetchedNames, ...pickedNames };
   const remember = (entries: ProductOption[]) =>
     setNames((previous) => ({
       ...previous,
@@ -109,13 +116,10 @@ export function KnowledgeScopeFilter({
   const unnamed = selected.filter((id) => !names[id]).join(",");
   useEffect(() => {
     if (!storeCode || !unnamed) return;
+    // If this fails, the button shows a count instead of the name.
     dispatch(
       FetchScopeOptionsByIds({ storeCode, kind, ids: unnamed.split(",") }),
-    )
-      .unwrap()
-      .then(remember)
-      // The button then shows a count instead of the name.
-      .catch(() => {});
+    );
   }, [dispatch, storeCode, kind, unnamed]);
 
   // Applied entries stay on top, so they can be unticked without searching, as
