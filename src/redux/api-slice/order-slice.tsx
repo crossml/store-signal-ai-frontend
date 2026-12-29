@@ -307,6 +307,41 @@ export const FetchCustomerOrders = createAsyncThunk(
   },
 );
 
+/** Orders available to link to a ticket, kept apart from the full order list. */
+export const FetchUnlinkedCustomerOrders = createAsyncThunk(
+  "FetchUnlinkedCustomerOrders",
+  async ({ storeCode, customerId }: { storeCode: string; customerId: number }, thunkAPI) => {
+    try {
+      const orders: OrderListRow[] = [];
+      let page = 1;
+      let hasMore = true;
+      while (hasMore) {
+        const params = new URLSearchParams({
+          store_code: storeCode,
+          page: String(page),
+          limit: "100",
+          ordering: "-created_at",
+          unlinked_only: "true",
+        });
+        const response = await axiosInstance.get(
+          `${ENDPOINTS.fetchCustomerOrders(customerId)}?${params}`,
+          { useBackend: true, signal: thunkAPI.signal },
+        );
+        const result = toPaginatedList<OrderListRow>(response.data?.data ?? response.data);
+        orders.push(...result.results);
+        hasMore = Boolean(result.next);
+        page += 1;
+      }
+      return orders;
+    } catch (error) {
+      if (thunkAPI.signal.aborted) throw error;
+      const response = isAxiosError(error) ? error.response : undefined;
+      toast.error("Couldn't load this customer's orders.");
+      return thunkAPI.rejectWithValue(response?.data || "Couldn't load this customer's orders.");
+    }
+  },
+);
+
 /**
  * Pull a customer's order history from the commerce platform.
  *
@@ -430,6 +465,13 @@ const OrderSlice = createSlice({
       FetchCustomerOrdersIsError: null as null | string | object,
       FetchCustomerOrdersData: emptyList,
     },
+    FetchUnlinkedCustomerOrdersState: {
+      loading: false,
+      requestId: "",
+      storeCode: "",
+      customerId: 0,
+      data: [] as OrderListRow[],
+    },
     SyncCustomerOrdersState: {
       SyncCustomerOrdersIsLoading: false,
       SyncCustomerOrdersIsSuccess: false,
@@ -461,6 +503,24 @@ const OrderSlice = createSlice({
         state.FetchOrdersState.FetchOrdersIsError = action.payload as
           | string
           | object;
+      })
+      .addCase(FetchUnlinkedCustomerOrders.pending, (state, action) => {
+        state.FetchUnlinkedCustomerOrdersState = {
+          loading: true,
+          requestId: action.meta.requestId,
+          storeCode: action.meta.arg.storeCode,
+          customerId: action.meta.arg.customerId,
+          data: [],
+        };
+      })
+      .addCase(FetchUnlinkedCustomerOrders.fulfilled, (state, action) => {
+        if (state.FetchUnlinkedCustomerOrdersState.requestId !== action.meta.requestId) return;
+        state.FetchUnlinkedCustomerOrdersState.loading = false;
+        state.FetchUnlinkedCustomerOrdersState.data = action.payload;
+      })
+      .addCase(FetchUnlinkedCustomerOrders.rejected, (state, action) => {
+        if (state.FetchUnlinkedCustomerOrdersState.requestId !== action.meta.requestId) return;
+        state.FetchUnlinkedCustomerOrdersState.loading = false;
       })
       .addCase(FetchCustomerOrders.pending, (state) => {
         state.FetchCustomerOrdersState.FetchCustomerOrdersIsLoading = true;

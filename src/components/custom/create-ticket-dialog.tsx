@@ -56,7 +56,7 @@ import {
 } from "@/lib/ticket-options";
 import { SearchCustomers } from "@/redux/api-slice/customer-slice";
 import {
-  FetchCustomerOrders,
+  FetchUnlinkedCustomerOrders,
   SyncCustomerOrders,
 } from "@/redux/api-slice/order-slice";
 import {
@@ -408,8 +408,9 @@ export function CreateTicketDialog({
     useAppSelector(
       (state) => state.GetSupportTicketsReducer.FetchSupportTicketTagsState,
     );
-  const { FetchCustomerOrdersData, FetchCustomerOrdersIsLoading } =
-    useAppSelector((state) => state.GetOrderReducer.FetchCustomerOrdersState);
+  const unlinkedOrders = useAppSelector(
+    (state) => state.GetOrderReducer.FetchUnlinkedCustomerOrdersState,
+  );
   const { SyncCustomerOrdersIsLoading } = useAppSelector(
     (state) => state.GetOrderReducer.SyncCustomerOrdersState,
   );
@@ -543,12 +544,9 @@ export function CreateTicketDialog({
       await dispatch(SyncCustomerOrders({ storeCode, customerId }));
       if (cancelled) return;
       dispatch(
-        FetchCustomerOrders({
+        FetchUnlinkedCustomerOrders({
           storeCode,
           customerId,
-          page: 1,
-          limit: 50,
-          filters: { ordering: "-created_at" },
         }),
       );
     };
@@ -608,18 +606,12 @@ export function CreateTicketDialog({
     ]),
   ].map((name) => ({ value: name, label: name }));
 
-  // Orders that already have a ticket are not offered.
-  const orders = customerId
-    ? (FetchCustomerOrdersData?.results ?? []).filter(
-        (order) =>
-          !(order as typeof order & { has_active_ticket?: boolean })
-            .has_active_ticket,
-      )
-    : [];
+  const orders = unlinkedOrders.storeCode === storeCode && unlinkedOrders.customerId === customerId
+    ? unlinkedOrders.data : [];
   // One spinner for the pair: the agent asked for "this shopper's orders",
   // not for two separate requests.
   const ordersLoading =
-    SyncCustomerOrdersIsLoading || FetchCustomerOrdersIsLoading;
+    SyncCustomerOrdersIsLoading || unlinkedOrders.loading;
   const busy = CreateSupportTicketIsLoading || formik.isSubmitting;
   const helpdeskOnlyChosen = Boolean(helpdeskOnly);
   const canSubmit =
@@ -698,7 +690,10 @@ export function CreateTicketDialog({
             </FieldDescription>
             <CustomerField
               value={customer}
-              onChange={setCustomer}
+              onChange={(nextCustomer) => {
+                setCustomer(nextCustomer);
+                formik.setFieldValue("orderId", NO_ORDER);
+              }}
               storeCode={storeCode}
               disabled={busy}
             />

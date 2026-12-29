@@ -3638,6 +3638,7 @@ export default function HelpDesk() {
       // The change is now part of the ticket's history.
       if (currentActiveSupportTicketIdRef.current === ticketId) {
         loadActivity(ticketId);
+        dispatch(FetchSupportTicketDetails({ storeCode, ticketId }));
       }
 
       toast.success("Linked order", {

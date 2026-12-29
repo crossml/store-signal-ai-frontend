@@ -80,6 +80,8 @@ import type {
   SupportTicketTagData,
 } from "@/redux/api-slice/support-ticket-slice";
 import { SUPPORT_TICKET_CHANGE_TYPES } from "@/redux/api-slice/support-ticket-slice";
+import { FetchUnlinkedCustomerOrders } from "@/redux/api-slice/order-slice";
+import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import type { StaffMember } from "@/redux/api-slice/tenancy-slice";
 import type {
   OrderData,
@@ -638,14 +640,14 @@ function OrderCard({
  */
 function OrderPicker({
   orders,
-  linkedId,
+  customerId,
   loading,
   disabled,
   onPick,
   children,
 }: {
   orders: OrderData[];
-  linkedId: number | null;
+  customerId: number;
   loading?: boolean;
   disabled?: boolean;
   onPick: (orderId: number) => void;
@@ -654,13 +656,12 @@ function OrderPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const dispatch = useAppDispatch();
+  const storeCode = useAppSelector((state) => state.GetStoresReducer.selectedStore);
+  const unlinkedOrders = useAppSelector((state) => state.GetOrderReducer.FetchUnlinkedCustomerOrdersState);
+  const available = unlinkedOrders.storeCode === storeCode && unlinkedOrders.customerId === customerId
+    ? unlinkedOrders.data : [];
   const wanted = search.trim().replace(/^#/, "").toLowerCase();
-  // Hide orders that already have a ticket, except this ticket's own order.
-  const available = orders.filter(
-    (order) =>
-      !(order as OrderData & { has_active_ticket?: boolean })
-        .has_active_ticket || order.id === linkedId,
-  );
   const shown = wanted
     ? available.filter((order) =>
         String(order.order_number ?? "")
@@ -678,6 +679,9 @@ function OrderPicker({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
+        if (next && storeCode) {
+          dispatch(FetchUnlinkedCustomerOrders({ storeCode, customerId }));
+        }
         if (!next) setSearch("");
       }}
     >
@@ -686,6 +690,7 @@ function OrderPicker({
       </PopoverTrigger>
       <PopoverContent
         align="start"
+        side="top"
         className="max-h-(--radix-popover-content-available-height) w-80 p-0"
       >
         <div className="p-2">
@@ -697,26 +702,22 @@ function OrderPicker({
           />
         </div>
         <div className="max-h-72 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1 pb-1">
-          {loading ? (
+          {loading || unlinkedOrders.loading ? (
             <LoadingState label="Loading orders…" className="py-6" />
           ) : shown.length === 0 ? (
             <p className="px-2 py-4 text-center text-sm text-muted-foreground">
-              {wanted
-                ? "No orders found."
-                : "This customer has no unlinked orders."}
+              {wanted ? "No orders found." : "No unlinked orders available."}
             </p>
           ) : (
             shown.map((order) => {
-              const linked = order.id === linkedId;
               const badge = fulfillmentBadge(order.fulfillment_status);
+              const detail = orders.find((item) => item.id === order.id);
               return (
                 <button
                   key={order.id}
                   type="button"
-                  role="menuitemradio"
-                  aria-checked={linked}
-                  disabled={linked}
-                  className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent"
+                  role="menuitem"
+                  className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-muted"
                   onClick={() => {
                     setOpen(false);
                     setSearch("");
@@ -738,15 +739,12 @@ function OrderPicker({
                       </span>
                     </span>
                     <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                      {formatTicketDate(order.created_at)} · {itemCount(order)}
+                      {formatTicketDate(order.created_at)}{detail ? ` · ${itemCount(detail)}` : ""}
                     </span>
                   </span>
                   <span className="shrink-0 font-medium">
                     {formatMoney(order.total_price, order.currency)}
                   </span>
-                  {linked ? (
-                    <IconCheck className="size-4 shrink-0 text-primary" />
-                  ) : null}
                 </button>
               );
             })
@@ -760,6 +758,7 @@ function OrderPicker({
 function LinkedOrderSection({
   ticket,
   orders,
+  customerId,
   onOrdersSync,
   orderSyncLoading,
   ordersDisabled,
@@ -771,6 +770,7 @@ function LinkedOrderSection({
 }: {
   ticket: SupportTicket;
   orders?: OrderData[] | null;
+  customerId: number | null;
   onOrdersSync: () => void;
   orderSyncLoading?: boolean;
   ordersDisabled?: boolean;
@@ -784,15 +784,14 @@ function LinkedOrderSection({
 }) {
   const order = findLinkedOrder(ticket.order_id, orders, ticket.order);
   const phone = useContext(PhoneLayout);
-  const editable = canEdit && Boolean(onOrderChange);
-  const linkedId = order?.id ?? ticket.order ?? null;
+  const editable = canEdit && Boolean(onOrderChange) && customerId !== null;
 
   const picker = (label: string, icon: Icon) => {
     const PickerIcon = icon;
     return (
       <OrderPicker
         orders={orders ?? []}
-        linkedId={linkedId}
+        customerId={customerId!}
         loading={ordersLoading}
         disabled={orderUpdating}
         onPick={(orderId) => onOrderChange?.(orderId)}
@@ -1280,6 +1279,7 @@ function TicketTab(props: TicketDetailsProps) {
     <LinkedOrderSection
       ticket={ticket}
       orders={props.customer?.orders}
+      customerId={props.customer?.id ?? null}
       onOrdersSync={props.onOrdersSync}
       orderSyncLoading={props.orderSyncLoading}
       ordersDisabled={props.ordersDisabled}
