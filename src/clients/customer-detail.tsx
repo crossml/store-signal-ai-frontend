@@ -45,6 +45,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { FulfillmentBadge } from "@/components/ui/status-badge";
+import { tabTitle } from "@/lib/brand";
 import {
   Table,
   TableBody,
@@ -565,6 +566,24 @@ export default function CustomerDetail({ customerId }: { customerId: number }) {
     dispatch(FetchCustomerProfile({ storeCode, customerId }));
     dispatch(FetchShopperJourneySummary({ storeCode, shopper }));
   }, [dispatch, storeCode, customerId, shopper]);
+
+  useEffect(() => {
+    const customer = FetchCustomerDetailsData;
+    if (
+      !storeCode ||
+      FetchCustomerDetailsIsLoading ||
+      customer?.id !== customerId
+    ) {
+      document.title = tabTitle(`Customer #${customerId}`);
+      return;
+    }
+    document.title = tabTitle(customerDisplayName(customer));
+  }, [
+    customerId,
+    storeCode,
+    FetchCustomerDetailsData,
+    FetchCustomerDetailsIsLoading,
+  ]);
 
   if (FetchCustomerDetailsIsLoading) {
     return <LoadingState label="Loading customer…" />;

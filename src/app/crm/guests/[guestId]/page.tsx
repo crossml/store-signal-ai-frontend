@@ -1,10 +1,16 @@
 import { Suspense } from "react";
 
 import GuestDetail from "@/clients/guest-detail";
+import { generatePageMetadata } from "@/lib/generate-page-metadata";
 
-export const metadata = {
-  title: "Guest Details",
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ guestId: string }>;
+}) {
+  const { guestId } = await params;
+  return generatePageMetadata({ type: "guest", id: guestId });
+}
 
 export default async function Page({
   params,
