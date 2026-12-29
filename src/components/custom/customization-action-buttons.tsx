@@ -191,7 +191,7 @@ export default function CustomizationActionButtons({
             </div>
           </div>
         )}
-        <div className="flex min-h-8 flex-wrap items-center gap-1.5 rounded-md border border-input bg-background p-1.5">
+        <div className="filter-options [&>*]:rounded-full [&>*]:border [&>*]:border-input [&>*]:bg-background [&>*]:px-3 [&>*]:py-1 [&>*]:shadow-sm">
           {actionButtons.length === 0 ? (
             <span className="px-1 text-xs text-muted-foreground">
               No quick actions — add them below

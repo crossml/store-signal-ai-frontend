@@ -319,6 +319,8 @@ export const ENDPOINTS = {
   storeIntegrationGroups: () => `/store/integrations/groups/`,
   // Detail route — disconnect targets a StoreIntegration by its own object id.
   storeIntegrationDetail: (id: number) => `/store/integrations/${id}/`,
+  // Our automation rules on a connected helpdesk: add, repair or check them.
+  storeIntegrationRules: (id: number) => `/store/integrations/${id}/rules/`,
   storeIntegrationSettings: (id: number) =>
     `/store/integrations/${id}/settings/`,
   // Progress of a helpdesk's ticket import, and a count of what one would bring in.

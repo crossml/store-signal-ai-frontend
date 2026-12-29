@@ -183,16 +183,17 @@ export const NAV_AREAS = {
         href: "/settings/general",
         title: "General",
         description: "Company profile — name, logo, and identity details.",
-        pageDescription: "Your company's contact details, logo, and address.",
+        pageDescription:
+          "Manage your company's name, logo, contact details, and address.",
         icon: IconBuildingSkyscraper,
         ownerOnly: true,
       },
       {
         href: "/settings/staff-management",
         title: "Staff Management",
-        description: "Invite teammates and choose what each one can do.",
+        description: "Invite staffs and choose what each one can do.",
         pageDescription:
-          "Manage your company's users and their roles. New staff receive an emailed temporary password.",
+          "Manage your company's staffs and their roles. New staff receive an emailed temporary password.",
         icon: IconUsers,
       },
       {
@@ -388,7 +389,7 @@ export const NAV_AREAS = {
         description:
           "Colors, logo, messages, and quick links for the chat widget.",
         pageDescription:
-          "How the chat widget looks on your storefront — colors, branding, messages, and quick links.",
+          "Customise how the chat widget looks on your storefront: colors, branding, messages, and quick links.",
         icon: IconImageGeneration,
       },
       {
@@ -462,7 +463,7 @@ export const NAV_AREAS = {
     sections: [
       {
         href: "/campaign/post-sale",
-        title: "Post Sale Templates",
+        title: "Post-Sale Templates",
         description:
           "Import ready-made templates for order placed, shipped, delivered, and review requests.",
         pageDescription:

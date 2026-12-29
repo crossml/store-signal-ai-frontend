@@ -120,15 +120,15 @@ export function KnowledgeCoverageCard() {
 
   return (
     <section
-      aria-label="KB coverage"
+      aria-label="Knowledge coverage"
       aria-busy={isLoading}
       className="flex flex-col gap-4 rounded-xl border bg-card p-4"
     >
       <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="flex flex-col gap-0.5">
-          <h2 className="text-base font-semibold">KB Coverage</h2>
+          <h2 className="text-base font-semibold">Knowledge Coverage</h2>
           <p className="text-sm text-muted-foreground">
-            How many customer questions your knowledge answered
+            How many customer questions your knowledge answered.
           </p>
         </div>
         <CoverageRangeFilter filters={filters} onChange={setFilters} />

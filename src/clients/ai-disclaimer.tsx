@@ -270,6 +270,8 @@ export default function AiDisclaimer() {
     storeLabel: store?.name ?? "Selected store",
     logoUrl: customization?.logo?.trim() ? customization.logo : null,
     welcomeMessage: customization?.welcome_message || DEFAULT_WELCOME,
+    infoText:
+      "Preview the About this AI Chatbot popup shoppers see when they click Learn more. Click Save Changes to publish your title and description.",
     greetingMessage: customization?.greeting_message?.trim()
       ? customization.greeting_message
       : DEFAULT_GREETING,

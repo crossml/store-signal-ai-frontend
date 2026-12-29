@@ -151,6 +151,11 @@ export type SupportTicketSla = {
     name: string;
     color: string;
   };
+  /**
+   * Set while the clocks are stopped. The reason is empty when the ticket's own
+   * status stopped them, not a hold in its helpdesk.
+   */
+  paused?: { since: string; reason: string } | null;
   first_reply: SlaTarget;
   every_reply: SlaTarget;
   resolution: SlaTarget;
@@ -261,8 +266,10 @@ export type HelpdeskPlatform = "freshdesk" | "zendesk" | "gorgias" | "intercom";
 export type SupportTicket = {
   id: number;
   ticket_id: string;
-  /** The store's own helpdesk the ticket came from; null if raised here. */
+  /** The store's own helpdesk the ticket is linked to; null if it is not. */
   helpdesk_platform?: HelpdeskPlatform | null;
+  /** Where the ticket was first created: here, or on that helpdesk. */
+  origin?: HelpdeskPlatform | "internal";
   /** False if the store only receives this ticket from its helpdesk. */
   helpdesk_can_reply?: boolean;
   created_by_type?: SupportTicketCreatedBy;
@@ -1299,7 +1306,15 @@ export type SupportTicketChangeType =
 
 /** One line of a ticket's history: its creation, a status change, an assignment or another change. */
 export type SupportTicketActivityItem = {
-  type: "created" | "status_changed" | "assigned" | SupportTicketChangeType;
+  type:
+    | "created"
+    | "status_changed"
+    | "assigned"
+    | SupportTicketChangeType
+    | "customer_message"
+    | "agent_message"
+    | "copilot_action"
+    | "sla_breached";
   /** Who did it, or null when the system did (creation) or the name is unknown. */
   actor: string | null;
   /** status_changed only: what made the change when no person did, e.g. "auto_close". */

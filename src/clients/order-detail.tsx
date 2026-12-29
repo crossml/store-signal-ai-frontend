@@ -512,7 +512,7 @@ export default function OrderDetail({ orderId }: { orderId: number }) {
             <IconArrowLeft />
           </Link>
         </Button>
-        <h1 className="text-xl font-bold">Order</h1>
+        <h1 className="text-xl font-bold">Orders</h1>
       </div>
       <nav aria-label="Breadcrumb" className="hidden text-sm lg:flex">
         <Link

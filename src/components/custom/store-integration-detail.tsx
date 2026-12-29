@@ -8,22 +8,19 @@ import {
   FetchIntegrations,
   FetchHelpdeskAccounts,
   FetchHelpdeskGroups,
-  FetchIntegrationWebhook,
   FetchStoreIntegrations,
+  ResetConnectionGroups,
+  ResetHelpdeskAccounts,
+  ResetHelpdeskGroups,
   SetStoreIntegrationEnabled,
   type ConnectedStoreIntegration,
-  type HelpdeskAccount,
   type HelpdeskGroup,
   type Integration,
   type IntegrationAttribute,
-  type IntegrationWebhookSetup,
 } from "@/redux/api-slice/integrations-slice";
 import {
   IconArrowLeft,
   IconCheck,
-  IconChevronDown,
-  IconChevronUp,
-  IconCopy,
   IconLock,
   IconPlugConnectedX,
 } from "@tabler/icons-react";
@@ -32,14 +29,16 @@ import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { applyServerFieldErrors, serverFieldErrors } from "@/lib/form-errors";
 import { useEffect, useState } from "react";
 import { useFormik } from "formik";
-import { toast } from "sonner";
 import Link from "next/link";
 import { InfoIcon } from "@/components/custom/info-icon";
 import { LoadingState } from "@/components/custom/loading-state";
+import { SyncSettingsSection } from "@/components/custom/store-integration-settings";
 import {
-  SYNC_SETTINGS_PLATFORMS,
-  SyncSettingsSection,
-} from "@/components/custom/store-integration-settings";
+  AUTOMATED_PLATFORMS,
+  LiveUpdatesCard,
+  WebhookCard,
+  useWebhookSetup,
+} from "@/components/custom/store-integration-webhook";
 import {
   HELPDESK_SLUGS,
   IntegrationLogo,
@@ -57,15 +56,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Empty,
   EmptyDescription,
@@ -94,18 +86,13 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const LIST_HREF = "/settings/integrations";
-
-// How often to ask whether the first webhook has arrived, while the setup is open.
-const WEBHOOK_POLL_MS = 5000;
 
 // What the merchant should have at hand before they start, keyed by slug.
 const REQUIREMENTS: Record<string, string[]> = {
   freshdesk: [
-    "Admin access to your Freshdesk account",
-    "Your Freshdesk API key",
+    "The API key of a Freshdesk admin",
     "The Growth plan or higher, which Freshdesk requires for webhooks",
   ],
   zendesk: [
@@ -151,15 +138,20 @@ function savedGroups(connection: ConnectedStoreIntegration | undefined) {
   }
 }
 
-const howItWorks = (name: string) => [
+const howItWorks = (name: string, automated: boolean) => [
   {
     title: "Connect your account",
     text: `Add your ${name} details once. We check that they work before saving them.`,
   },
-  {
-    title: "Add the webhook",
-    text: `We give you a link to paste into ${name}. It lets ${name} tell us the moment something happens. Takes about 5 minutes.`,
-  },
+  automated
+    ? {
+        title: "Turn on live updates",
+        text: `We add 2 automation rules in ${name} for you, and you test them with one ticket.`,
+      }
+    : {
+        title: "Add the webhook",
+        text: `We give you a link to paste into ${name}. It lets ${name} tell us the moment something happens. Takes about 5 minutes.`,
+      },
   {
     title: "A customer writes in",
     text: `Their ticket in ${name} shows up in your StoreSignal help desk, along with new messages.`,
@@ -169,28 +161,6 @@ const howItWorks = (name: string) => [
     text: `Reply or resolve from StoreSignal and ${name} is updated too, so both places show the same thing.`,
   },
 ];
-
-function NumberedList({
-  items,
-}: {
-  items: { title?: string; text: string }[];
-}) {
-  return (
-    <ol className="flex flex-col gap-4">
-      {items.map((item, index) => (
-        <li key={item.text} className="flex items-start gap-3">
-          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-medium text-primary">
-            {index + 1}
-          </span>
-          <div className="flex flex-col gap-0.5 pt-0.5 text-sm">
-            {item.title && <span className="font-medium">{item.title}</span>}
-            <span className="text-muted-foreground">{item.text}</span>
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
-}
 
 // Attributes vary per integration, so form values are keyed by attribute `code`.
 type IntegrationFormValues = Record<string, string>;
@@ -263,35 +233,40 @@ function ChooseGroups({
 }) {
   const dispatch = useAppDispatch();
   const [open, setOpen] = useState(false);
-  const [groups, setGroups] = useState<HelpdeskGroup[] | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const {
+    FetchConnectionGroupsListData: groups,
+    FetchConnectionGroupsIsError: loadError,
+  } = useAppSelector(
+    (state) => state.GetIntegrationReducer.FetchConnectionGroupsState,
+  );
+  const {
+    ChooseConnectionGroupsIsLoading: saving,
+    ChooseConnectionGroupsIsError: saveError,
+  } = useAppSelector(
+    (state) => state.GetIntegrationReducer.ChooseConnectionGroupsState,
+  );
 
   const reason = (payload: unknown, fallback: string) =>
     Object.values(serverFieldErrors(payload))[0] ??
     (payload as { message?: string } | undefined)?.message ??
     fallback;
 
-  const onOpenChange = async (next: boolean) => {
+  const error = loadError
+    ? reason(loadError, `Couldn't load the ${term}.`)
+    : saveError && reason(saveError, `Couldn't save the ${term}.`);
+
+  const onOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) return;
-    setGroups(null);
     setChosen([]);
-    setError("");
-    const result = await dispatch(
+    dispatch(ResetConnectionGroups());
+    dispatch(
       FetchConnectionGroups({ store_code: storeCode, id: connection.id }),
     );
-    if (FetchConnectionGroups.fulfilled.match(result)) {
-      setGroups(result.payload);
-    } else {
-      setError(reason(result.payload, `Couldn't load the ${term}.`));
-    }
   };
 
   const save = async () => {
-    setSaving(true);
-    setError("");
     const result = await dispatch(
       ChooseConnectionGroups({
         store_code: storeCode,
@@ -299,12 +274,9 @@ function ChooseGroups({
         group_ids: chosen,
       }),
     );
-    setSaving(false);
     if (ChooseConnectionGroups.fulfilled.match(result)) {
       setOpen(false);
       dispatch(FetchStoreIntegrations(storeCode));
-    } else {
-      setError(reason(result.payload, `Couldn't save the ${term}.`));
     }
   };
 
@@ -380,34 +352,42 @@ function ConnectCard({
   // verified by looking the account's groups up, then the groups the store
   // handles. `groups` is null on the first step.
   const groupsTerm = GROUPS_TERM[integrationSlug(integration)];
-  const [groups, setGroups] = useState<HelpdeskGroup[] | null>(null);
+  const {
+    FetchHelpdeskGroupsData,
+    FetchHelpdeskGroupsIsLoading: loadingGroups,
+  } = useAppSelector(
+    (state) => state.GetIntegrationReducer.FetchHelpdeskGroupsState,
+  );
+  const groups = FetchHelpdeskGroupsData?.groups ?? null;
   // The store that already handles the tickets in no group, if one does.
-  const [ungroupedBy, setUngroupedBy] = useState<string | null>(null);
+  const ungroupedBy = FetchHelpdeskGroupsData?.ungrouped_used_by ?? null;
   const [chosenGroups, setChosenGroups] = useState<string[]>([]);
-  const [loadingGroups, setLoadingGroups] = useState(false);
 
   // Other stores of the company may already use an account on this helpdesk.
   // One of them can be used again without typing its details: the server
   // reads them from that store's connection. `usedAccount` is that
-  // connection, or null for typing the details of another account.
-  const [accounts, setAccounts] = useState<HelpdeskAccount[]>([]);
-  const [usedAccount, setUsedAccount] = useState<number | null>(null);
+  // connection, or null for typing the details of another account. The first
+  // is suggested until the merchant picks one.
+  const { FetchHelpdeskAccountsListData: accounts } = useAppSelector(
+    (state) => state.GetIntegrationReducer.FetchHelpdeskAccountsState,
+  );
+  const [pickedAccount, setPickedAccount] = useState<number | null>();
+  const usedAccount =
+    pickedAccount === undefined ? (accounts[0]?.id ?? null) : pickedAccount;
 
   useEffect(() => {
-    if (!groupsTerm) return;
-    let stale = false;
-    dispatch(
-      FetchHelpdeskAccounts({
-        store_code: storeCode,
-        integration: integration.id,
-      }),
-    ).then((result) => {
-      if (stale || !FetchHelpdeskAccounts.fulfilled.match(result)) return;
-      setAccounts(result.payload);
-      setUsedAccount(result.payload[0]?.id ?? null);
-    });
+    if (groupsTerm) {
+      dispatch(
+        FetchHelpdeskAccounts({
+          store_code: storeCode,
+          integration: integration.id,
+        }),
+      );
+    }
+    // They belong to this form, so the next one starts without them.
     return () => {
-      stale = true;
+      dispatch(ResetHelpdeskAccounts());
+      dispatch(ResetHelpdeskGroups());
     };
   }, [dispatch, groupsTerm, storeCode, integration.id]);
 
@@ -420,8 +400,7 @@ function ConnectCard({
       : [];
 
   const backToCredentials = () => {
-    setGroups(null);
-    setUngroupedBy(null);
+    dispatch(ResetHelpdeskGroups());
     setChosenGroups([]);
     formik.setStatus(undefined);
   };
@@ -490,7 +469,6 @@ function ConnectCard({
 
   // Verifies the credentials by asking the account for its groups.
   const loadGroups = async (values: IntegrationFormValues) => {
-    setLoadingGroups(true);
     const result = await dispatch(
       FetchHelpdeskGroups({
         store_code: storeCode,
@@ -499,13 +477,7 @@ function ConnectCard({
         use_account_of: usedAccount ?? undefined,
       }),
     );
-    setLoadingGroups(false);
-
-    if (FetchHelpdeskGroups.fulfilled.match(result)) {
-      setGroups(result.payload.groups);
-      setUngroupedBy(result.payload.ungrouped_used_by);
-      return;
-    }
+    if (FetchHelpdeskGroups.fulfilled.match(result)) return;
     showServerError(
       result.payload,
       `Couldn't check your ${integration.name} details. Please try again.`,
@@ -540,7 +512,7 @@ function ConnectCard({
               value={usedAccount === null ? "new" : String(usedAccount)}
               onValueChange={(value) => {
                 formik.setStatus(undefined);
-                setUsedAccount(value === "new" ? null : Number(value));
+                setPickedAccount(value === "new" ? null : Number(value));
               }}
               className="flex flex-col gap-2"
             >
@@ -731,209 +703,6 @@ function ConnectCard({
   );
 }
 
-function CopyField({ label, value }: { label: string; value: string }) {
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      toast.success(`${label} copied`);
-    } catch {
-      toast.error("Couldn't copy. Select the text and copy it yourself.");
-    }
-  };
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      <div className="flex items-center gap-1 rounded-lg border bg-muted/40 py-1 pr-1 pl-3">
-        <code className="min-w-0 flex-1 text-xs break-all select-all">
-          {value}
-        </code>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={`Copy ${label}`}
-          onClick={copy}
-        >
-          <IconCopy />
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function LiveBadge() {
-  return (
-    <Badge
-      variant="outline"
-      className="border-emerald-600/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-    >
-      <span aria-hidden className="relative flex size-2">
-        <span className="absolute inline-flex size-full rounded-full bg-emerald-500 opacity-75 motion-safe:animate-ping" />
-        <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
-      </span>
-      Live
-    </Badge>
-  );
-}
-
-function WebhookGuides({
-  guides,
-}: {
-  guides: IntegrationWebhookSetup["guides"];
-}) {
-  const list = (steps: string[]) => (
-    <NumberedList items={steps.map((text) => ({ text }))} />
-  );
-
-  if (guides.length === 1) return list(guides[0].steps);
-
-  return (
-    <Tabs defaultValue={guides[0]?.title} className="gap-5">
-      <TabsList className="h-auto! max-w-full flex-wrap justify-start">
-        {guides.map((guide) => (
-          <TabsTrigger
-            key={guide.title}
-            value={guide.title}
-            className="flex-none px-3"
-          >
-            {guide.title}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-      {guides.map((guide) => (
-        <TabsContent key={guide.title} value={guide.title}>
-          {list(guide.steps)}
-        </TabsContent>
-      ))}
-    </Tabs>
-  );
-}
-
-/**
- * The webhook the merchant has to add in their helpdesk. Keeps checking until
- * the first delivery arrives, so they can see that their setup works.
- */
-function WebhookCard({
-  integration,
-  connection,
-  storeCode,
-}: {
-  integration: Integration;
-  connection: ConnectedStoreIntegration;
-  storeCode: string;
-}) {
-  const dispatch = useAppDispatch();
-  const [setup, setSetup] = useState<IntegrationWebhookSetup | null>(null);
-  const [error, setError] = useState("");
-  const paused = connection.status === "paused";
-  const polling = !paused && !setup?.last_event_at;
-  // Once it works the steps are only needed again if the store asks to see them.
-  const [showSteps, setShowSteps] = useState<boolean | null>(null);
-  const stepsOpen = showSteps ?? !setup?.last_event_at;
-  const connectionId = connection.id;
-
-  useEffect(() => {
-    let stale = false;
-    const load = async () => {
-      const result = await dispatch(
-        FetchIntegrationWebhook({ store_code: storeCode, id: connectionId }),
-      );
-      if (stale) return;
-      if (FetchIntegrationWebhook.fulfilled.match(result)) {
-        setSetup(result.payload);
-        setError("");
-      } else {
-        setError(result.payload ?? "Couldn't load the webhook details.");
-      }
-    };
-
-    load();
-    const timer = polling ? setInterval(load, WEBHOOK_POLL_MS) : undefined;
-    return () => {
-      stale = true;
-      clearInterval(timer);
-    };
-  }, [dispatch, connectionId, storeCode, polling]);
-
-  return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-2">
-            Webhook setup
-            <InfoIcon
-              text={
-                paused
-                  ? `This integration is off, so we ignore anything ${integration.name} sends. Turn it on to continue.`
-                  : `Add this in ${integration.name} so it can tell us the moment something happens. This page updates by itself once it works.`
-              }
-            />
-          </CardTitle>
-          <div className="flex items-center gap-2">
-            {setup &&
-              (paused ? (
-                <Badge variant="secondary">Turned off</Badge>
-              ) : setup.last_event_at ? (
-                <LiveBadge />
-              ) : (
-                <Badge variant="secondary">
-                  <Spinner data-icon="inline-start" />
-                  Waiting for the first event
-                </Badge>
-              ))}
-            {setup?.last_event_at && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-expanded={stepsOpen}
-                onClick={() => setShowSteps(!stepsOpen)}
-              >
-                {stepsOpen ? (
-                  <IconChevronUp data-icon="inline-start" />
-                ) : (
-                  <IconChevronDown data-icon="inline-start" />
-                )}
-                {stepsOpen ? "Hide setup steps" : "Show setup steps"}
-              </Button>
-            )}
-          </div>
-        </div>
-        {setup?.last_event_at && (
-          <CardDescription>
-            {`Last heard from ${integration.name} on ${new Date(setup.last_event_at).toLocaleString()}.`}
-          </CardDescription>
-        )}
-      </CardHeader>
-      {stepsOpen && (
-        <CardContent>
-          {setup ? (
-            <div className="flex flex-col gap-6">
-              <div className="flex flex-col gap-4">
-                <h4 className="text-sm font-medium">1. Copy these values</h4>
-                {setup.fields.map((field) => (
-                  <CopyField key={field.label} {...field} />
-                ))}
-              </div>
-              <div className="flex flex-col gap-4 border-t pt-5">
-                <h4 className="text-sm font-medium">
-                  2. Add them in {integration.name}
-                </h4>
-                <WebhookGuides guides={setup.guides} />
-              </div>
-            </div>
-          ) : error ? (
-            <p className="text-sm text-destructive">{error}</p>
-          ) : (
-            <LoadingState label="Loading webhook details…" className="py-4" />
-          )}
-        </CardContent>
-      )}
-    </Card>
-  );
-}
-
 function OnOffSwitch({
   integration,
   connection,
@@ -945,12 +714,21 @@ function OnOffSwitch({
 }) {
   const dispatch = useAppDispatch();
   const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const { SetStoreIntegrationEnabledIsLoading } = useAppSelector(
+    (state) => state.GetIntegrationReducer.SetStoreIntegrationEnabledState,
+  );
+  const { FetchStoreIntegrationsIsLoading } = useAppSelector(
+    (state) => state.GetIntegrationReducer.FetchStoreIntegrationsState,
+  );
+  // Until the page shows the new status, so it can't be confirmed twice.
+  const saving =
+    SetStoreIntegrationEnabledIsLoading || FetchStoreIntegrationsIsLoading;
   // What the dialog asks about. Set when it opens and kept while it closes,
   // so its text doesn't flip as the new status arrives.
   const [turningOn, setTurningOn] = useState(false);
   const enabled = connection.status === "connected";
   const { name } = integration;
+  const automated = AUTOMATED_PLATFORMS.has(integrationSlug(integration));
 
   const ask = (checked: boolean) => {
     setTurningOn(checked);
@@ -958,7 +736,6 @@ function OnOffSwitch({
   };
 
   const confirm = async () => {
-    setSaving(true);
     const result = await dispatch(
       SetStoreIntegrationEnabled({
         store_code: storeCode,
@@ -970,7 +747,6 @@ function OnOffSwitch({
       await dispatch(FetchStoreIntegrations(storeCode));
       setOpen(false);
     }
-    setSaving(false);
   };
 
   return (
@@ -991,8 +767,8 @@ function OnOffSwitch({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {turningOn
-                ? `New tickets and replies from ${name} will start coming in again, and your replies will be sent to ${name}. You don't need to set up the webhook again.`
-                : `Tickets and replies from ${name} will stop coming in, and your replies won't be sent to ${name}. Your keys, webhook and existing tickets stay as they are, so you can turn it back on anytime.`}
+                ? `Tickets and replies will sync with ${name} again.${automated ? " We'll also bring in what changed while it was off." : " You don't need to set up the webhook again."}`
+                : `Tickets and replies will stop syncing with ${name}. Your setup and existing tickets stay, so you can turn it back on anytime.${automated ? ` Any rules we added in ${name} are turned off too.` : ""}`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1053,11 +829,13 @@ function DisconnectButton({
         <AlertDialogHeader>
           <AlertDialogTitle>Disconnect {integration.name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            Your saved keys and this webhook link will be deleted, and syncing
-            with {integration.name} will stop. Tickets that already came in will
-            stay. To connect again you&apos;ll need your keys and a new webhook
-            in {integration.name}. If you only want to pause it, turn it off
-            instead.
+            Syncing with {integration.name} will stop and your saved keys will
+            be deleted
+            {AUTOMATED_PLATFORMS.has(integrationSlug(integration))
+              ? ", along with any rules we added there"
+              : ""}
+            . Tickets that already came in will stay. If you only want to pause
+            it, turn it off instead.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -1080,6 +858,47 @@ function DisconnectButton({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+/** What a connected store sets up: live updates first, then how to sync. */
+function ConnectedSetup({
+  integration,
+  connection,
+  storeCode,
+}: {
+  integration: Integration;
+  connection: ConnectedStoreIntegration;
+  storeCode: string;
+}) {
+  const webhook = useWebhookSetup(connection, storeCode);
+
+  if (!AUTOMATED_PLATFORMS.has(integrationSlug(integration))) {
+    return (
+      <WebhookCard
+        integration={integration}
+        paused={connection.status === "paused"}
+        {...webhook}
+      />
+    );
+  }
+
+  return (
+    <SyncSettingsSection
+      integration={integration}
+      connection={connection}
+      storeCode={storeCode}
+      verified={!!webhook.setup?.rules?.ready}
+      webhook={
+        <LiveUpdatesCard
+          integration={integration}
+          connection={connection}
+          storeCode={storeCode}
+          groups={savedGroups(connection)}
+          {...webhook}
+        />
+      }
+    />
   );
 }
 
@@ -1191,15 +1010,6 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
       : []),
   ];
 
-  const webhookCard = connection && (
-    <WebhookCard
-      key={connection.id}
-      integration={integration}
-      connection={connection}
-      storeCode={storeCode}
-    />
-  );
-
   return (
     <div className="flex min-h-full w-full flex-col gap-6 p-4">
       <BackLink />
@@ -1229,17 +1039,12 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-6">
           {connection ? (
-            SYNC_SETTINGS_PLATFORMS.has(slug) ? (
-              <SyncSettingsSection
-                key={`settings-${connection.id}`}
-                integration={integration}
-                connection={connection}
-                storeCode={storeCode}
-                webhook={webhookCard}
-              />
-            ) : (
-              webhookCard
-            )
+            <ConnectedSetup
+              key={connection.id}
+              integration={integration}
+              connection={connection}
+              storeCode={storeCode}
+            />
           ) : otherHelpdesk ? (
             <Card>
               <CardHeader>
@@ -1300,7 +1105,10 @@ export default function StoreIntegrationDetail({ slug }: { slug: string }) {
                     <InfoIcon
                       text={
                         <ol className="flex list-decimal flex-col gap-1.5 pl-4">
-                          {howItWorks(integration.name).map((step) => (
+                          {howItWorks(
+                            integration.name,
+                            AUTOMATED_PLATFORMS.has(slug),
+                          ).map((step) => (
                             <li key={step.title}>
                               <span className="font-medium">{step.title}.</span>{" "}
                               {step.text}
