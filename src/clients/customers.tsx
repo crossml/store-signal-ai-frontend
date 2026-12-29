@@ -168,16 +168,14 @@ export default function Customers() {
   const hasQuery = Boolean(search) || tab !== "all" || hasRange;
 
   // How many controls are off their default; it picks the button's wording.
-  const activeCount = [
+  const activeFilters = [
     Boolean(searchInput),
-    tab !== "all",
     ordering !== "-lifetime_value",
     hasRange,
   ].filter(Boolean).length;
 
   const clearFilters = () => {
     setSearchInput("");
-    setTab("all");
     setOrdering("-lifetime_value");
     setLastOrder(NO_RANGE);
   };
@@ -263,7 +261,7 @@ export default function Customers() {
           </SelectContent>
         </Select>
 
-        {activeCount > 0 ? (
+        {activeFilters > 0 ? (
           <Button
             type="button"
             variant="ghost"
@@ -272,7 +270,7 @@ export default function Customers() {
             onClick={clearFilters}
           >
             <IconX />
-            {activeCount === 1 ? "Clear Filter" : "Clear Filters"}
+            {activeFilters === 1 ? "Clear Filter" : "Clear Filters"}
           </Button>
         ) : null}
       </div>
