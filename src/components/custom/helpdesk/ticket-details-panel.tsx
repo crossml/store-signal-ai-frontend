@@ -697,7 +697,6 @@ function OrderPicker({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        side="top"
         className="max-h-(--radix-popover-content-available-height) w-80 p-0"
       >
         <div className="p-2">

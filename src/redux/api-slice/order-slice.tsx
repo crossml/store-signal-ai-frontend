@@ -324,10 +324,9 @@ export const FetchUnlinkedCustomerOrders = createAsyncThunk(
           page: String(page),
           limit: "100",
           ordering: "-created_at",
-          unlinked_only: "true",
         });
         const response = await axiosInstance.get(
-          `${ENDPOINTS.fetchCustomerOrders(customerId)}?${params}`,
+          `${ENDPOINTS.fetchUnlinkedCustomerOrders(customerId)}?${params}`,
           { useBackend: true, signal: thunkAPI.signal },
         );
         const result = toPaginatedList<OrderListRow>(
