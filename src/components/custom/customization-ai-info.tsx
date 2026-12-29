@@ -107,7 +107,14 @@ export default function CustomizationAiInfo({
           }
           onBlur={() => update({ ...state, title: state.title.trim() })}
         />
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center justify-between gap-2">
+          {titleError ? (
+            <Typography variant="caption" className="text-destructive">
+              {titleError}
+            </Typography>
+          ) : (
+            <span />
+          )}
           <Typography
             variant="caption"
             className={
@@ -119,11 +126,6 @@ export default function CustomizationAiInfo({
             {titleLength}/{AI_TITLE_LIMITS.max}
           </Typography>
         </div>
-        {titleError ? (
-          <Typography variant="caption" className="text-destructive">
-            {titleError}
-          </Typography>
-        ) : null}
       </Field>
 
       <Field className="gap-2">
@@ -138,7 +140,14 @@ export default function CustomizationAiInfo({
             update({ ...state, description: trimRichText(state.description) })
           }
         />
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center justify-between gap-2">
+          {descriptionError ? (
+            <Typography variant="caption" className="text-destructive">
+              {descriptionError}
+            </Typography>
+          ) : (
+            <span />
+          )}
           <Typography
             variant="caption"
             className={
@@ -150,11 +159,6 @@ export default function CustomizationAiInfo({
             {descriptionLength}/{AI_DESCRIPTION_LIMITS.max}
           </Typography>
         </div>
-        {descriptionError ? (
-          <Typography variant="caption" className="text-destructive">
-            {descriptionError}
-          </Typography>
-        ) : null}
       </Field>
     </div>
   );
