@@ -46,6 +46,8 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { StoreConfigurations } from "@/clients/store-configurations";
+import { ENDPOINTS } from "@/lib/config";
+import { axiosInstance } from "@/redux/axios-config";
 
 const currencyNames = new Intl.DisplayNames(["en"], { type: "currency" });
 const CURRENCIES = Intl.supportedValuesOf("currency");
@@ -187,6 +189,17 @@ export default function StoreDetailsScreen() {
     },
   });
 
+  const [countries, setCountries] = useState<
+    { id: number; name: string; time_zones?: string[] }[]
+  >([]);
+
+  useEffect(() => {
+    axiosInstance
+      .get(ENDPOINTS.fetchCountries(), { useBackend: true })
+      .then((r) => setCountries(r.data.data.results ?? r.data.data))
+      .catch(() => setCountries([]));
+  }, []);
+
   if (failed)
     return (
       <p className="p-6 text-sm text-destructive">
@@ -201,8 +214,7 @@ export default function StoreDetailsScreen() {
     ? CURRENCIES
     : [data.currency, ...CURRENCIES];
   const timeZones =
-    data.country_options.find((c) => c.id === formik.values.country)
-      ?.time_zones ?? [];
+    countries.find((c) => c.id === formik.values.country)?.time_zones ?? [];
 
   return (
     <form
@@ -397,20 +409,18 @@ export default function StoreDetailsScreen() {
                     value={
                       formik.values.country ? String(formik.values.country) : ""
                     }
-                    options={data.country_options.map((c) => ({
+                    options={countries.map((c) => ({
                       value: String(c.id),
                       label: c.name,
                     }))}
                     disabled={!data.is_active}
                     onChange={(v) => {
                       if (Number(v) === formik.values.country) return;
-                      const country = data.country_options.find(
-                        (c) => c.id === Number(v),
-                      );
+                      const country = countries.find((c) => c.id === Number(v));
                       formik.setFieldValue("country", Number(v));
                       formik.setFieldValue(
                         "time_zone",
-                        country?.time_zones[0] ?? "",
+                        country?.time_zones?.[0] ?? "",
                       );
                     }}
                   />
