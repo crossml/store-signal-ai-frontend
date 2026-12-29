@@ -196,6 +196,21 @@ export default function Orders() {
   const hasQuery =
     Boolean(search) || tab !== "all" || payment !== "all" || hasRange;
 
+  // Count the active search and filters for the button's wording.
+  const activeFilters = [
+    Boolean(searchInput),
+    payment !== "all",
+    ordering !== "-created_at",
+    hasRange,
+  ].filter(Boolean).length;
+
+  const clearFilters = () => {
+    setSearchInput("");
+    setPayment("all");
+    setOrdering("-created_at");
+    setPlaced(NO_RANGE);
+  };
+
   const listQuery = useMemo(() => {
     const params = new URLSearchParams();
     if (search) params.set("search", search);
@@ -251,18 +266,6 @@ export default function Orders() {
           disabled={{ after: new Date() }}
           onRangeChange={(from, to) => setPlaced({ from, to })}
         />
-        {hasRange ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="text-muted-foreground"
-            onClick={() => setPlaced(NO_RANGE)}
-          >
-            <IconX />
-            Clear
-          </Button>
-        ) : null}
 
         <Select
           value={payment}
@@ -308,6 +311,19 @@ export default function Orders() {
             ))}
           </SelectContent>
         </Select>
+
+        {activeFilters > 0 ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground"
+            onClick={clearFilters}
+          >
+            <IconX />
+            {activeFilters === 1 ? "Clear Filter" : "Clear Filters"}
+          </Button>
+        ) : null}
       </div>
 
       <DataTable
