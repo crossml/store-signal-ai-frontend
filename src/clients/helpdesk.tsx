@@ -37,6 +37,7 @@ import {
 import { DateRangePicker } from "@/components/custom/date-range-picker";
 import ReactMarkdown from "react-markdown";
 import { remarkTables } from "@/lib/remark-tables";
+import { tabTitle } from "@/lib/brand";
 
 import {
   AlertDialog,
@@ -1984,6 +1985,16 @@ export default function HelpDesk() {
   >([]);
   const [activeSupportTicket, setActiveSupportTicket] =
     useState<SupportTicket | null>(null);
+  useEffect(() => {
+    const ticket = activeSupportTicket?.id === activeTicketId ? activeSupportTicket : null;
+    document.title = tabTitle(
+      ticket?.ticket_id
+        ? `Ticket ${ticketRef(ticket.ticket_id)}`
+        : activeTicketId
+          ? `Ticket #${activeTicketId}`
+          : "Helpdesk",
+    );
+  }, [activeSupportTicket, activeTicketId, searchParams]);
   const currentActiveSupportTicketIdRef = useRef<number | null>(null);
   // What the list was last filtered by, to tell a filter change from a plain
   // refetch (another page, a new sort, a different store).

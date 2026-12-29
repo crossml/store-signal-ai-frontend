@@ -45,6 +45,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { tabTitle } from "@/lib/brand";
 import { formatDateTime, formatPrice } from "@/lib/helpers";
 import { cn, goBackOr } from "@/lib/utils";
 import {
@@ -458,6 +459,15 @@ export default function OrderDetail({ orderId }: { orderId: number }) {
     dispatch(FetchOrderDetails({ storeCode, orderId }));
     dispatch(FetchOrderProfile({ storeCode, orderId }));
   }, [dispatch, storeCode, orderId]);
+
+  useEffect(() => {
+    const order = FetchOrderDetailsData;
+    document.title = tabTitle(
+      storeCode && !FetchOrderDetailsIsLoading && order?.id === orderId
+        ? `Order ${orderLabel(order)}`
+        : `Order #${orderId}`,
+    );
+  }, [orderId, storeCode, FetchOrderDetailsData, FetchOrderDetailsIsLoading]);
 
   if (FetchOrderDetailsIsLoading) {
     return <LoadingState label="Loading order…" />;
