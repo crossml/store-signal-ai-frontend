@@ -31,6 +31,14 @@ export type IntegrationAttribute = {
   options?: string[];
   order?: number;
   placeholder?: string;
+  /** How long it may be and what it may look like; empty when unrestricted. */
+  limits?: {
+    min_length?: number;
+    max_length?: number;
+    /** A regular expression the whole value has to match, ignoring case. */
+    pattern?: string;
+    pattern_message?: string;
+  };
 };
 
 export const FetchIntegrations = createAsyncThunk(
@@ -253,6 +261,8 @@ export type IntegrationRules = {
   created: boolean;
   updated: boolean;
   ready: boolean;
+  // What each is called in the helpdesk, as it is listed there.
+  names: { created: string; updated: string };
 };
 
 // What the backend says is wrong with a connection, if it does.
