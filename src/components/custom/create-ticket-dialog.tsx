@@ -408,7 +408,12 @@ export function CreateTicketDialog({
     useAppSelector(
       (state) => state.GetSupportTicketsReducer.FetchSupportTicketTagsState,
     );
-  const ticketOrders = useAppSelector(
+  const {
+    FetchCustomerTicketOrdersData,
+    FetchCustomerTicketOrdersIsLoading,
+    storeCode: ticketOrdersStoreCode,
+    customerId: ticketOrdersCustomerId,
+  } = useAppSelector(
     (state) => state.GetOrderReducer.FetchCustomerTicketOrdersState,
   );
   const { SyncCustomerOrdersIsLoading } = useAppSelector(
@@ -547,6 +552,9 @@ export function CreateTicketDialog({
         FetchCustomerTicketOrders({
           storeCode,
           customerId,
+          page: 1,
+          limit: 50,
+          filters: { ordering: "-created_at" },
         }),
       );
     };
@@ -607,13 +615,13 @@ export function CreateTicketDialog({
   ].map((name) => ({ value: name, label: name }));
 
   const orders =
-    ticketOrders.storeCode === storeCode &&
-    ticketOrders.customerId === customerId
-      ? ticketOrders.data
+    ticketOrdersStoreCode === storeCode && ticketOrdersCustomerId === customerId
+      ? FetchCustomerTicketOrdersData.results
       : [];
   // One spinner for the pair: the agent asked for "this shopper's orders",
   // not for two separate requests.
-  const ordersLoading = SyncCustomerOrdersIsLoading || ticketOrders.loading;
+  const ordersLoading =
+    SyncCustomerOrdersIsLoading || FetchCustomerTicketOrdersIsLoading;
   const busy = CreateSupportTicketIsLoading || formik.isSubmitting;
   const helpdeskOnlyChosen = Boolean(helpdeskOnly);
   const canSubmit =

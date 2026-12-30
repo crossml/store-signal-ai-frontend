@@ -311,29 +311,29 @@ export const FetchCustomerOrders = createAsyncThunk(
 export const FetchCustomerTicketOrders = createAsyncThunk(
   "FetchCustomerTicketOrders",
   async (
-    { storeCode, customerId }: { storeCode: string; customerId: number },
+    {
+      storeCode,
+      customerId,
+      page = 1,
+      limit = 50,
+      filters = {},
+    }: {
+      storeCode: string;
+      customerId: number;
+      page?: number;
+      limit?: number;
+      filters?: OrderFilters;
+    },
     thunkAPI,
   ) => {
     try {
-      const orders: OrderListRow[] = [];
-      let page = 1;
-      let hasMore = true;
-      while (hasMore) {
-        const params = toQueryParams(storeCode, page, 100, {
-          ordering: "-created_at",
-        });
-        const response = await axiosInstance.get(
-          `${ENDPOINTS.fetchCustomerTicketOrders(customerId)}?${params}`,
-          { useBackend: true },
-        );
-        const result = toPaginatedList<OrderListRow>(
-          response.data?.data ?? response.data,
-        );
-        orders.push(...result.results);
-        hasMore = Boolean(result.next);
-        page += 1;
-      }
-      return orders;
+      const response = await axiosInstance.get(
+        `${ENDPOINTS.fetchCustomerTicketOrders(customerId)}?${toQueryParams(storeCode, page, limit, filters)}`,
+        { useBackend: true },
+      );
+      return toPaginatedList<OrderListRow>(
+        response.data?.data ?? response.data,
+      );
     } catch (error) {
       const response = isAxiosError(error) ? error.response : undefined;
       const data = response?.data;
@@ -471,11 +471,11 @@ const OrderSlice = createSlice({
       FetchCustomerOrdersData: emptyList,
     },
     FetchCustomerTicketOrdersState: {
-      loading: false,
+      FetchCustomerTicketOrdersIsLoading: false,
       requestId: "",
       storeCode: "",
       customerId: 0,
-      data: [] as OrderListRow[],
+      FetchCustomerTicketOrdersData: emptyList,
     },
     SyncCustomerOrdersState: {
       SyncCustomerOrdersIsLoading: false,
@@ -511,11 +511,11 @@ const OrderSlice = createSlice({
       })
       .addCase(FetchCustomerTicketOrders.pending, (state, action) => {
         state.FetchCustomerTicketOrdersState = {
-          loading: true,
+          FetchCustomerTicketOrdersIsLoading: true,
           requestId: action.meta.requestId,
           storeCode: action.meta.arg.storeCode,
           customerId: action.meta.arg.customerId,
-          data: [],
+          FetchCustomerTicketOrdersData: emptyList,
         };
       })
       .addCase(FetchCustomerTicketOrders.fulfilled, (state, action) => {
@@ -524,8 +524,9 @@ const OrderSlice = createSlice({
           action.meta.requestId
         )
           return;
-        state.FetchCustomerTicketOrdersState.loading = false;
-        state.FetchCustomerTicketOrdersState.data = action.payload;
+        state.FetchCustomerTicketOrdersState.FetchCustomerTicketOrdersIsLoading = false;
+        state.FetchCustomerTicketOrdersState.FetchCustomerTicketOrdersData =
+          action.payload;
       })
       .addCase(FetchCustomerTicketOrders.rejected, (state, action) => {
         if (
@@ -533,7 +534,7 @@ const OrderSlice = createSlice({
           action.meta.requestId
         )
           return;
-        state.FetchCustomerTicketOrdersState.loading = false;
+        state.FetchCustomerTicketOrdersState.FetchCustomerTicketOrdersIsLoading = false;
       })
       .addCase(FetchCustomerOrders.pending, (state) => {
         state.FetchCustomerOrdersState.FetchCustomerOrdersIsLoading = true;
