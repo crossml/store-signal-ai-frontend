@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  IconArrowRight,
   IconArrowsDiagonal,
-  IconChevronRight,
   IconDeviceFloppy,
-  IconExternalLink,
   IconHome,
-  IconLock,
+  IconLink,
   IconMessage,
   IconX,
 } from "@tabler/icons-react";
@@ -17,6 +16,7 @@ import { getReadableText, mix, normalizeHex } from "@/lib/color";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InfoIcon } from "@/components/custom/info-icon";
 import CustomizationLivePreview from "@/components/custom/customization-live-preview";
+import { PreviewModalButton } from "@/components/custom/preview-modal-button";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
@@ -29,6 +29,7 @@ import type {
   ActionButton,
   QuickLinkItem,
 } from "@/components/custom/customization-types";
+import { moveLink, renumber } from "@/lib/utils";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import {
   FetchWidgetCustomization,
@@ -36,7 +37,15 @@ import {
   type WidgetCustomizationDataResponse,
 } from "@/redux/api-slice/customization-slice";
 
-import { DEFAULT_WELCOME, WELCOME_LIMIT } from "@/lib/config";
+import {
+  DEFAULT_WELCOME,
+  WELCOME_LIMIT,
+  MAX_QUICK_ACTIONS,
+  MAX_QUICK_LINKS,
+  QUICK_ACTION_NAME_LIMITS,
+  QUICK_ACTION_MESSAGE_LIMITS,
+  QUICK_LINK_NAME_LIMITS,
+} from "@/lib/config";
 
 type PreviewProps = {
   storeName: string;
@@ -57,7 +66,12 @@ function HomePagePreview({
 }: PreviewProps) {
   const primary = normalizeHex(accent) ?? "#6c5ce7";
   const headerText = getReadableText(primary);
-  const tint = mix(primary, "#ffffff", 0.88);
+
+  const colorVars = {
+    "--pv-tint": mix(primary, "#ffffff", 0.88),
+    "--pv-tint-hover": mix(primary, "#ffffff", 0.83),
+    "--pv-border": mix(primary, "#ffffff", 0.76),
+  } as React.CSSProperties;
 
   return (
     <Card className="overflow-hidden shadow-lg">
@@ -71,12 +85,15 @@ function HomePagePreview({
       </CardHeader>
       <CardContent className="p-0">
         <div className="p-4">
-          <div className="flex h-[calc(60vh+120px)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-sm">
+          <div
+            className="flex h-[calc(60vh+120px)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-sm"
+            style={colorVars}
+          >
             <div
-              className="px-4 pt-3"
+              className="px-4 pt-4"
               style={{ backgroundColor: primary, color: headerText }}
             >
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 {logoUrl && (
                   <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -87,57 +104,45 @@ function HomePagePreview({
                     />
                   </span>
                 )}
-                <span className="min-w-0 flex-1 truncate text-sm font-bold">
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold">
                   {storeName}
                 </span>
                 <IconArrowsDiagonal className="size-4" />
-                <IconX className="size-4" />
+                <IconX className="ml-2 size-4" />
               </div>
-              <p className="break-words pb-4 pt-5 text-lg font-bold leading-snug">
+              <p className="break-words pb-7 pt-7 text-xl font-bold leading-snug">
                 {welcomeMessage}
               </p>
             </div>
 
             <div className="flex-1 overflow-y-auto p-3">
-              <div className="flex flex-col gap-3">
-                {actions.length > 0 && (
-                  <div className="flex flex-col gap-2">
-                    {actions.map((action, index) => (
-                      <div
-                        key={index}
-                        className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5"
-                      >
-                        <span
-                          className="flex size-9 shrink-0 items-center justify-center rounded-lg"
-                          style={{ color: primary, backgroundColor: tint }}
-                        >
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill="currentColor"
-                            aria-hidden="true"
-                            className="size-5"
-                          >
-                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z" />
-                          </svg>
+              <div className="flex flex-col gap-2">
+                {actions.map((action, index) => (
+                  <div
+                    key={index}
+                    className="flex items-center gap-3 rounded-lg border border-[var(--pv-border)] bg-[var(--pv-tint)] px-3 py-2.5 transition-colors hover:bg-[var(--pv-tint-hover)]"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="break-words text-[13px] font-semibold">
+                        {action.name}
+                      </span>
+                      {action.message && (
+                        <span className="break-words text-xs">
+                          {action.message}
                         </span>
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate text-sm font-semibold">
-                            {action.name}
-                          </span>
-                          {action.message && (
-                            <span className="truncate text-xs text-slate-500">
-                              {action.message}
-                            </span>
-                          )}
-                        </span>
-                        <IconChevronRight className="size-4 shrink-0 text-slate-400" />
-                      </div>
-                    ))}
+                      )}
+                    </span>
+                    <span
+                      className="flex size-5 shrink-0 items-center justify-center rounded-full"
+                      style={{ backgroundColor: primary, color: headerText }}
+                    >
+                      <IconArrowRight className="size-3" />
+                    </span>
                   </div>
-                )}
+                ))}
 
                 {links.length > 0 && (
-                  <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200">
+                  <div className="shrink-0 divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200">
                     {links.map((link, index) => {
                       const href = /^https?:\/\//i.test(link.url.trim())
                         ? link.url.trim()
@@ -149,12 +154,12 @@ function HomePagePreview({
                           href={href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-center gap-3 px-3 py-2.5 text-sm hover:bg-slate-50"
+                          className="flex items-center gap-3 px-3 py-2.5 text-[13px] hover:bg-slate-50"
                         >
                           <span className="min-w-0 flex-1 truncate">
                             {link.label}
                           </span>
-                          <IconExternalLink className="size-3.5 shrink-0 text-slate-400" />
+                          <IconLink className="size-3.5 shrink-0 text-slate-500" />
                         </a>
                       );
                     })}
@@ -165,19 +170,19 @@ function HomePagePreview({
 
             <div className="pointer-events-none grid select-none grid-cols-2 border-t border-slate-200">
               <div
-                className="flex flex-col items-center gap-0.5 py-2 text-xs"
+                className="flex flex-col items-center gap-0.5 pt-3 text-[11px]"
                 style={{ color: primary }}
               >
                 <IconHome className="size-5" />
                 Home
               </div>
-              <div className="flex flex-col items-center gap-0.5 py-2 text-xs text-slate-900">
+              <div className="flex flex-col items-center gap-0.5 pt-3 text-[11px] text-slate-900">
                 <IconMessage className="size-5" />
                 Messages
               </div>
             </div>
 
-            <p className="border-t border-slate-200 py-2 text-center text-[11px] text-slate-500">
+            <p className="py-3 text-center text-[11px] text-slate-500">
               Powered By <span className="font-semibold">StoreSignal</span>
             </p>
           </div>
@@ -257,11 +262,23 @@ export default function HomePageBuilder() {
   const [quickLinks, setQuickLinks] = useState<QuickLinkItem[]>([]);
   const [savedQuickLinks, setSavedQuickLinks] = useState<QuickLinkItem[]>([]);
   const [pendingActionError, setPendingActionError] = useState(false);
+  const [showActionLimit, setShowActionLimit] = useState(false);
+  const [showLinkLimit, setShowLinkLimit] = useState(false);
   const [linkErrors, setLinkErrors] = useState<Record<string, string>[]>([]);
+  const linksEndRef = useRef<HTMLSpanElement>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const hasLinkErrors = linkErrors.some((row) => Object.keys(row).length > 0);
+
+  const welcomeLength = welcomeMessage.trim().length;
+  const welcomeError = !enabled
+    ? ""
+    : welcomeLength < WELCOME_LIMIT.min
+      ? `Header must be at least ${WELCOME_LIMIT.min} characters.`
+      : welcomeLength > WELCOME_LIMIT.max
+        ? `Header can be at most ${WELCOME_LIMIT.max} characters.`
+        : "";
 
   const dirty =
     enabled !== savedEnabled ||
@@ -356,13 +373,21 @@ export default function HomePageBuilder() {
     button: ActionButton,
   ): Partial<ActionButton> => {
     const errors: Partial<ActionButton> = {};
-    if (!button.name.trim()) {
+    const name = button.name.trim();
+    const message = button.message.trim();
+
+    if (!name) {
       errors.name = "Name is required.";
     } else if (!/^[a-zA-Z\s\-'&]+$/.test(button.name)) {
       errors.name = "Use letters, spaces, hyphens, apostrophes or &.";
+    } else if (name.length < QUICK_ACTION_NAME_LIMITS.min) {
+      errors.name = `Name must be at least ${QUICK_ACTION_NAME_LIMITS.min} characters.`;
     }
-    if (!button.message.trim()) {
+
+    if (!message) {
       errors.message = "Message is required.";
+    } else if (message.length < QUICK_ACTION_MESSAGE_LIMITS.min) {
+      errors.message = `Message must be at least ${QUICK_ACTION_MESSAGE_LIMITS.min} characters.`;
     }
     return errors;
   };
@@ -370,7 +395,14 @@ export default function HomePageBuilder() {
   const validateLinks = () => {
     const errors = quickLinks.map((link) => {
       const row: Record<string, string> = {};
-      if (!link.label.trim()) row.name = "Name is required.";
+      const name = link.label.trim();
+      if (!name) {
+        row.name = "Name is required.";
+      } else if (name.length < QUICK_LINK_NAME_LIMITS.min) {
+        row.name = `Name must be at least ${QUICK_LINK_NAME_LIMITS.min} characters.`;
+      } else if (name.length > QUICK_LINK_NAME_LIMITS.max) {
+        row.name = `Name can be at most ${QUICK_LINK_NAME_LIMITS.max} characters.`;
+      }
       if (!link.url.trim()) {
         row.url = "Link is required.";
       } else {
@@ -386,9 +418,9 @@ export default function HomePageBuilder() {
       if (
         !Number.isInteger(link.priority) ||
         link.priority < 1 ||
-        link.priority > 9
+        link.priority > MAX_QUICK_LINKS
       ) {
-        row.priority = "Priority must be between 1 and 9.";
+        row.priority = `Priority must be between 1 and ${MAX_QUICK_LINKS}.`;
       }
       if (
         quickLinks.some(
@@ -409,7 +441,7 @@ export default function HomePageBuilder() {
   const saveChanges = async () => {
     if (storeId == null || !dirty || saving) return;
 
-    if (pendingActionError || validateLinks()) {
+    if (validateLinks() || pendingActionError || welcomeError) {
       toast.error("Please resolve the editor errors before saving.");
       return;
     }
@@ -436,6 +468,7 @@ export default function HomePageBuilder() {
       const result = await dispatch(
         UpdateWidgetCustomization({
           storeId,
+          source: "home_page_builder",
           payload: {
             store: storeId,
             ...(enabled !== savedEnabled
@@ -517,6 +550,58 @@ export default function HomePageBuilder() {
     setSaving(false);
   };
 
+  const preview = enabled ? (
+    <HomePagePreview
+      storeName={
+        (
+          previewData as { persona_name?: string } | null
+        )?.persona_name?.trim() ||
+        (store?.name ?? "Your Store")
+      }
+      logoUrl={previewData?.logo ?? null}
+      accent={previewData?.primary_color || "#6c5ce7"}
+      welcomeMessage={welcomeMessage}
+      actions={quickActionsEnabled ? actionButtons : []}
+      links={quickLinksEnabled ? previewQuickLinks : []}
+    />
+  ) : (
+    <CustomizationLivePreview
+      infoText="A live preview of your chat screen. Click Save changes to publish it to your store."
+      readOnly
+      showHomeTab={false}
+      storeLabel={store?.name ?? "Your Store"}
+      personaName={
+        (previewData as { persona_name?: string } | null)?.persona_name
+      }
+      logoUrl={previewData?.logo ?? null}
+      welcomeMessage={welcomeMessage}
+      greetingMessage={
+        previewData?.greeting_message || "Hi there! How can I help you today?"
+      }
+      themeColor={previewData?.primary_color || "#6c5ce7"}
+      secondaryColor={previewData?.secondary_color || "#f1f5f9"}
+      themeVars={
+        {
+          "--cb-primary": previewData?.primary_color || "#6c5ce7",
+          "--cb-header-text": getReadableText(
+            normalizeHex(previewData?.primary_color || "#6c5ce7") ?? "#6c5ce7",
+          ),
+          "--cb-icon-bg": mix(
+            normalizeHex(previewData?.primary_color || "#6c5ce7") ?? "#6c5ce7",
+            "#ffffff",
+            0.88,
+          ),
+        } as React.CSSProperties
+      }
+      actionButtons={quickActionsEnabled ? actionButtons : []}
+      quickLinks={[]}
+      aiDisclaimer={{
+        title: previewData?.ai_disclaimer_title,
+        description: previewData?.ai_disclaimer_description,
+      }}
+    />
+  );
+
   return (
     <div className="flex min-h-[calc(100dvh-6rem)] w-full flex-col">
       <div className="flex flex-col gap-6 pb-6">
@@ -525,8 +610,9 @@ export default function HomePageBuilder() {
             <Spinner />
           </div>
         ) : (
-          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_414px]">
-            <div className="relative z-10 flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-muted/40 px-5 py-2.5 shadow-sm xl:col-start-2 xl:-mt-[4.5rem]">
+          <div className="grid grid-cols-1 items-start gap-4 desktop:grid-cols-[minmax(0,1fr)_414px]">
+            <div className="relative flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-muted/40 px-5 py-2.5 shadow-sm desktop:z-10 desktop:col-start-2 desktop:-mt-[4.5rem]">
+              {" "}
               <div className="flex flex-col">
                 <span className="text-xs font-semibold">
                   {enabled ? "Homepage on" : "Homepage off"}
@@ -562,12 +648,23 @@ export default function HomePageBuilder() {
                         setWelcomeMessage(event.target.value)
                       }
                       placeholder={DEFAULT_WELCOME}
-                      maxLength={WELCOME_LIMIT}
+                      maxLength={WELCOME_LIMIT.max}
+                      aria-invalid={Boolean(welcomeError)}
                       disabled={saving}
                     />
-                    <Typography variant="muted" className="mt-2 text-xs">
-                      {welcomeMessage.length}/{WELCOME_LIMIT} characters
-                    </Typography>
+                    <div className="mt-2 flex items-start justify-between gap-3">
+                      {welcomeError && (
+                        <p className="text-xs text-destructive">
+                          {welcomeError}
+                        </p>
+                      )}
+                      <Typography
+                        variant="muted"
+                        className="ml-auto shrink-0 text-xs"
+                      >
+                        {welcomeMessage.length}/{WELCOME_LIMIT.max} characters
+                      </Typography>
+                    </div>
                   </>
                 </BlockRow>
 
@@ -593,10 +690,20 @@ export default function HomePageBuilder() {
                 >
                   <CustomizationActionButtons
                     actionButtons={actionButtons}
-                    onChange={setActionButtons}
+                    onChange={(quickActions) => {
+                      const over = quickActions.length > MAX_QUICK_ACTIONS;
+                      setShowActionLimit(over);
+                      if (!over) setActionButtons(quickActions);
+                    }}
                     validateActionButton={validateActionButton}
                     onPendingErrorChange={setPendingActionError}
                   />
+                  {showActionLimit &&
+                    actionButtons.length >= MAX_QUICK_ACTIONS && (
+                      <p className="mt-2 text-xs text-destructive">
+                        You can add up to {MAX_QUICK_ACTIONS} quick actions.
+                      </p>
+                    )}
                 </BlockRow>
 
                 <BlockRow
@@ -606,7 +713,7 @@ export default function HomePageBuilder() {
                       {quickLinks.length} added
                     </span>
                   }
-                  description="Links shown inside the chat. Order follows priority (1–9); inactive links are hidden."
+                  description="Add up to 9 links with unique names and full URLs Shown in chat by priority (1–9); inactive links are hidden."
                   control={
                     <Switch
                       checked={enabled && quickLinksEnabled}
@@ -621,97 +728,60 @@ export default function HomePageBuilder() {
                     quickLinks={quickLinks}
                     rowErrors={linkErrors}
                     onUpdate={(index, patch) => {
-                      setQuickLinks((current) =>
-                        current.map((link, i) =>
+                      setQuickLinks((current) => {
+                        const updated = current.map((link, i) =>
                           i === index ? { ...link, ...patch } : link,
-                        ),
-                      );
+                        );
+                        const position = patch.priority ?? 0;
+                        return Number.isInteger(position) && position >= 1
+                          ? moveLink(updated, index, position)
+                          : updated;
+                      });
                       setLinkErrors([]);
                     }}
                     onAdd={() => {
-                      if (quickLinks.length >= 9) {
-                        toast.error("You can add up to 9 quick links.");
+                      if (quickLinks.length >= MAX_QUICK_LINKS) {
+                        setShowLinkLimit(true);
                         return;
                       }
-                      setQuickLinks((current) => [
-                        ...current,
-                        {
-                          label: "",
-                          url: "",
-                          priority: current.length + 1,
-                          active: true,
-                        },
-                      ]);
+                      setQuickLinks((current) =>
+                        renumber([
+                          ...current,
+                          { label: "", url: "", priority: 10, active: true },
+                        ]),
+                      );
+                      setTimeout(() =>
+                        linksEndRef.current?.scrollIntoView({
+                          behavior: "smooth",
+                          block: "nearest",
+                        }),
+                      );
                     }}
                     onRemove={(index) => {
+                      setShowLinkLimit(false);
                       setQuickLinks((current) =>
-                        current.filter((_, i) => i !== index),
+                        renumber(current.filter((_, i) => i !== index)),
                       );
                       setLinkErrors([]);
                     }}
                   />
+                  {showLinkLimit && quickLinks.length >= MAX_QUICK_LINKS && (
+                    <p className="mt-2 text-xs text-destructive">
+                      You can add up to {MAX_QUICK_LINKS} quick links.
+                    </p>
+                  )}
+                  <span ref={linksEndRef} className="block scroll-mb-24" />
                 </BlockRow>
               </div>
             </div>
 
             {/* Right column: widget preview, follows the homepage switch */}
-            <div className="xl:sticky xl:top-4">
-              {enabled ? (
-                <HomePagePreview
-                  storeName={
-                    (
-                      previewData as { persona_name?: string } | null
-                    )?.persona_name?.trim() ||
-                    (store?.name ?? "Your Store")
-                  }
-                  logoUrl={previewData?.logo ?? null}
-                  accent={previewData?.primary_color || "#6c5ce7"}
-                  welcomeMessage={welcomeMessage}
-                  actions={quickActionsEnabled ? actionButtons : []}
-                  links={quickLinksEnabled ? previewQuickLinks : []}
-                />
-              ) : (
-                <CustomizationLivePreview
-                  infoText="A live preview of your chat screen. Click Save changes to publish it to your store."
-                  readOnly
-                  showHomeTab={false}
-                  storeLabel={store?.name ?? "Your Store"}
-                  personaName={
-                    (previewData as { persona_name?: string } | null)
-                      ?.persona_name
-                  }
-                  logoUrl={previewData?.logo ?? null}
-                  welcomeMessage={welcomeMessage}
-                  greetingMessage={
-                    previewData?.greeting_message ||
-                    "Hi there! How can I help you today?"
-                  }
-                  themeColor={previewData?.primary_color || "#6c5ce7"}
-                  secondaryColor={previewData?.secondary_color || "#f1f5f9"}
-                  themeVars={
-                    {
-                      "--cb-primary": previewData?.primary_color || "#6c5ce7",
-                      "--cb-header-text": getReadableText(
-                        normalizeHex(previewData?.primary_color || "#6c5ce7") ??
-                          "#6c5ce7",
-                      ),
-                      "--cb-icon-bg": mix(
-                        normalizeHex(previewData?.primary_color || "#6c5ce7") ??
-                          "#6c5ce7",
-                        "#ffffff",
-                        0.88,
-                      ),
-                    } as React.CSSProperties
-                  }
-                  actionButtons={quickActionsEnabled ? actionButtons : []}
-                  quickLinks={[]}
-                  aiDisclaimer={{
-                    title: previewData?.ai_disclaimer_title,
-                    description: previewData?.ai_disclaimer_description,
-                  }}
-                />
-              )}
+            <div className="hidden desktop:sticky desktop:top-4 desktop:block">
+              {preview}
             </div>
+            <PreviewModalButton title="Widget preview" className="bottom-24">
+              {preview}
+            </PreviewModalButton>
           </div>
         )}
       </div>

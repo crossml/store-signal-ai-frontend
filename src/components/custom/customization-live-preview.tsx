@@ -59,6 +59,7 @@ type CustomizationLivePreviewProps = {
   whiteHomeHeader?: boolean;
   showHomeTab?: boolean;
   readOnly?: boolean;
+  initialAiInfoOpen?: boolean;
   infoText?: string;
 };
 
@@ -84,13 +85,14 @@ export default function CustomizationLivePreview({
   whiteHomeHeader = false,
   showHomeTab,
   readOnly = false,
+  initialAiInfoOpen = false,
   infoText = "Preview your widget's colors, logo, messages and button style as you edit. Click Save Changes to publish them to your store.",
 }: CustomizationLivePreviewProps) {
   const [previewTab, setPreviewTab] = useState<"home" | "messages">(initialTab);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [previewMode, setPreviewMode] = useState<"chat" | "button">("chat");
   const [inputMessage, setInputMessage] = useState("");
-  const [showAiInfo, setShowAiInfo] = useState(false);
+  const [showAiInfo, setShowAiInfo] = useState(initialAiInfoOpen);
   const ai = aiDisclaimer ?? aiInfo ?? {};
   const savedHomeEnabled = useAppSelector(
     (state) =>

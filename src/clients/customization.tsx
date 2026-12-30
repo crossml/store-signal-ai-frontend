@@ -54,6 +54,7 @@ import type {
 import PersonaIdentity from "@/clients/persona-identity";
 import BrandVoiceToneStyleEditor from "@/clients/tone";
 import type { SettingsSectionHandle } from "@/redux/api-slice/customization-slice";
+import { moveLink, renumber } from "@/lib/utils";
 
 const DEFAULT_PRIMARY = "#6c5ce7";
 const DEFAULT_SECONDARY = "#f3f4f6";
@@ -298,11 +299,16 @@ export default function Customization() {
               storeId,
               payload,
               logoFile,
+              source: "widget_customization",
             }),
           );
         } else {
           result = await dispatch(
-            UpdateWidgetCustomization({ storeId, payload }),
+            UpdateWidgetCustomization({
+              storeId,
+              payload,
+              source: "widget_customization",
+            }),
           );
         }
 
@@ -568,8 +574,6 @@ export default function Customization() {
         toast.error(
           "Some settings could not be saved. Successfully saved sections are up to date; failed sections still have your edits.",
         );
-      } else {
-        toast.success("All changes saved.");
       }
 
       return allSaved;
@@ -651,9 +655,15 @@ export default function Customization() {
   };
 
   const updateQuickLink = (index: number, patch: Partial<QuickLinkItem>) => {
-    setQuickLinks((prev) =>
-      prev.map((link, i) => (i === index ? { ...link, ...patch } : link)),
-    );
+    setQuickLinks((prev) => {
+      const updated = prev.map((link, i) =>
+        i === index ? { ...link, ...patch } : link,
+      );
+      const position = patch.priority ?? 0;
+      return Number.isInteger(position) && position >= 1
+        ? moveLink(updated, index, position)
+        : updated;
+    });
     const nextLink = { ...quickLinks[index], ...patch };
     formik.setFieldValue(
       `quick_links.${index}`,
@@ -676,10 +686,12 @@ export default function Customization() {
   };
 
   const addQuickLink = () => {
-    setQuickLinks((prev) => [
-      ...prev,
-      { label: "", url: "", priority: prev.length + 1, active: true },
-    ]);
+    setQuickLinks((prev) =>
+      renumber([
+        ...prev,
+        { label: "", url: "", priority: prev.length + 1, active: true },
+      ]),
+    );
     formik.setFieldValue(
       "quick_links",
       [...quickLinks, { label: "", url: "" }].map((link) => ({
@@ -691,7 +703,7 @@ export default function Customization() {
   };
 
   const removeQuickLink = (index: number) => {
-    setQuickLinks((prev) => prev.filter((_, i) => i !== index));
+    setQuickLinks((prev) => renumber(prev.filter((_, i) => i !== index)));
     formik.setFieldValue(
       "quick_links",
       quickLinks
@@ -884,8 +896,8 @@ export default function Customization() {
         </div>
 
         {/* Docked beside the form from `lg`; below that it opens in a modal
-          from the Preview button instead of sitting at the bottom of the
-          page. */}
+            from the Preview button instead of sitting at the bottom of the
+            page. */}
         <div className="relative hidden desktop:block">
           <CustomizationLivePreview {...previewProps} />
         </div>
