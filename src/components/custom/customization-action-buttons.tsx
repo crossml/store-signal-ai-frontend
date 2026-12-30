@@ -9,6 +9,11 @@ import {
   IconX,
 } from "@tabler/icons-react";
 
+import {
+  MAX_QUICK_ACTIONS,
+  QUICK_ACTION_NAME_LIMITS,
+  QUICK_ACTION_MESSAGE_LIMITS,
+} from "@/lib/config";
 import { InfoIcon } from "@/components/custom/info-icon";
 import { Button } from "@/components/ui/button";
 import {
@@ -94,7 +99,9 @@ function AddActionButtonForm({
 
     const added = onAdd({ name: trimmedName, message: trimmedMessage });
     if (!added) {
-      setNameError("This quick action already exists.");
+      if (actionButtons.length < MAX_QUICK_ACTIONS) {
+        setNameError("This quick action already exists.");
+      }
       return;
     }
     setNameError("");
@@ -107,6 +114,7 @@ function AddActionButtonForm({
     <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_1fr_auto]">
       <div>
         <Input
+          maxLength={QUICK_ACTION_NAME_LIMITS.max}
           value={name}
           onChange={(event) => {
             setName(event.target.value);
@@ -115,12 +123,16 @@ function AddActionButtonForm({
           placeholder='Name e.g. "Track Order"'
           aria-invalid={Boolean(nameError)}
         />
-        {nameError && (
-          <p className="mt-1 text-xs text-destructive">{nameError}</p>
+        {(nameError || name.length >= QUICK_ACTION_NAME_LIMITS.max) && (
+          <p className="mt-1 text-xs text-destructive">
+            {nameError ||
+              `Name can be up to ${QUICK_ACTION_NAME_LIMITS.max} characters.`}
+          </p>
         )}
       </div>
       <div>
         <Input
+          maxLength={QUICK_ACTION_MESSAGE_LIMITS.max}
           value={message}
           onChange={(event) => {
             setMessage(event.target.value);
@@ -129,8 +141,12 @@ function AddActionButtonForm({
           placeholder='Message e.g. "I want to track my order"'
           aria-invalid={Boolean(messageError)}
         />
-        {messageError && (
-          <p className="mt-1 text-xs text-destructive">{messageError}</p>
+        {(messageError ||
+          message.length >= QUICK_ACTION_MESSAGE_LIMITS.max) && (
+          <p className="mt-1 text-xs text-destructive">
+            {messageError ||
+              `Message can be up to ${QUICK_ACTION_MESSAGE_LIMITS.max} characters.`}
+          </p>
         )}
       </div>
       <Button type="button" variant="outline" size="sm" onClick={handleAdd}>
@@ -234,7 +250,7 @@ export default function CustomizationActionButtons({
                 onChange([...actionButtons, button]);
                 onQuickActionChange?.();
               }
-              return !isDuplicate;
+              return !isDuplicate && actionButtons.length < MAX_QUICK_ACTIONS;
             }}
           />
         </div>

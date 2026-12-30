@@ -138,14 +138,19 @@ export const UpdateWidgetCustomization = createAsyncThunk(
     {
       storeId,
       payload,
-    }: { storeId: number; payload: UpdateWidgetCustomizationPayload },
+      source,
+    }: {
+      storeId: number;
+      payload: UpdateWidgetCustomizationPayload;
+      source?: "widget_customization" | "home_page_builder" | "ai_disclaimer";
+    },
     thunkAPI,
   ) => {
     try {
       const response = await axiosInstance.patch(
         `${ENDPOINTS.widgetCustomization(storeId)}`,
         payload,
-        { useBackend: true },
+        { useBackend: true, params: source ? { source } : undefined },
       );
       const data = response.data.data;
 
@@ -175,10 +180,12 @@ export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
       storeId,
       payload,
       logoFile,
+      source,
     }: {
       storeId: number;
       payload: UpdateWidgetCustomizationPayload;
       logoFile?: File | null;
+      source?: "widget_customization" | "home_page_builder" | "ai_disclaimer";
     },
     thunkAPI,
   ) => {
@@ -261,7 +268,10 @@ export const UpdateWidgetCustomizationWithImage = createAsyncThunk(
       const response = await axiosInstance.patch(
         `${ENDPOINTS.widgetCustomization(storeId)}`,
         formData,
-        { headers: { "Content-Type": "multipart/form-data" } },
+        {
+          headers: { "Content-Type": "multipart/form-data" },
+          params: source ? { source } : undefined,
+        },
       );
       const data = response.data.data;
 

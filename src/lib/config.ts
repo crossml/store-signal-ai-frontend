@@ -1285,7 +1285,7 @@ export const DEFAULT_SECONDARY = "#f3f4f6";
 export const DEFAULT_TERTIARY = "#dfe6e9";
 export const DEFAULT_WELCOME = "What are you shopping for today?";
 export const DEFAULT_GREETING = "Hi there! How can I help you today?";
-export const WELCOME_LIMIT = 500;
+export const WELCOME_LIMIT = { min: 20, max: 500 };
 
 /** What one billed AI call takes from the store's AI balance. */
 export const AI_CALL_COST_LABEL = "$ 0.10";
@@ -1298,6 +1298,9 @@ export const AI_DESCRIPTION_LIMITS = { min: 100, max: 1000 };
 export const AI_TITLE_LIMIT_ERROR = `You've reached the ${AI_TITLE_LIMITS.max} character limit.`;
 export const AI_DESCRIPTION_LIMIT_ERROR = `You've reached the ${AI_DESCRIPTION_LIMITS.max.toLocaleString("en-US")} character limit.`;
 
+// The Max limits for quick actions and quick links in home-page-builder
+export const MAX_QUICK_ACTIONS = 5;
+export const MAX_QUICK_LINKS = 9;
 // Where the merchant finds the rules we add, in their own helpdesk.
 export const RULES_PATHS: Record<string, string> = {
   freshdesk: "Admin > Workflows > Automations",
@@ -1309,3 +1312,6 @@ export const RULE_PURPOSES = {
   updated:
     "tells StoreSignal when a ticket changes: a reply, a note, or a new status, priority or agent.",
 } as const;
+export const QUICK_ACTION_NAME_LIMITS = { min: 3, max: 30 };
+export const QUICK_ACTION_MESSAGE_LIMITS = { min: 10, max: 100 };
+export const QUICK_LINK_NAME_LIMITS = { min: 3, max: 30 };
