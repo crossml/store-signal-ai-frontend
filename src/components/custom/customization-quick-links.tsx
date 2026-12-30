@@ -69,9 +69,9 @@ export default function CustomizationQuickLinks({
           return (
             <div
               key={link.id != null ? `saved-${link.id}` : `new-${index}`}
-              className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_88px_120px_auto] md:items-start"
+              className="grid grid-cols-[minmax(0,1fr)_88px_auto] gap-3 rounded-lg border border-border p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_88px_120px_auto] md:items-start md:rounded-none md:border-0 md:p-0"
             >
-              <div className="flex flex-col gap-1">
+              <div className="col-span-3 flex flex-col gap-1 md:col-span-1">
                 <Label className="text-xs text-muted-foreground">Name</Label>
                 <Input
                   value={link.label}
@@ -87,7 +87,7 @@ export default function CustomizationQuickLinks({
                   <p className="text-xs text-destructive">{nameError}</p>
                 )}
               </div>
-              <div className="flex flex-col gap-1">
+              <div className="col-span-3 flex flex-col gap-1 md:col-span-1">
                 <Label className="text-xs text-muted-foreground">Link</Label>
                 <Input
                   value={link.url}
@@ -141,7 +141,7 @@ export default function CustomizationQuickLinks({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                className="text-destructive hover:text-destructive md:mt-5.5"
+                className="justify-self-end text-destructive hover:text-destructive md:mt-5.5"
                 onClick={() => onRemove(index)}
                 aria-label="Remove link"
               >

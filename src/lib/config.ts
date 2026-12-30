@@ -1297,3 +1297,7 @@ export const AI_DESCRIPTION_LIMITS = { min: 100, max: 1000 };
 /** Shown under an AI disclaimer field when it reaches its maximum length. */
 export const AI_TITLE_LIMIT_ERROR = `You've reached the ${AI_TITLE_LIMITS.max} character limit.`;
 export const AI_DESCRIPTION_LIMIT_ERROR = `You've reached the ${AI_DESCRIPTION_LIMITS.max.toLocaleString("en-US")} character limit.`;
+
+// The Max limits for quick actions and quick links in home-page-builder
+export const MAX_QUICK_ACTIONS = 5;
+export const MAX_QUICK_LINKS = 9;

@@ -1,6 +1,7 @@
 import type { MouseEvent } from "react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import type { QuickLinkItem } from "@/components/custom/customization-types";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -79,4 +80,34 @@ export function goBackOr(
   event?.preventDefault();
   if (canGoBackInApp()) router.back();
   else router.push(fallbackHref);
+}
+
+//Reassigns quick-link priorities sequentially while preserving visual row order.
+export function renumber(links: QuickLinkItem[]): QuickLinkItem[] {
+  const order = [...links].sort((a, b) => a.priority - b.priority);
+
+  return links.map((link) => ({
+    ...link,
+    priority: order.indexOf(link) + 1,
+  }));
+}
+
+//Moves a quick link to the requested priority and shifts the other links accordingly.
+export function moveLink(
+  links: QuickLinkItem[],
+  index: number,
+  position: number,
+): QuickLinkItem[] {
+  const moved = links[index];
+
+  const order = links
+    .filter((link) => link !== moved)
+    .sort((a, b) => a.priority - b.priority);
+
+  order.splice(position - 1, 0, moved);
+
+  return links.map((link) => ({
+    ...link,
+    priority: order.indexOf(link) + 1,
+  }));
 }

@@ -7,6 +7,7 @@ import z from "zod";
 
 import CustomizationAiInfo from "@/components/custom/customization-ai-info";
 import CustomizationLivePreview from "@/components/custom/customization-live-preview";
+import { PreviewModalButton } from "@/components/custom/preview-modal-button";
 import type {
   ActionButton,
   QuickLinkItem,
@@ -121,7 +122,11 @@ export default function AiDisclaimer() {
         };
 
         const result = await dispatch(
-          UpdateWidgetCustomizationWithImage({ storeId, payload }),
+          UpdateWidgetCustomizationWithImage({
+            storeId,
+            payload,
+            source: "ai_disclaimer",
+          }),
         );
 
         if (UpdateWidgetCustomizationWithImage.fulfilled.match(result)) {
@@ -320,44 +325,6 @@ export default function AiDisclaimer() {
           fieldErrors={formik.errors as Record<string, string>}
         />
 
-        <div className="mt-auto flex flex-col gap-4 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <div aria-live="polite">
-            {isDirty ? (
-              <span className="flex items-center gap-2 text-sm text-muted-foreground">
-                <span className="size-2 rounded-full bg-yellow-500" />
-                You have unsaved changes
-              </span>
-            ) : (
-              <span className="text-sm text-muted-foreground">
-                All changes saved
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center justify-end gap-2">
-            {isDirty ? (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={saving}
-                onClick={() => formik.resetForm({ values: savedValues })}
-              >
-                Discard Changes
-              </Button>
-            ) : null}
-
-            <Button
-              type="button"
-              size="lg"
-              onClick={() => formik.handleSubmit()}
-              disabled={saving || !isDirty}
-            >
-              {saving ? <Spinner data-icon="inline-start" /> : null}
-              {saving ? "Saving..." : "Save Changes"}
-            </Button>
-          </div>
-        </div>
-
         <UnsavedChangesDialog
           isDirty={isDirty}
           isSaving={saving}
@@ -365,9 +332,41 @@ export default function AiDisclaimer() {
         />
       </div>
 
-      <div className="desktop:sticky desktop:top-6 desktop:self-start">
+      <div className="hidden desktop:sticky desktop:top-6 desktop:block desktop:self-start">
         <div ref={previewRef} className="[&_button]:pointer-events-none">
           <CustomizationLivePreview {...previewProps} />
+        </div>
+      </div>
+      <PreviewModalButton title="AI disclaimer preview" className="bottom-24">
+        <div className="[&_button]:pointer-events-none">
+          <CustomizationLivePreview {...previewProps} initialAiInfoOpen />
+        </div>
+      </PreviewModalButton>
+
+      <div className="mt-auto desktop:col-span-2 flex flex-col gap-4 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <div aria-live="polite">
+          {isDirty ? (
+            <span className="flex items-center gap-2 text-sm text-muted-foreground">
+              <span className="size-2 rounded-full bg-yellow-500" />
+              You have unsaved changes
+            </span>
+          ) : (
+            <span className="text-sm text-muted-foreground">
+              All changes saved
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center justify-end gap-2">
+          <Button
+            type="button"
+            size="lg"
+            onClick={() => formik.handleSubmit()}
+            disabled={saving || !isDirty}
+          >
+            {saving ? <Spinner data-icon="inline-start" /> : null}
+            {saving ? "Saving..." : "Save Changes"}
+          </Button>
         </div>
       </div>
     </div>
