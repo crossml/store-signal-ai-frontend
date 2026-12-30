@@ -5,6 +5,7 @@ import { MobileTopBar } from "@/components/custom/mobile-nav";
 import { OnboardingDrawer } from "@/components/custom/onboarding-drawer";
 import { PortalTour } from "@/components/custom/portal-tour";
 import { ShopifyOauthReturn } from "@/components/custom/shopify-oauth-return";
+import { WooCommerceReturn } from "@/components/custom/woocommerce-return";
 import {
   StoreDeactivated,
   StoreDeactivatedBanner,
@@ -246,9 +247,10 @@ export default function MainLayout({
       <SidebarInset>
         {/* Phone only: the hamburger that opens the navigation drawer. */}
         <MobileTopBar pathname={pathname} />
-        {/* Reads Shopify's OAuth return params from the query string. */}
+        {/* Read a store connect's return params from the query string. */}
         <Suspense fallback={null}>
           <ShopifyOauthReturn />
+          <WooCommerceReturn />
           <OnboardingDrawer />
         </Suspense>
         {/* The first-visit guided tour, and its replay from the user menu. */}

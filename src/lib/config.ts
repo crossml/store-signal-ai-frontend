@@ -116,6 +116,11 @@ export const ENDPOINTS = {
   createCustomStore: () => "/store/custom/",
   shopifyOauthStart: () => "/store/shopify/oauth/start/",
   shopifyOauthCallback: () => SHOPIFY_OAUTH_CALLBACK_PATH,
+  // WooCommerce connect. Start returns the store's own approval page; the
+  // store sends its key to the backend and the browser back to this app with
+  // woocommerce/success/user_id, whose user_id finish takes as `state`.
+  woocommerceOauthStart: () => "/store/woocommerce/oauth/start/",
+  woocommerceOauthFinish: () => "/store/woocommerce/oauth/finish/",
   // Install from Shopify with no StoreSignal session: public, absolute URLs.
   shopifyInstallStart: () =>
     createAPIUrl("/store/shopify/install/start/", "django"),
@@ -676,7 +681,7 @@ export const WIDGET_SCRIPT_SRC =
   process.env.NEXT_PUBLIC_WIDGET_SCRIPT_URL || "";
 export const WIDGET_API_BASE = createAPIUrl(undefined, "django");
 
-// Product-page questions block (Shopify only). The widget looks for a div
+// Product-page questions block. The widget looks for a div
 // with this id on a product page and fills it with that product's questions.
 export const PRODUCT_FAQ_SNIPPET =
   '<div id="store-signal-pdp-questions"></div>';
@@ -690,6 +695,14 @@ export const PRODUCT_FAQ_EDITOR_INSTALL_STEPS = [
   "Click Open Theme Editor. It opens your product page (Products > Default product).",
   "Under Product information, add a Custom Liquid block and paste the snippet below.",
   "Move the block under Buy buttons and click Save.",
+] as const;
+
+// WooCommerce: one place for every product page; the widget moves the
+// questions under the product's details by itself.
+export const PRODUCT_FAQ_WOOCOMMERCE_INSTALL_STEPS = [
+  "In your WordPress admin, open the footer's Custom HTML block that has your chat snippet (Appearance > Widgets, or Appearance > Editor).",
+  "Paste the snippet below above the chat snippet, and save.",
+  "The questions show under the product's details, on product pages only.",
 ] as const;
 
 export const DEFAULT_API_PAGE_SIZE = 15;
@@ -927,6 +940,11 @@ export const WIDGET_INSTALL_STEPS = {
     "Open layout/theme.liquid.",
     "Paste the snippet at the very end of the file, just before </body>, and save.",
   ],
+  woocommerce: [
+    "In your WordPress admin, open Appearance > Widgets. If your theme has no Widgets, open Appearance > Editor and edit the footer.",
+    "Add a Custom HTML block to the footer and paste the snippet in it.",
+    "Save, then open your store: the chat bubble shows on every page.",
+  ],
   default: [
     "Open the storefront's theme or template editor.",
     "Paste the snippet before </body> on every page, and publish.",
@@ -941,6 +959,10 @@ export const SHOPIFY_CONNECT_STEPS = [
   "Done",
 ] as const;
 
+// What connecting a store takes, shown above the platform picker.
+export const CONNECT_STORE_DESCRIPTION =
+  "Connect your Shopify or WooCommerce store.";
+
 // The platforms a store can be connected from. `icon` is a /public image;
 // `comingSoon` shows in the picker but can't be chosen.
 export const STORE_PLATFORMS = [
@@ -950,6 +972,14 @@ export const STORE_PLATFORMS = [
     icon: "/shopify.svg",
     description:
       "Install the StoreSignal app on your Shopify store. Shopify will ask you to pick a store, then bring you back here.",
+    comingSoon: false,
+  },
+  {
+    value: "woocommerce",
+    label: "WooCommerce",
+    icon: "/woocommerce.svg",
+    description:
+      "Enter your store's website address. Your store will ask you to approve StoreSignal, then bring you back here.",
     comingSoon: false,
   },
   {

@@ -14,6 +14,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { can } from "@/lib/access-rules";
+import { CONNECT_STORE_DESCRIPTION } from "@/lib/config";
 
 /**
  * Shown instead of a page while the account has no store yet. The page's
@@ -30,10 +31,10 @@ export function StoreNotConnected() {
         <EmptyMedia variant="icon">
           <IconPlugConnected />
         </EmptyMedia>
-        <EmptyTitle>Connect Your Shopify Store</EmptyTitle>
+        <EmptyTitle>Connect Your Store</EmptyTitle>
         <EmptyDescription>
-          Install the StoreSignal app on your Shopify store to start. This page
-          fills in once the store is connected.
+          {CONNECT_STORE_DESCRIPTION} This page fills in once the store is
+          connected.
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>

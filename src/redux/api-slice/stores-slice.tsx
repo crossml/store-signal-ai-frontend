@@ -91,6 +91,8 @@ type FetchStoresListArgs = {
   searchvalue?: string;
   page?: number;
   limit?: number;
+  /** Keep the current rows on screen while they load again. */
+  silent?: boolean;
 };
 
 export const FetchStoresList = createAsyncThunk(
@@ -273,7 +275,8 @@ const StoresSlice = createSlice({
         state.GetStoresState.GetStoresIsError =
           action.payload || "Couldn't load stores.";
       })
-      .addCase(FetchStoresList.pending, (state) => {
+      .addCase(FetchStoresList.pending, (state, action) => {
+        if (action.meta.arg.silent) return;
         state.FetchStoresListState.FetchStoresListIsLoading = true;
         state.FetchStoresListState.FetchStoresListIsSuccess = false;
         state.FetchStoresListState.FetchStoresListIsError = null;

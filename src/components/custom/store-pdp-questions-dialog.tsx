@@ -32,6 +32,7 @@ import {
   PRODUCT_FAQ_EDITOR_INSTALL_STEPS,
   PRODUCT_FAQ_INSTALL_STEPS,
   PRODUCT_FAQ_SNIPPET,
+  PRODUCT_FAQ_WOOCOMMERCE_INSTALL_STEPS,
   STORE_PLATFORMS,
 } from "@/lib/config";
 import { useStorePlan } from "@/hooks/use-plan-feature";
@@ -87,7 +88,8 @@ export function StorePdpQuestionsDialog({
 
   // The saved setting may still be the previous store's while this one loads.
   const current = setting?.code === storeCode ? setting : null;
-  const supported = current?.platform === "shopify";
+  const isWooCommerce = current?.platform === "woocommerce";
+  const supported = current?.platform === "shopify" || isWooCommerce;
   const platform = STORE_PLATFORMS.find((p) => p.value === current?.platform);
   const enabled = Boolean(current?.is_product_faq_enabled);
 
@@ -155,8 +157,8 @@ export function StorePdpQuestionsDialog({
               </Typography>
             ) : !supported ? (
               <Typography variant="muted">
-                {current.name} is not a Shopify store. PDP questions work on
-                Shopify stores for now.
+                PDP questions don&apos;t work on {current.name}&apos;s platform
+                yet.
               </Typography>
             ) : (
               <div className="flex flex-col gap-5">
@@ -216,9 +218,11 @@ export function StorePdpQuestionsDialog({
                 <div className="flex flex-col gap-2 rounded-md border border-border bg-muted/50 p-3">
                   <Typography variant="small">How To Install</Typography>
                   <ol className="flex flex-col gap-1.5">
-                    {(themeEditorUrl
-                      ? PRODUCT_FAQ_EDITOR_INSTALL_STEPS
-                      : PRODUCT_FAQ_INSTALL_STEPS
+                    {(isWooCommerce
+                      ? PRODUCT_FAQ_WOOCOMMERCE_INSTALL_STEPS
+                      : themeEditorUrl
+                        ? PRODUCT_FAQ_EDITOR_INSTALL_STEPS
+                        : PRODUCT_FAQ_INSTALL_STEPS
                     ).map((step, index) => (
                       <li key={step} className="flex items-start gap-2">
                         <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground">

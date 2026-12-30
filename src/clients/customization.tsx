@@ -33,6 +33,7 @@ import CustomizationTheme from "@/components/custom/customization-theme";
 import CustomizationActionButtons from "@/components/custom/customization-action-buttons";
 import CustomizationBranding from "@/components/custom/customization-branding";
 import CustomizationChatSuggestions from "@/components/custom/customization-chat-suggestions";
+import CustomizationVisitorTracking from "@/components/custom/customization-visitor-tracking";
 import CustomizationQuickLinks from "@/components/custom/customization-quick-links";
 import CustomizationLauncher, {
   DEFAULT_LAUNCHER_DISPLAY,
@@ -166,6 +167,7 @@ export default function Customization() {
   const store = stores.find((item) => item.code === storeCode);
   const storeId = store ? Number(store.id) : null;
   const storeLabel = store?.name ?? "Selected store";
+  const isWooCommerce = store?.platform === "woocommerce";
 
   const [savingAll, setSavingAll] = useState(false);
   const [personaDirty, setPersonaDirty] = useState(false);
@@ -215,6 +217,7 @@ export default function Customization() {
   const [aiDisclaimer, setAiDisclaimer] = useState<AiDisclaimer | null>(null);
   const [chatSuggestionsEnabled, setChatSuggestionsEnabled] = useState(true);
   const [hesitationEnabled, setHesitationEnabled] = useState(true);
+  const [trackingEnabled, setTrackingEnabled] = useState(false);
   const [hasQuickActionError, setHasQuickActionError] = useState(false);
   const [hasQuickActionChanges, setHasQuickActionChanges] = useState(false);
 
@@ -275,6 +278,7 @@ export default function Customization() {
         quick_links: quickLinksPayload,
         is_chat_suggestions_enabled: chatSuggestionsEnabled,
         is_hesitation_help_enabled: hesitationEnabled,
+        ...(isWooCommerce && { is_visitor_tracking_enabled: trackingEnabled }),
         launcher_position: launcherPosition,
         launcher_display: launcherDisplay,
         launcher_mobile_display: launcherMobileDisplay,
@@ -365,6 +369,7 @@ export default function Customization() {
     quickLinks,
     chatSuggestionsEnabled,
     hesitationEnabled,
+    trackingEnabled,
   });
   // `populate` clears it; it is taken again once the loaded values render.
   const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
@@ -423,6 +428,7 @@ export default function Customization() {
       setAiDisclaimer(null);
       setChatSuggestionsEnabled(true);
       setHesitationEnabled(true);
+      setTrackingEnabled(false);
       formik.setValues({
         welcome_message: DEFAULT_WELCOME,
         greeting_message: DEFAULT_GREETING,
@@ -474,6 +480,7 @@ export default function Customization() {
     );
     setChatSuggestionsEnabled(data.is_chat_suggestions_enabled ?? true);
     setHesitationEnabled(data.is_hesitation_help_enabled ?? true);
+    setTrackingEnabled(data.is_visitor_tracking_enabled ?? false);
     formik.setValues({
       welcome_message: nextWelcome,
       greeting_message: nextGreeting,
@@ -877,6 +884,13 @@ export default function Customization() {
               onHesitationChange={setHesitationEnabled}
               primaryColor={themeColor}
             />
+            {isWooCommerce && (
+              <CustomizationVisitorTracking
+                enabled={trackingEnabled}
+                onChange={setTrackingEnabled}
+                storeUrl={store?.url}
+              />
+            )}
           </section>
 
           {/* CONVERSATION */}

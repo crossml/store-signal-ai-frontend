@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useSession } from "next-auth/react";
 import type { OnChangeFn, PaginationState } from "@tanstack/react-table";
 import { toast } from "sonner";
@@ -35,6 +35,8 @@ import { getStoreColumns } from "@/components/custom/stores-columns";
 import { goToShopify } from "@/components/custom/shopify-oauth-return";
 import { StoreTakenDialog } from "@/components/custom/store-taken-dialog";
 import { can } from "@/lib/access-rules";
+import { CONNECT_STORE_DESCRIPTION } from "@/lib/config";
+import { useOnReturn } from "@/hooks/use-on-return";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import {
   FetchStoresList,
@@ -92,6 +94,8 @@ export default function SettingsStore() {
   const [connectOpen, setConnectOpen] = useState(false);
   const [discardDialogOpen, setDiscardDialogOpen] = useState(false);
   const connectRef = useRef<HTMLDivElement>(null);
+  // Set just before the connect itself sends the browser to the store.
+  const redirectingRef = useRef(false);
   const [ipsTarget, setIpsTarget] = useState<StoreListItem | null>(null);
   const [scriptTarget, setScriptTarget] = useState<StoreListItem | null>(null);
   const [pdpTarget, setPdpTarget] = useState<StoreListItem | null>(null);
@@ -113,6 +117,12 @@ export default function SettingsStore() {
   useEffect(() => {
     if (!connectOpen) return;
     const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      // The connect is leaving on purpose. Only this once: the Back button can
+      // restore this page as it was.
+      if (redirectingRef.current) {
+        redirectingRef.current = false;
+        return;
+      }
       if (!hasEnteredData(connectRef.current)) return;
       event.preventDefault();
       event.returnValue = true;
@@ -160,6 +170,10 @@ export default function SettingsStore() {
     });
   };
 
+  const refreshTable = useCallback(() => {
+    dispatch(FetchStoresList({ ...request, silent: true }));
+  }, [dispatch, request]);
+
   // Deactivate or activate a store, then show it in both lists. A Shopify
   // store goes through Shopify both ways: it comes back through Shopify's
   // approval, and it is deactivated by uninstalling the app on Shopify (in
@@ -189,18 +203,17 @@ export default function SettingsStore() {
     refreshStores();
   };
 
-  // Both store lists again: the switcher's and this table.
+  // Both store lists again: the switcher's and this table. Quietly: the
+  // layout replaces the whole page with a loader while GetStores loads.
   const refreshStores = () => {
-    dispatch(GetStores({}));
-    dispatch(FetchStoresList(request));
+    dispatch(GetStores({ silent: true }));
+    refreshTable();
   };
 
   // Back from another tab (Shopify, after an uninstall): the uninstall
-  // deactivates the store, so show its new state without a reload.
-  useEffect(() => {
-    window.addEventListener("focus", refreshStores);
-    return () => window.removeEventListener("focus", refreshStores);
-  }, [request]); // eslint-disable-line react-hooks/exhaustive-deps
+  // deactivates the store, so show its new state without a reload. The
+  // layout does the same for the switcher's list.
+  useOnReturn(refreshTable);
 
   const columns = useMemo(
     () =>
@@ -265,12 +278,15 @@ export default function SettingsStore() {
           <DialogHeader>
             <DialogTitle>Connect A Store</DialogTitle>
             <DialogDescription>
-              Install the StoreSignal app on your Shopify store.
+              {CONNECT_STORE_DESCRIPTION}
               {/* Custom store: , or add any other store by its website address. */}
             </DialogDescription>
           </DialogHeader>
           <StoreSetupForm
             redirectToSetting
+            onRedirect={() => {
+              redirectingRef.current = true;
+            }}
             onCustomStoreAdded={() => {
               setConnectOpen(false);
               dispatch(FetchStoresList(request));
