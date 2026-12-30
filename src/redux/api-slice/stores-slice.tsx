@@ -215,6 +215,74 @@ export const SetStoreActive = createAsyncThunk<
   }
 });
 
+export type StoreDetails = {
+  code: string;
+  name: string;
+  url: string;
+  platform: string;
+  currency: string;
+  country: number | null;
+  time_zone: string;
+  country_options: { id: number; name: string; time_zones: string[] }[];
+  default_language: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export const FetchStoreDetails = createAsyncThunk(
+  "FetchStoreDetails",
+  async (storeCode: string, thunkAPI) => {
+    try {
+      const response = await axiosInstance.get(
+        `${ENDPOINTS.storeDetails()}?store_code=${storeCode}`,
+        { useBackend: true },
+      );
+      return response.data.data as StoreDetails;
+    } catch (error) {
+      const message = bestErrorMessage(
+        errorEnvelope(error),
+        "Please try again later.",
+      );
+      toast.error("Couldn't load the store.", { description: message });
+      return thunkAPI.rejectWithValue(message);
+    }
+  },
+);
+
+export const UpdateStoreDetails = createAsyncThunk(
+  "UpdateStoreDetails",
+  async (
+    {
+      code,
+      ...changes
+    }: {
+      code: string;
+      default_language?: string;
+      country?: number | null;
+      time_zone?: string;
+    },
+    thunkAPI,
+  ) => {
+    try {
+      const response = await axiosInstance.patch(
+        `${ENDPOINTS.storeDetails()}?store_code=${code}`,
+        changes,
+        { useBackend: true },
+      );
+      toast.success(response.data?.message);
+      return response.data.data as StoreDetails;
+    } catch (error) {
+      const message = bestErrorMessage(
+        errorEnvelope(error),
+        "Try again in a moment.",
+      );
+      toast.error("Couldn't save the store.", { description: message });
+      return thunkAPI.rejectWithValue(message);
+    }
+  },
+);
+
 const StoresSlice = createSlice({
   name: "Stores",
   initialState: {
@@ -241,6 +309,11 @@ const StoresSlice = createSlice({
     // Store codes with a widget check in flight.
     WidgetLiveChecking: {} as Record<string, boolean>,
     SetStoreActiveIsLoading: false,
+    StoreDetailsState: {
+      isLoading: false,
+      isSaving: false,
+      data: null as StoreDetails | null,
+    },
     // Single source of truth for the currently selected store code.
     // Kept empty on the server so SSR and the first client render match;
     // it is hydrated from localStorage after mount (see NavMain).
@@ -326,6 +399,32 @@ const StoresSlice = createSlice({
       })
       .addCase(SetStoreActive.rejected, (state) => {
         state.SetStoreActiveIsLoading = false;
+      })
+      .addCase(FetchStoreDetails.pending, (state) => {
+        state.StoreDetailsState.isLoading = true;
+        state.StoreDetailsState.data = null;
+      })
+      .addCase(FetchStoreDetails.fulfilled, (state, action) => {
+        state.StoreDetailsState.isLoading = false;
+        state.StoreDetailsState.data = action.payload;
+      })
+      .addCase(FetchStoreDetails.rejected, (state) => {
+        state.StoreDetailsState.isLoading = false;
+      })
+      .addCase(UpdateStoreDetails.pending, (state) => {
+        state.StoreDetailsState.isSaving = true;
+      })
+      .addCase(UpdateStoreDetails.fulfilled, (state, action) => {
+        state.StoreDetailsState.isSaving = false;
+        state.StoreDetailsState.data = action.payload;
+        // Keep the switcher's copy of the currency up to date.
+        const store = state.GetStoresState.GetStoresListData.find(
+          (s) => s.code === action.payload.code,
+        );
+        if (store) store.currency = action.payload.currency;
+      })
+      .addCase(UpdateStoreDetails.rejected, (state) => {
+        state.StoreDetailsState.isSaving = false;
       });
   },
 });

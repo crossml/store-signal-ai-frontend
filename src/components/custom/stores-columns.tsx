@@ -25,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { StoreListItem } from "@/redux/api-slice/stores-slice";
+import Link from "next/link";
 
 export type StoreRowActions = {
   /** Code of the store the dashboard is currently working on. */
@@ -55,9 +56,12 @@ export function getStoreColumns({
       header: "Store",
       cell: ({ row }) => (
         <div className="flex items-center gap-2">
-          <span className="font-medium text-foreground">
+          <Link
+            href={`/settings/store/${row.original.code}`}
+            className="font-medium text-foreground underline-offset-4 hover:underline"
+          >
             {row.original.name}
-          </span>
+          </Link>
           {row.original.code === selectedStore && <Badge>Selected</Badge>}
         </div>
       ),
