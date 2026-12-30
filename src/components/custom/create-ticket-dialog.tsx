@@ -56,7 +56,7 @@ import {
 } from "@/lib/ticket-options";
 import { SearchCustomers } from "@/redux/api-slice/customer-slice";
 import {
-  FetchUnlinkedCustomerOrders,
+  FetchCustomerTicketOrders,
   SyncCustomerOrders,
 } from "@/redux/api-slice/order-slice";
 import {
@@ -408,8 +408,8 @@ export function CreateTicketDialog({
     useAppSelector(
       (state) => state.GetSupportTicketsReducer.FetchSupportTicketTagsState,
     );
-  const unlinkedOrders = useAppSelector(
-    (state) => state.GetOrderReducer.FetchUnlinkedCustomerOrdersState,
+  const ticketOrders = useAppSelector(
+    (state) => state.GetOrderReducer.FetchCustomerTicketOrdersState,
   );
   const { SyncCustomerOrdersIsLoading } = useAppSelector(
     (state) => state.GetOrderReducer.SyncCustomerOrdersState,
@@ -544,7 +544,7 @@ export function CreateTicketDialog({
       await dispatch(SyncCustomerOrders({ storeCode, customerId }));
       if (cancelled) return;
       dispatch(
-        FetchUnlinkedCustomerOrders({
+        FetchCustomerTicketOrders({
           storeCode,
           customerId,
         }),
@@ -607,13 +607,13 @@ export function CreateTicketDialog({
   ].map((name) => ({ value: name, label: name }));
 
   const orders =
-    unlinkedOrders.storeCode === storeCode &&
-    unlinkedOrders.customerId === customerId
-      ? unlinkedOrders.data
+    ticketOrders.storeCode === storeCode &&
+    ticketOrders.customerId === customerId
+      ? ticketOrders.data
       : [];
   // One spinner for the pair: the agent asked for "this shopper's orders",
   // not for two separate requests.
-  const ordersLoading = SyncCustomerOrdersIsLoading || unlinkedOrders.loading;
+  const ordersLoading = SyncCustomerOrdersIsLoading || ticketOrders.loading;
   const busy = CreateSupportTicketIsLoading || formik.isSubmitting;
   const helpdeskOnlyChosen = Boolean(helpdeskOnly);
   const canSubmit =

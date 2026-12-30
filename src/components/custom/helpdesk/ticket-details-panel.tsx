@@ -80,7 +80,7 @@ import type {
   SupportTicketTagData,
 } from "@/redux/api-slice/support-ticket-slice";
 import { SUPPORT_TICKET_CHANGE_TYPES } from "@/redux/api-slice/support-ticket-slice";
-import { FetchUnlinkedCustomerOrders } from "@/redux/api-slice/order-slice";
+import { FetchCustomerTicketOrders } from "@/redux/api-slice/order-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import type { StaffMember } from "@/redux/api-slice/tenancy-slice";
 import type {
@@ -635,7 +635,7 @@ function OrderCard({
 }
 
 /**
- * Pick one of the customer's unlinked orders, searched by order number.
+ * Pick one of the customer's available orders, searched by order number.
  */
 function OrderPicker({
   customerId,
@@ -657,13 +657,13 @@ function OrderPicker({
   const storeCode = useAppSelector(
     (state) => state.GetStoresReducer.selectedStore,
   );
-  const unlinkedOrders = useAppSelector(
-    (state) => state.GetOrderReducer.FetchUnlinkedCustomerOrdersState,
+  const ticketOrders = useAppSelector(
+    (state) => state.GetOrderReducer.FetchCustomerTicketOrdersState,
   );
   const available =
-    unlinkedOrders.storeCode === storeCode &&
-    unlinkedOrders.customerId === customerId
-      ? unlinkedOrders.data
+    ticketOrders.storeCode === storeCode &&
+    ticketOrders.customerId === customerId
+      ? ticketOrders.data
       : [];
   const wanted = search.trim().replace(/^#/, "").toLowerCase();
   const shown = wanted
@@ -684,7 +684,7 @@ function OrderPicker({
       onOpenChange={(next) => {
         setOpen(next);
         if (next && storeCode) {
-          dispatch(FetchUnlinkedCustomerOrders({ storeCode, customerId }));
+          dispatch(FetchCustomerTicketOrders({ storeCode, customerId }));
         }
         if (!next) setSearch("");
       }}
@@ -705,11 +705,11 @@ function OrderPicker({
           />
         </div>
         <div className="max-h-72 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1 pb-1">
-          {loading || unlinkedOrders.loading ? (
+          {loading || ticketOrders.loading ? (
             <LoadingState label="Loading orders…" className="py-6" />
           ) : shown.length === 0 ? (
             <p className="px-2 py-4 text-center text-sm text-muted-foreground">
-              {wanted ? "No orders found." : "No unlinked orders available."}
+              {wanted ? "No orders found." : "No available orders."}
             </p>
           ) : (
             shown.map((order) => {
