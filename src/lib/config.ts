@@ -1289,3 +1289,23 @@ export const WELCOME_LIMIT = 500;
 
 /** What one billed AI call takes from the store's AI balance. */
 export const AI_CALL_COST_LABEL = "$ 0.10";
+
+/** AI disclaimer length limits. The description counts visible text only, not HTML tags. */
+export const AI_TITLE_LIMITS = { min: 10, max: 80 };
+export const AI_DESCRIPTION_LIMITS = { min: 100, max: 1000 };
+
+/** Shown under an AI disclaimer field when it reaches its maximum length. */
+export const AI_TITLE_LIMIT_ERROR = `You've reached the ${AI_TITLE_LIMITS.max} character limit.`;
+export const AI_DESCRIPTION_LIMIT_ERROR = `You've reached the ${AI_DESCRIPTION_LIMITS.max.toLocaleString("en-US")} character limit.`;
+
+// Where the merchant finds the rules we add, in their own helpdesk.
+export const RULES_PATHS: Record<string, string> = {
+  freshdesk: "Admin > Workflows > Automations",
+};
+
+// What each of the two rules tells us.
+export const RULE_PURPOSES = {
+  created: "tells StoreSignal when a new ticket is created.",
+  updated:
+    "tells StoreSignal when a ticket changes: a reply, a note, or a new status, priority or agent.",
+} as const;
