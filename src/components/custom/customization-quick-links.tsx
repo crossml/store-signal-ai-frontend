@@ -3,6 +3,7 @@
 import { IconLink, IconTrash } from "@tabler/icons-react";
 import { FieldError } from "@/components/custom/field-error";
 
+import { QUICK_LINK_NAME_LIMITS } from "@/lib/config";
 import { InfoIcon } from "@/components/custom/info-icon";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -75,6 +76,7 @@ export default function CustomizationQuickLinks({
                 <Label className="text-xs text-muted-foreground">Name</Label>
                 <Input
                   value={link.label}
+                  maxLength={QUICK_LINK_NAME_LIMITS.max}
                   onChange={(event) => {
                     const val = event.target.value;
                     if (val === "" || /^[a-zA-Z\s\-']+$/.test(val))
@@ -83,8 +85,12 @@ export default function CustomizationQuickLinks({
                   placeholder="e.g. Brands"
                   aria-invalid={Boolean(nameError)}
                 />
-                {nameError && (
-                  <p className="text-xs text-destructive">{nameError}</p>
+                {(nameError ||
+                  link.label.length >= QUICK_LINK_NAME_LIMITS.max) && (
+                  <p className="text-xs text-destructive">
+                    {nameError ||
+                      `Name can be up to ${QUICK_LINK_NAME_LIMITS.max} characters.`}
+                  </p>
                 )}
               </div>
               <div className="col-span-3 flex flex-col gap-1 md:col-span-1">

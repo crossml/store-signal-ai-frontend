@@ -42,6 +42,9 @@ import {
   WELCOME_LIMIT,
   MAX_QUICK_ACTIONS,
   MAX_QUICK_LINKS,
+  QUICK_ACTION_NAME_LIMITS,
+  QUICK_ACTION_MESSAGE_LIMITS,
+  QUICK_LINK_NAME_LIMITS,
 } from "@/lib/config";
 
 type PreviewProps = {
@@ -268,6 +271,15 @@ export default function HomePageBuilder() {
 
   const hasLinkErrors = linkErrors.some((row) => Object.keys(row).length > 0);
 
+  const welcomeLength = welcomeMessage.trim().length;
+  const welcomeError = !enabled
+    ? ""
+    : welcomeLength < WELCOME_LIMIT.min
+      ? `Header must be at least ${WELCOME_LIMIT.min} characters.`
+      : welcomeLength > WELCOME_LIMIT.max
+        ? `Header can be at most ${WELCOME_LIMIT.max} characters.`
+        : "";
+
   const dirty =
     enabled !== savedEnabled ||
     quickActionsEnabled !== savedQuickActionsEnabled ||
@@ -361,13 +373,21 @@ export default function HomePageBuilder() {
     button: ActionButton,
   ): Partial<ActionButton> => {
     const errors: Partial<ActionButton> = {};
-    if (!button.name.trim()) {
+    const name = button.name.trim();
+    const message = button.message.trim();
+
+    if (!name) {
       errors.name = "Name is required.";
     } else if (!/^[a-zA-Z\s\-'&]+$/.test(button.name)) {
       errors.name = "Use letters, spaces, hyphens, apostrophes or &.";
+    } else if (name.length < QUICK_ACTION_NAME_LIMITS.min) {
+      errors.name = `Name must be at least ${QUICK_ACTION_NAME_LIMITS.min} characters.`;
     }
-    if (!button.message.trim()) {
+
+    if (!message) {
       errors.message = "Message is required.";
+    } else if (message.length < QUICK_ACTION_MESSAGE_LIMITS.min) {
+      errors.message = `Message must be at least ${QUICK_ACTION_MESSAGE_LIMITS.min} characters.`;
     }
     return errors;
   };
@@ -375,7 +395,14 @@ export default function HomePageBuilder() {
   const validateLinks = () => {
     const errors = quickLinks.map((link) => {
       const row: Record<string, string> = {};
-      if (!link.label.trim()) row.name = "Name is required.";
+      const name = link.label.trim();
+      if (!name) {
+        row.name = "Name is required.";
+      } else if (name.length < QUICK_LINK_NAME_LIMITS.min) {
+        row.name = `Name must be at least ${QUICK_LINK_NAME_LIMITS.min} characters.`;
+      } else if (name.length > QUICK_LINK_NAME_LIMITS.max) {
+        row.name = `Name can be at most ${QUICK_LINK_NAME_LIMITS.max} characters.`;
+      }
       if (!link.url.trim()) {
         row.url = "Link is required.";
       } else {
@@ -414,7 +441,7 @@ export default function HomePageBuilder() {
   const saveChanges = async () => {
     if (storeId == null || !dirty || saving) return;
 
-    if (pendingActionError || validateLinks()) {
+    if (validateLinks() || pendingActionError || welcomeError) {
       toast.error("Please resolve the editor errors before saving.");
       return;
     }
@@ -621,12 +648,23 @@ export default function HomePageBuilder() {
                         setWelcomeMessage(event.target.value)
                       }
                       placeholder={DEFAULT_WELCOME}
-                      maxLength={WELCOME_LIMIT}
+                      maxLength={WELCOME_LIMIT.max}
+                      aria-invalid={Boolean(welcomeError)}
                       disabled={saving}
                     />
-                    <Typography variant="muted" className="mt-2 text-xs">
-                      {welcomeMessage.length}/{WELCOME_LIMIT} characters
-                    </Typography>
+                    <div className="mt-2 flex items-start justify-between gap-3">
+                      {welcomeError && (
+                        <p className="text-xs text-destructive">
+                          {welcomeError}
+                        </p>
+                      )}
+                      <Typography
+                        variant="muted"
+                        className="ml-auto shrink-0 text-xs"
+                      >
+                        {welcomeMessage.length}/{WELCOME_LIMIT.max} characters
+                      </Typography>
+                    </div>
                   </>
                 </BlockRow>
 

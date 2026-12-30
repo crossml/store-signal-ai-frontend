@@ -1285,7 +1285,7 @@ export const DEFAULT_SECONDARY = "#f3f4f6";
 export const DEFAULT_TERTIARY = "#dfe6e9";
 export const DEFAULT_WELCOME = "What are you shopping for today?";
 export const DEFAULT_GREETING = "Hi there! How can I help you today?";
-export const WELCOME_LIMIT = 500;
+export const WELCOME_LIMIT = { min: 20, max: 500 };
 
 /** What one billed AI call takes from the store's AI balance. */
 export const AI_CALL_COST_LABEL = "$ 0.10";
@@ -1301,3 +1301,7 @@ export const AI_DESCRIPTION_LIMIT_ERROR = `You've reached the ${AI_DESCRIPTION_L
 // The Max limits for quick actions and quick links in home-page-builder
 export const MAX_QUICK_ACTIONS = 5;
 export const MAX_QUICK_LINKS = 9;
+
+export const QUICK_ACTION_NAME_LIMITS = { min: 3, max: 30 };
+export const QUICK_ACTION_MESSAGE_LIMITS = { min: 10, max: 100 };
+export const QUICK_LINK_NAME_LIMITS = { min: 3, max: 30 };
