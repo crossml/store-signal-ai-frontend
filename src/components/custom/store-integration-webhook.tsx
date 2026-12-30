@@ -18,6 +18,7 @@ import {
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { RULE_PURPOSES, RULES_PATHS } from "@/lib/config";
 import { InfoIcon } from "@/components/custom/info-icon";
 import { LoadingState } from "@/components/custom/loading-state";
 import { Badge } from "@/components/ui/badge";
@@ -433,14 +434,36 @@ export function LiveUpdatesCard({
     </p>
   );
 
+  const rulesPath = RULES_PATHS[integrationSlug(integration)];
+  const ruleList = rules && (
+    <div className="flex flex-col gap-2 text-sm">
+      <ul className="flex flex-col gap-2">
+        {(["created", "updated"] as const).map((event) => (
+          <li key={event}>
+            <span className="font-medium">{rules.names[event]}</span>
+            <span className="text-muted-foreground">
+              : {RULE_PURPOSES[event]}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-muted-foreground">
+        {rulesPath
+          ? `You can find them in ${name} under ${rulesPath}. `
+          : `You can find them in ${name}'s automation rules. `}
+        Your other rules won&apos;t change.
+      </p>
+    </div>
+  );
+
   const choice = (
     <div className="flex flex-col items-start gap-4 text-sm">
       <p className="text-muted-foreground">
         {working
-          ? `We'll update the 2 rules you added, not add them twice.`
-          : `To send us tickets and replies as they happen, ${name} needs 2 automation rules.`}{" "}
-        Your other rules won&apos;t change.
+          ? `We'll update these 2 rules in ${name}, not add them twice:`
+          : `To send us tickets and replies as they happen, we'll add these 2 automation rules to ${name}:`}
       </p>
+      {ruleList}
       <label className="flex items-center gap-2 font-medium">
         <Checkbox
           checked={agreed}
@@ -470,6 +493,7 @@ export function LiveUpdatesCard({
           one off here when it reaches us, usually within a minute.
         </p>
       </div>
+      {ruleList}
       <ol className="flex flex-col gap-3">
         <TestStep
           number={1}
@@ -549,6 +573,7 @@ export function LiveUpdatesCard({
           <p className="text-muted-foreground">
             Our rules in {name} are off or missing, so updates may arrive late.
           </p>
+          {ruleList}
           {failure}
           <Button type="button" disabled={saving} onClick={addRules}>
             {saving && <Spinner data-icon="inline-start" />}
@@ -558,7 +583,14 @@ export function LiveUpdatesCard({
       );
     }
     if (working && !choosing) {
-      return added ? null : (
+      return added ? (
+        <div className="flex flex-col gap-2 text-sm">
+          <p className="text-muted-foreground">
+            We added these 2 automation rules to {name}:
+          </p>
+          {ruleList}
+        </div>
+      ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
           You added the rules in {name} yourself.
           <Button
