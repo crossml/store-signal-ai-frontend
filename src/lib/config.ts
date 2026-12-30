@@ -377,7 +377,7 @@ export const ENDPOINTS = {
   fetchCustomerOrders: (customerId: number) =>
     createAPIUrl(`/chat/customers/${customerId}/orders/`, "django"),
   fetchUnlinkedCustomerOrders: (customerId: number) =>
-    createAPIUrl(`/chat/customers/${customerId}/orders/unlinked/`, "django"),
+    createAPIUrl(`/chat/customers/${customerId}/orders/ticket/`, "django"),
   // GET, not POST: refreshing a customer's history from Shopify or Magento
   // and handing it back. The single sync route — the thread-scoped and
   // ticket-scoped ones it replaced both went through the customer anyway.
