@@ -37,7 +37,12 @@ import {
   type WidgetCustomizationDataResponse,
 } from "@/redux/api-slice/customization-slice";
 
-import { DEFAULT_WELCOME, WELCOME_LIMIT, MAX_QUICK_ACTIONS, MAX_QUICK_LINKS } from "@/lib/config";
+import {
+  DEFAULT_WELCOME,
+  WELCOME_LIMIT,
+  MAX_QUICK_ACTIONS,
+  MAX_QUICK_LINKS,
+} from "@/lib/config";
 
 type PreviewProps = {
   storeName: string;
@@ -655,7 +660,8 @@ export default function HomePageBuilder() {
                     validateActionButton={validateActionButton}
                     onPendingErrorChange={setPendingActionError}
                   />
-                  {showActionLimit && actionButtons.length >= MAX_QUICK_ACTIONS && (
+                  {showActionLimit &&
+                    actionButtons.length >= MAX_QUICK_ACTIONS && (
                       <p className="mt-2 text-xs text-destructive">
                         You can add up to {MAX_QUICK_ACTIONS} quick actions.
                       </p>

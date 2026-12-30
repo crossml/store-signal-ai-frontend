@@ -304,7 +304,11 @@ export default function Customization() {
           );
         } else {
           result = await dispatch(
-            UpdateWidgetCustomization({ storeId, payload,source: "widget_customization",}),
+            UpdateWidgetCustomization({
+              storeId,
+              payload,
+              source: "widget_customization",
+            }),
           );
         }
 
@@ -682,10 +686,12 @@ export default function Customization() {
   };
 
   const addQuickLink = () => {
-    setQuickLinks((prev) =>renumber([
+    setQuickLinks((prev) =>
+      renumber([
         ...prev,
         { label: "", url: "", priority: prev.length + 1, active: true },
-      ]),);
+      ]),
+    );
     formik.setFieldValue(
       "quick_links",
       [...quickLinks, { label: "", url: "" }].map((link) => ({
