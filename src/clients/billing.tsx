@@ -30,12 +30,14 @@ import {
   fetchBillingOverview,
   fetchBillingPlans,
   fetchTopUpPacks,
+  requestPlanContact,
   verifyBillingPayment,
   type BillingPlan,
   type CancelReason,
   type CheckoutRequest,
   type CheckoutResult,
 } from "@/redux/api-slice/billing-slice";
+import ContactSuccessDialog from "@/components/custom/billing/contact-success-dialog";
 import { GetStores } from "@/redux/api-slice/stores-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 
@@ -108,7 +110,9 @@ export default function Billing({
     FetchBillingPlansState,
     FetchTopUpPacksState,
     FetchBillingOverviewState,
+    RequestPlanContactState,
   } = useAppSelector((state) => state.GetBillingReducer);
+  const contacting = RequestPlanContactState.RequestPlanContactIsLoading;
   const plans = FetchBillingPlansState.FetchBillingPlansData;
   const packs = FetchTopUpPacksState.FetchTopUpPacksData;
   const overview = FetchBillingOverviewState.FetchBillingOverviewData;
@@ -117,10 +121,14 @@ export default function Billing({
   const [pickedCycle, setCycle] = useState<Cycle | null>(null);
   const [packsOpen, setPacksOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [contactMessage, setContactMessage] = useState<string | null>(null);
   // Which payment is waiting, e.g. "top_up-3", so only its button spins.
   const [busy, setBusy] = useState<string | null>(null);
   // Set before the first await: a fast double click can't start two payments.
   const paying = useRef(false);
+  // Contact requests already sent this visit ("planId-cycle"): a repeat click
+  // shows the toast instead of the success modal.
+  const contacted = useRef(new Set<string>());
 
   // Plan and credits belong to the picked store; reloaded when it changes.
   const storeCode = useAppSelector(
@@ -359,6 +367,29 @@ export default function Billing({
       { purpose: `${planCycle}_plan`, plan: plan.id },
       `${planCycle}_plan-${plan.id}`,
     );
+  /**
+   * "Contact Us" on a custom-priced plan: the backend saves the request and
+   * emails the StoreSignal team. The first success opens the modal; a repeat
+   * shows a toast.
+   */
+  const handleContact = async (plan: BillingPlan, targetCycle: Cycle) => {
+    const key = `${plan.id}-${targetCycle}`;
+    try {
+      const message = await dispatch(
+        requestPlanContact({ plan: plan.id, billing_cycle: targetCycle }),
+      ).unwrap();
+      if (contacted.current.has(key)) {
+        toast.success(message);
+      } else {
+        contacted.current.add(key);
+        setContactMessage(message);
+      }
+    } catch (error) {
+      toast.error("Couldn't send your request.", {
+        description: typeof error === "string" ? error : undefined,
+      });
+    }
+  };
 
   /**
    * Keep the current plan instead of the scheduled change: buy it again to
@@ -459,6 +490,12 @@ export default function Billing({
         disabled={!enabled || busy !== null}
         busy={busy}
         onChoose={(plan) => choosePlan(plan, cycle)}
+        onContact={handleContact}
+        contacting={contacting}
+      />
+      <ContactSuccessDialog
+        message={contactMessage}
+        onClose={() => setContactMessage(null)}
       />
 
       <BuyCreditsDialog

@@ -201,6 +201,7 @@ export const ENDPOINTS = {
     `/billing/payments/${paymentId}/retry/`,
   fetchPaymentInvoice: (paymentId: number) =>
     `/billing/payments/${paymentId}/invoice/`,
+  requestPlanContact: () => "/billing/payments/plan-contact/",
 
   // Geography (Django Cities Light). Countries is intentionally limited to
   // India by the backend; states and cities are dependent lists.

@@ -533,6 +533,28 @@ export const cancelAutoRenew = createAsyncThunk(
   },
 );
 
+/** Asks the StoreSignal team to get in touch about a custom-priced plan. */
+export const requestPlanContact = createAsyncThunk(
+  "billing/requestPlanContact",
+  async (
+    body: { plan: number; billing_cycle: "monthly" | "yearly" },
+    thunkAPI,
+  ) => {
+    try {
+      const response = await axiosInstance.post(
+        ENDPOINTS.requestPlanContact(),
+        body,
+        { params: storeParams(thunkAPI.getState) },
+      );
+      return response.data.message as string;
+    } catch (error) {
+      return thunkAPI.rejectWithValue(
+        errorMessage(error, "Could not send your request."),
+      );
+    }
+  },
+);
+
 const BillingSlice = createSlice({
   name: "Billing",
   initialState: {
@@ -547,6 +569,9 @@ const BillingSlice = createSlice({
     FetchBillingOverviewState: {
       FetchBillingOverviewIsLoading: false,
       FetchBillingOverviewData: null as BillingOverview | null,
+    },
+    RequestPlanContactState: {
+      RequestPlanContactIsLoading: false,
     },
   },
   reducers: {},
@@ -585,6 +610,16 @@ const BillingSlice = createSlice({
       })
       .addCase(fetchBillingOverview.rejected, (state) => {
         state.FetchBillingOverviewState.FetchBillingOverviewIsLoading = false;
+      })
+      // Contact us
+      .addCase(requestPlanContact.pending, (state) => {
+        state.RequestPlanContactState.RequestPlanContactIsLoading = true;
+      })
+      .addCase(requestPlanContact.fulfilled, (state) => {
+        state.RequestPlanContactState.RequestPlanContactIsLoading = false;
+      })
+      .addCase(requestPlanContact.rejected, (state) => {
+        state.RequestPlanContactState.RequestPlanContactIsLoading = false;
       });
   },
 });

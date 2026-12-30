@@ -17,7 +17,6 @@ import { Typography } from "@/components/ui/typography";
 import { BADGE_TONE_STYLES } from "@/lib/badge-tones";
 import { cn } from "@/lib/utils";
 import type { BillingPlan, PlanChoice } from "@/redux/api-slice/billing-slice";
-
 /** The plan highlighted as "Most popular" in the grid. */
 const POPULAR_PLAN_CODE = "pro";
 
@@ -26,9 +25,6 @@ const ENTERPRISE_PLAN_CODE = "enterprise";
 
 /** Feature rows a card shows before "More Features" opens the rest. */
 const FEATURES_PREVIEW = 5;
-
-/** StoreSignal contact page. */
-const CONTACT_US_URL = "https://storesignal.ai/contact-us/";
 
 /**
  * The "Save X%" badge: the active yearly discount the backend sends with each
@@ -56,6 +52,8 @@ export default function PlanGrid({
   disabled,
   busy = null,
   onChoose,
+  onContact,
+  contacting,
 }: {
   /** The line under the heading (onboarding has its own). */
   description?: string;
@@ -73,7 +71,12 @@ export default function PlanGrid({
   disabled: boolean;
   /** The payment waiting, e.g. "yearly_plan-3": that card's button spins. */
   busy?: string | null;
+  /** Choose a plan for the selected billing cycle. */
   onChoose: (plan: BillingPlan, choice: PlanChoice) => void;
+  /** Contact Us on a custom-priced plan. */
+  onContact: (plan: BillingPlan, cycle: Cycle) => void;
+  /** A Contact Us request is being sent. */
+  contacting?: boolean;
 }) {
   // One switch for every card, so cards expand and collapse together.
   const [expanded, setExpanded] = useState(false);
@@ -303,15 +306,11 @@ export default function PlanGrid({
                   <Button
                     variant="outline"
                     className="h-12 w-full rounded-xl border border-foreground/70 text-sm font-semibold text-foreground hover:bg-muted"
-                    asChild
+                    disabled={contacting}
+                    onClick={() => onContact(plan, cycle)}
                   >
-                    <a
-                      href={CONTACT_US_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Contact Sales
-                    </a>
+                    {contacting && <Spinner />}
+                    {contacting ? "Contacting..." : "Contact Sales"}
                   </Button>
                 ) : (
                   <Button
