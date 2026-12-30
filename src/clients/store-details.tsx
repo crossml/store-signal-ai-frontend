@@ -30,7 +30,6 @@ import {
   FetchStoreDetails,
   FetchWidgetScript,
   UpdateStoreDetails,
-  SetStoreActive,
 } from "@/redux/api-slice/stores-slice";
 import {
   ExternalLink,
@@ -50,7 +49,6 @@ import { ENDPOINTS } from "@/lib/config";
 import { axiosInstance } from "@/redux/axios-config";
 
 const currencyNames = new Intl.DisplayNames(["en"], { type: "currency" });
-const CURRENCIES = Intl.supportedValuesOf("currency");
 
 const currencySymbol = (code: string) =>
   new Intl.NumberFormat("en", {
@@ -164,21 +162,8 @@ export default function StoreDetailsScreen() {
     dispatch(FetchWidgetScript(storeCode));
   }, [dispatch, storeCode]);
 
-  const [confirming, setConfirming] = useState(false);
-  const disconnect = async () => {
-    const result = await dispatch(
-      SetStoreActive({ code: storeCode, active: false }),
-    );
-    setConfirming(false);
-    if (!SetStoreActive.fulfilled.match(result)) return;
-    // Shopify stores are disconnected by uninstalling the app there.
-    if (result.payload.uninstallUrl)
-      window.location.assign(result.payload.uninstallUrl);
-    else dispatch(FetchStoreDetails(storeCode));
-  };
   const formik = useFormik({
     initialValues: {
-      currency: data?.currency ?? "",
       default_language: data?.default_language ?? "",
       country: data?.country ?? null,
       time_zone: data?.time_zone ?? "",
@@ -210,9 +195,6 @@ export default function StoreDetailsScreen() {
     return <LoadingState label="Loading store…" />;
 
   const key = script?.widget_key ?? "";
-  const currencies = CURRENCIES.includes(data.currency)
-    ? CURRENCIES
-    : [data.currency, ...CURRENCIES];
   const timeZones =
     countries.find((c) => c.id === formik.values.country)?.time_zones ?? [];
 
@@ -241,7 +223,7 @@ export default function StoreDetailsScreen() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-xl font-semibold">{data.name}</h1>
-                <Badge variant="secondary">{data.code}</Badge>
+
                 <Badge
                   variant="outline"
                   className={
@@ -255,15 +237,6 @@ export default function StoreDetailsScreen() {
               </div>
               <p className="text-xs text-muted-foreground">
                 <span className="capitalize">{data.platform}</span>
-                {" · "}
-                <a
-                  href={data.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary"
-                >
-                  {data.url.replace(/^https?:\/\//, "")}
-                </a>
                 {" · "}Connected{" "}
                 {new Date(data.created_at).toLocaleDateString("en-GB", {
                   day: "numeric",
@@ -291,33 +264,6 @@ export default function StoreDetailsScreen() {
                 </a>
               </Button>
             )}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  aria-label="More actions"
-                >
-                  <MoreVertical />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="start"
-                className="w-[var(--radix-dropdown-menu-trigger-width)]"
-              >
-                <DropdownMenuItem
-                  onSelect={() => navigator.clipboard.writeText(data.code)}
-                >
-                  Copy store code
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() => navigator.clipboard.writeText(data.url)}
-                >
-                  Copy store URL
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
           </div>
         </div>
       </div>
@@ -370,17 +316,11 @@ export default function StoreDetailsScreen() {
 
                 <Field
                   label="Currency"
-                  help="Prices in chat are shown in this currency."
+                  help="Set by your store and can't be changed here."
                 >
-                  <DropdownField
-                    label="Currency"
-                    value={formik.values.currency}
-                    options={currencies.map((code) => ({
-                      value: code,
-                      label: `${code} · ${currencyNames.of(code)} (${currencySymbol(code)})`,
-                    }))}
-                    disabled={!data.is_active}
-                    onChange={(v) => formik.setFieldValue("currency", v)}
+                  <Input
+                    disabled
+                    value={`${data.currency} · ${currencyNames.of(data.currency)} (${currencySymbol(data.currency)})`}
                   />
                 </Field>
 
@@ -505,28 +445,6 @@ export default function StoreDetailsScreen() {
                   )}
                 </CardContent>
               </Card>
-
-              {data.is_active && (
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">Disconnect store</p>
-                    <p className="text-xs text-muted-foreground">
-                      Removes the chat from {data.name}. Chats and orders stay.
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="shrink-0 border-destructive/30 text-destructive"
-                    onClick={() =>
-                      confirming ? disconnect() : setConfirming(true)
-                    }
-                  >
-                    {confirming ? "Confirm" : "Disconnect"}
-                  </Button>
-                </div>
-              )}
             </div>
           </div>
         </TabsContent>
