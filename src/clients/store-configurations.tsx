@@ -124,7 +124,7 @@ export function StoreConfigurations({
   const [ip, setIp] = useState("");
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
-  const url = `${ENDPOINTS.storeConfiguration()}?store_code=${storeCode}`;
+  const url = `${ENDPOINTS.storeDetails()}?store_code=${storeCode}`;
 
   const load = (data: Config) => {
     setSaved(data);
@@ -290,9 +290,7 @@ export function StoreConfigurations({
             title={`Show questions on ${storeName ? `${storeName}’s ` : ""}product pages`}
             help="A few questions per product. A tap opens the chat with the answer."
             checked={form.is_product_faq_enabled}
-            disabled={
-              !form.product_faq_available && !form.is_product_faq_enabled
-            }
+            disabled={!form.product_faq_available}
             onChange={(v) => set({ is_product_faq_enabled: v })}
           />
         </div>

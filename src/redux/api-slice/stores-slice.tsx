@@ -256,7 +256,12 @@ export const UpdateStoreDetails = createAsyncThunk(
     {
       code,
       ...changes
-    }: { code: string; currency?: string; default_language?: string },
+    }: {
+      code: string;
+      default_language?: string;
+      country?: number | null;
+      time_zone?: string;
+    },
     thunkAPI,
   ) => {
     try {
