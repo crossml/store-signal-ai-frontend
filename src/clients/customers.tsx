@@ -167,6 +167,19 @@ export default function Customers() {
   const hasRange = Boolean(lastOrder.from || lastOrder.to);
   const hasQuery = Boolean(search) || tab !== "all" || hasRange;
 
+  // How many controls are off their default; it picks the button's wording.
+  const activeFilters = [
+    Boolean(searchInput),
+    ordering !== "-lifetime_value",
+    hasRange,
+  ].filter(Boolean).length;
+
+  const clearFilters = () => {
+    setSearchInput("");
+    setOrdering("-lifetime_value");
+    setLastOrder(NO_RANGE);
+  };
+
   const listQuery = useMemo(() => {
     const params = new URLSearchParams();
     if (search) params.set("search", search);
@@ -222,18 +235,6 @@ export default function Customers() {
           disabled={{ after: new Date() }}
           onRangeChange={(from, to) => setLastOrder({ from, to })}
         />
-        {hasRange ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="text-muted-foreground"
-            onClick={() => setLastOrder(NO_RANGE)}
-          >
-            <IconX />
-            Clear
-          </Button>
-        ) : null}
 
         <Select
           value={ordering}
@@ -259,6 +260,19 @@ export default function Customers() {
             ))}
           </SelectContent>
         </Select>
+
+        {activeFilters > 0 ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground"
+            onClick={clearFilters}
+          >
+            <IconX />
+            {activeFilters === 1 ? "Clear Filter" : "Clear Filters"}
+          </Button>
+        ) : null}
       </div>
 
       <DataTable

@@ -1301,3 +1301,14 @@ export const AI_DESCRIPTION_LIMIT_ERROR = `You've reached the ${AI_DESCRIPTION_L
 // The Max limits for quick actions and quick links in home-page-builder
 export const MAX_QUICK_ACTIONS = 5;
 export const MAX_QUICK_LINKS = 9;
+// Where the merchant finds the rules we add, in their own helpdesk.
+export const RULES_PATHS: Record<string, string> = {
+  freshdesk: "Admin > Workflows > Automations",
+};
+
+// What each of the two rules tells us.
+export const RULE_PURPOSES = {
+  created: "tells StoreSignal when a new ticket is created.",
+  updated:
+    "tells StoreSignal when a ticket changes: a reply, a note, or a new status, priority or agent.",
+} as const;

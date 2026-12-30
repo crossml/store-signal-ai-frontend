@@ -21,6 +21,8 @@ import {
 import {
   IconArrowLeft,
   IconCheck,
+  IconEye,
+  IconEyeOff,
   IconLock,
   IconPlugConnectedX,
 } from "@tabler/icons-react";
@@ -76,6 +78,12 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -164,6 +172,43 @@ const howItWorks = (name: string, automated: boolean) => [
 
 // Attributes vary per integration, so form values are keyed by attribute `code`.
 type IntegrationFormValues = Record<string, string>;
+
+/** What is wrong with a detail's length or form, if anything. */
+function limitError(attr: IntegrationAttribute, value: string) {
+  const { min_length, pattern, pattern_message } = attr.limits ?? {};
+  if (min_length && value.length < min_length) {
+    return `${attr.display_name} must be at least ${min_length} characters`;
+  }
+  if (pattern && !new RegExp(`^${pattern}$`, "i").test(value)) {
+    return pattern_message;
+  }
+  return undefined;
+}
+
+/** A detail's input, with an eye to show or hide it when it is a secret. */
+function CredentialInput({
+  secret,
+  ...props
+}: React.ComponentProps<"input"> & { secret: boolean }) {
+  const [shown, setShown] = useState(false);
+
+  if (!secret) return <Input {...props} />;
+  return (
+    <InputGroup>
+      <InputGroupInput {...props} type={shown ? "text" : "password"} />
+      <InputGroupAddon align="inline-end">
+        <InputGroupButton
+          type="button"
+          size="icon-xs"
+          aria-label={shown ? "Hide" : "Show"}
+          onClick={() => setShown((visible) => !visible)}
+        >
+          {shown ? <IconEyeOff /> : <IconEye />}
+        </InputGroupButton>
+      </InputGroupAddon>
+    </InputGroup>
+  );
+}
 
 function inputTypeFor(type: IntegrationAttribute["type"]): string {
   if (type === "password") return "password";
@@ -428,9 +473,11 @@ function ConnectCard({
       const errors: Record<string, string> = {};
       if (usedAccount !== null) return errors;
       for (const attr of attributes) {
-        if (attr.is_required && !values[attr.code]?.trim()) {
-          errors[attr.code] = `${attr.display_name} is required`;
-        }
+        const value = values[attr.code]?.trim() ?? "";
+        const error = value
+          ? limitError(attr, value)
+          : attr.is_required && `${attr.display_name} is required`;
+        if (error) errors[attr.code] = error;
       }
       return errors;
     },
@@ -462,9 +509,14 @@ function ConnectCard({
     },
   });
 
+  // None of the details asked for (account name, keys, tokens) has a space in
+  // it, so none is let in, whether typed or pasted.
   const onChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     formik.setStatus(undefined);
-    formik.handleChange(event);
+    formik.setFieldValue(
+      event.target.name,
+      event.target.value.replace(/\s/g, ""),
+    );
   };
 
   // Verifies the credentials by asking the account for its groups.
@@ -552,9 +604,9 @@ function ConnectCard({
           )}
 
           {!groups && usedAccount === null && integration.steps_for_creds && (
-            <div className="rounded-lg bg-primary/5 p-3 text-sm">
+            <div className="rounded-lg bg-primary/5 p-3 text-sm break-words">
               <div
-                className="editor-container__editor flex flex-col gap-2"
+                className="editor-container__editor flex flex-col gap-2 leading-relaxed"
                 dangerouslySetInnerHTML={{
                   __html: integration.steps_for_creds,
                 }}
@@ -599,7 +651,8 @@ function ConnectCard({
                       </SelectContent>
                     </Select>
                   ) : (
-                    <Input
+                    <CredentialInput
+                      secret={attribute.type === "password"}
                       id={attribute.code}
                       name={attribute.code}
                       type={inputTypeFor(attribute.type)}
@@ -607,6 +660,7 @@ function ConnectCard({
                         attribute.placeholder ?? attribute.display_name
                       }
                       autoComplete="off"
+                      maxLength={attribute.limits?.max_length}
                       aria-invalid={Boolean(error)}
                       value={formik.values[attribute.code] ?? ""}
                       onChange={onChange}
