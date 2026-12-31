@@ -80,6 +80,8 @@ import type {
   SupportTicketTagData,
 } from "@/redux/api-slice/support-ticket-slice";
 import { SUPPORT_TICKET_CHANGE_TYPES } from "@/redux/api-slice/support-ticket-slice";
+import { FetchCustomerTicketOrders } from "@/redux/api-slice/order-slice";
+import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import type { StaffMember } from "@/redux/api-slice/tenancy-slice";
 import type {
   OrderData,
@@ -478,7 +480,7 @@ function fulfillmentBadge(status: string | null) {
   };
 }
 
-function itemCount(order: OrderData) {
+function itemCount(order: { items?: OrderData["items"] | null }) {
   const count =
     order.items?.reduce((sum, item) => sum + (item.quantity || 0), 0) ?? 0;
   return `${count} Item${count === 1 ? "" : "s"}`;
@@ -633,19 +635,16 @@ function OrderCard({
 }
 
 /**
- * Pick one of the customer's orders for the ticket. The list is the one
- * the sidebar already holds, searched here by order number.
+ * Pick one of the customer's available orders, searched by order number.
  */
 function OrderPicker({
-  orders,
-  linkedId,
+  customerId,
   loading,
   disabled,
   onPick,
   children,
 }: {
-  orders: OrderData[];
-  linkedId: number | null;
+  customerId: number;
   loading?: boolean;
   disabled?: boolean;
   onPick: (orderId: number) => void;
@@ -654,15 +653,31 @@ function OrderPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const dispatch = useAppDispatch();
+  const storeCode = useAppSelector(
+    (state) => state.GetStoresReducer.selectedStore,
+  );
+  const {
+    FetchCustomerTicketOrdersData,
+    FetchCustomerTicketOrdersIsLoading,
+    storeCode: ticketOrdersStoreCode,
+    customerId: ticketOrdersCustomerId,
+  } = useAppSelector(
+    (state) => state.GetOrderReducer.FetchCustomerTicketOrdersState,
+  );
+  const available =
+    ticketOrdersStoreCode === storeCode && ticketOrdersCustomerId === customerId
+      ? FetchCustomerTicketOrdersData.results
+      : [];
   const wanted = search.trim().replace(/^#/, "").toLowerCase();
   const shown = wanted
-    ? orders.filter((order) =>
+    ? available.filter((order) =>
         String(order.order_number ?? "")
           .replace(/^#/, "")
           .toLowerCase()
           .includes(wanted),
       )
-    : orders;
+    : available;
 
   return (
     // Modal: below `xl` the panel is a drawer, which locks scrolling and
@@ -672,6 +687,17 @@ function OrderPicker({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
+        if (next && storeCode) {
+          dispatch(
+            FetchCustomerTicketOrders({
+              storeCode,
+              customerId,
+              page: 1,
+              limit: 50,
+              filters: { ordering: "-created_at" },
+            }),
+          );
+        }
         if (!next) setSearch("");
       }}
     >
@@ -691,24 +717,21 @@ function OrderPicker({
           />
         </div>
         <div className="max-h-72 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1 pb-1">
-          {loading ? (
+          {loading || FetchCustomerTicketOrdersIsLoading ? (
             <LoadingState label="Loading orders…" className="py-6" />
           ) : shown.length === 0 ? (
             <p className="px-2 py-4 text-center text-sm text-muted-foreground">
-              {wanted ? "No orders found." : "This customer has no orders."}
+              {wanted ? "No orders found." : "No available orders."}
             </p>
           ) : (
             shown.map((order) => {
-              const linked = order.id === linkedId;
               const badge = fulfillmentBadge(order.fulfillment_status);
               return (
                 <button
                   key={order.id}
                   type="button"
-                  role="menuitemradio"
-                  aria-checked={linked}
-                  disabled={linked}
-                  className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent"
+                  role="menuitem"
+                  className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-muted"
                   onClick={() => {
                     setOpen(false);
                     setSearch("");
@@ -736,9 +759,6 @@ function OrderPicker({
                   <span className="shrink-0 font-medium">
                     {formatMoney(order.total_price, order.currency)}
                   </span>
-                  {linked ? (
-                    <IconCheck className="size-4 shrink-0 text-primary" />
-                  ) : null}
                 </button>
               );
             })
@@ -752,6 +772,7 @@ function OrderPicker({
 function LinkedOrderSection({
   ticket,
   orders,
+  customerId,
   onOrdersSync,
   orderSyncLoading,
   ordersDisabled,
@@ -763,6 +784,7 @@ function LinkedOrderSection({
 }: {
   ticket: SupportTicket;
   orders?: OrderData[] | null;
+  customerId: number | null;
   onOrdersSync: () => void;
   orderSyncLoading?: boolean;
   ordersDisabled?: boolean;
@@ -776,15 +798,13 @@ function LinkedOrderSection({
 }) {
   const order = findLinkedOrder(ticket.order_id, orders, ticket.order);
   const phone = useContext(PhoneLayout);
-  const editable = canEdit && Boolean(onOrderChange);
-  const linkedId = order?.id ?? ticket.order ?? null;
+  const editable = canEdit && Boolean(onOrderChange) && customerId !== null;
 
   const picker = (label: string, icon: Icon) => {
     const PickerIcon = icon;
     return (
       <OrderPicker
-        orders={orders ?? []}
-        linkedId={linkedId}
+        customerId={customerId!}
         loading={ordersLoading}
         disabled={orderUpdating}
         onPick={(orderId) => onOrderChange?.(orderId)}
@@ -1272,6 +1292,7 @@ function TicketTab(props: TicketDetailsProps) {
     <LinkedOrderSection
       ticket={ticket}
       orders={props.customer?.orders}
+      customerId={props.customer?.id ?? null}
       onOrdersSync={props.onOrdersSync}
       orderSyncLoading={props.orderSyncLoading}
       ordersDisabled={props.ordersDisabled}

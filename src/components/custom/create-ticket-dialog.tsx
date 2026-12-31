@@ -56,7 +56,7 @@ import {
 } from "@/lib/ticket-options";
 import { SearchCustomers } from "@/redux/api-slice/customer-slice";
 import {
-  FetchCustomerOrders,
+  FetchCustomerTicketOrders,
   SyncCustomerOrders,
 } from "@/redux/api-slice/order-slice";
 import {
@@ -408,8 +408,14 @@ export function CreateTicketDialog({
     useAppSelector(
       (state) => state.GetSupportTicketsReducer.FetchSupportTicketTagsState,
     );
-  const { FetchCustomerOrdersData, FetchCustomerOrdersIsLoading } =
-    useAppSelector((state) => state.GetOrderReducer.FetchCustomerOrdersState);
+  const {
+    FetchCustomerTicketOrdersData,
+    FetchCustomerTicketOrdersIsLoading,
+    storeCode: ticketOrdersStoreCode,
+    customerId: ticketOrdersCustomerId,
+  } = useAppSelector(
+    (state) => state.GetOrderReducer.FetchCustomerTicketOrdersState,
+  );
   const { SyncCustomerOrdersIsLoading } = useAppSelector(
     (state) => state.GetOrderReducer.SyncCustomerOrdersState,
   );
@@ -543,7 +549,7 @@ export function CreateTicketDialog({
       await dispatch(SyncCustomerOrders({ storeCode, customerId }));
       if (cancelled) return;
       dispatch(
-        FetchCustomerOrders({
+        FetchCustomerTicketOrders({
           storeCode,
           customerId,
           page: 1,
@@ -608,11 +614,14 @@ export function CreateTicketDialog({
     ]),
   ].map((name) => ({ value: name, label: name }));
 
-  const orders = customerId ? (FetchCustomerOrdersData?.results ?? []) : [];
+  const orders =
+    ticketOrdersStoreCode === storeCode && ticketOrdersCustomerId === customerId
+      ? FetchCustomerTicketOrdersData.results
+      : [];
   // One spinner for the pair: the agent asked for "this shopper's orders",
   // not for two separate requests.
   const ordersLoading =
-    SyncCustomerOrdersIsLoading || FetchCustomerOrdersIsLoading;
+    SyncCustomerOrdersIsLoading || FetchCustomerTicketOrdersIsLoading;
   const busy = CreateSupportTicketIsLoading || formik.isSubmitting;
   const helpdeskOnlyChosen = Boolean(helpdeskOnly);
   const canSubmit =
@@ -691,7 +700,10 @@ export function CreateTicketDialog({
             </FieldDescription>
             <CustomerField
               value={customer}
-              onChange={setCustomer}
+              onChange={(nextCustomer) => {
+                setCustomer(nextCustomer);
+                formik.setFieldValue("orderId", NO_ORDER);
+              }}
               storeCode={storeCode}
               disabled={busy}
             />

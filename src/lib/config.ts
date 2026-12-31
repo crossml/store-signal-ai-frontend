@@ -376,6 +376,8 @@ export const ENDPOINTS = {
   // platform, so it is the cheap one to reach for.
   fetchCustomerOrders: (customerId: number) =>
     createAPIUrl(`/chat/customers/${customerId}/orders/`, "django"),
+  fetchCustomerTicketOrders: (customerId: number) =>
+    createAPIUrl(`/chat/customers/${customerId}/orders/ticket/`, "django"),
   // GET, not POST: refreshing a customer's history from Shopify or Magento
   // and handing it back. The single sync route — the thread-scoped and
   // ticket-scoped ones it replaced both went through the customer anyway.
@@ -993,6 +995,8 @@ export const SIGNUP_EMAIL_MAX_LENGTH = 254;
 
 // Longest agent name, the same as the backend's PersonaIdentity; the inputs
 // stop taking characters there.
+export const AGENT_NAME_MIN_LENGTH = 5;
+export const AGENT_ROLE_MIN_LENGTH = 5;
 export const AGENT_NAME_MAX_LENGTH = 100;
 
 // The rest of the persona's limits. The inputs stop taking characters there
@@ -1308,10 +1312,13 @@ export const RULES_PATHS: Record<string, string> = {
 
 // What each of the two rules tells us.
 export const RULE_PURPOSES = {
-  created: "tells StoreSignal when a new ticket is created.",
+  created: "Tells StoreSignal when a new ticket is created.",
   updated:
-    "tells StoreSignal when a ticket changes: a reply, a note, or a new status, priority or agent.",
+    "Tells StoreSignal when a ticket changes: a reply, a note, or a new status, priority or agent.",
 } as const;
 export const QUICK_ACTION_NAME_LIMITS = { min: 3, max: 30 };
 export const QUICK_ACTION_MESSAGE_LIMITS = { min: 10, max: 100 };
 export const QUICK_LINK_NAME_LIMITS = { min: 3, max: 30 };
+
+export const GREETING_MIN_LENGTH = 30;
+export const GREETING_MAX_LENGTH = 180;

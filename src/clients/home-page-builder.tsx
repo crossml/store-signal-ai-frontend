@@ -24,6 +24,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Typography } from "@/components/ui/typography";
 import CustomizationActionButtons from "@/components/custom/customization-action-buttons";
 import CustomizationQuickLinks from "@/components/custom/customization-quick-links";
+import { UnsavedChangesDialog } from "@/components/custom/unsaved-changes-dialog";
 import type { ReactNode } from "react";
 import type {
   ActionButton,
@@ -269,7 +270,8 @@ export default function HomePageBuilder() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  const hasLinkErrors = linkErrors.some((row) => Object.keys(row).length > 0);
+  const actionsOn = enabled && quickActionsEnabled;
+  const linksOn = enabled && quickLinksEnabled;
 
   const welcomeLength = welcomeMessage.trim().length;
   const welcomeError = !enabled
@@ -287,6 +289,19 @@ export default function HomePageBuilder() {
     welcomeMessage !== savedWelcomeMessage ||
     JSON.stringify(actionButtons) !== JSON.stringify(savedActionButtons) ||
     JSON.stringify(quickLinks) !== JSON.stringify(savedQuickLinks);
+
+  const linkRowErrors = quickLinks.map((link, index) => {
+    const row: Record<string, string> = { ...linkErrors[index] };
+    if (link.label.trim().length < QUICK_LINK_NAME_LIMITS.min) {
+      row.name = `Name must be at least ${QUICK_LINK_NAME_LIMITS.min} characters.`;
+    }
+    return row;
+  });
+
+  const hasError =
+    welcomeError !== "" ||
+    (actionsOn && pendingActionError) ||
+    (linksOn && linkRowErrors.some((row) => Object.keys(row).length > 0));
 
   const previewQuickLinks = quickLinks
     .filter((link) => link.active && link.label.trim().length > 0)
@@ -439,19 +454,25 @@ export default function HomePageBuilder() {
   };
 
   const saveChanges = async () => {
-    if (storeId == null || !dirty || saving) return;
+    if (storeId == null || !dirty || saving) return false;
 
-    if (validateLinks() || pendingActionError || welcomeError) {
+    if (
+      (linksOn && validateLinks()) ||
+      (actionsOn && pendingActionError) ||
+      welcomeError
+    ) {
       toast.error("Please resolve the editor errors before saving.");
-      return;
+      return false;
     }
 
     setSaving(true);
+    let saved = false;
 
     const actionsChanged =
+      actionsOn &&
       JSON.stringify(actionButtons) !== JSON.stringify(savedActionButtons);
     const linksChanged =
-      JSON.stringify(quickLinks) !== JSON.stringify(savedQuickLinks);
+      linksOn && JSON.stringify(quickLinks) !== JSON.stringify(savedQuickLinks);
 
     const actionsToggleChanged =
       quickActionsEnabled !== savedQuickActionsEnabled;
@@ -480,7 +501,7 @@ export default function HomePageBuilder() {
             ...(linksToggleChanged
               ? { is_quick_links_enabled: quickLinksEnabled }
               : {}),
-            ...(welcomeMessage !== savedWelcomeMessage
+            ...(enabled && welcomeMessage !== savedWelcomeMessage
               ? { welcome_message: welcomeMessage }
               : {}),
             ...(actionsChanged ? { quick_actions: actionButtons } : {}),
@@ -500,11 +521,14 @@ export default function HomePageBuilder() {
       );
 
       if (UpdateWidgetCustomization.fulfilled.match(result)) {
+        saved = true;
         const data = result.payload as WidgetCustomizationDataResponse;
         const homeEnabled = data?.is_home_page_enabled ?? enabled;
         setEnabled(homeEnabled);
         setSavedEnabled(homeEnabled);
-        const value = data?.welcome_message || welcomeMessage;
+        const value =
+          data?.welcome_message ||
+          (enabled ? welcomeMessage : savedWelcomeMessage);
 
         setWelcomeMessage(value);
         setSavedWelcomeMessage(value);
@@ -543,11 +567,14 @@ export default function HomePageBuilder() {
           setQuickLinks(links);
           setSavedQuickLinks(links);
         }
+        if (!actionsOn) setActionButtons(savedActionButtons);
+        if (!linksOn) setQuickLinks(savedQuickLinks);
         setLinkErrors([]);
       }
     }
 
     setSaving(false);
+    return saved;
   };
 
   const preview = enabled ? (
@@ -649,13 +676,16 @@ export default function HomePageBuilder() {
                       }
                       placeholder={DEFAULT_WELCOME}
                       maxLength={WELCOME_LIMIT.max}
-                      aria-invalid={Boolean(welcomeError)}
+                      aria-invalid={welcomeError !== ""}
                       disabled={saving}
                     />
                     <div className="mt-2 flex items-start justify-between gap-3">
-                      {welcomeError && (
+                      {(welcomeError ||
+                        (enabled &&
+                          welcomeMessage.length >= WELCOME_LIMIT.max)) && (
                         <p className="text-xs text-destructive">
-                          {welcomeError}
+                          {welcomeError ||
+                            `You've reached the ${WELCOME_LIMIT.max} characters limit.`}
                         </p>
                       )}
                       <Typography
@@ -667,6 +697,12 @@ export default function HomePageBuilder() {
                     </div>
                   </>
                 </BlockRow>
+
+                <UnsavedChangesDialog
+                  isDirty={dirty}
+                  isSaving={saving}
+                  onSave={saveChanges}
+                />
 
                 <BlockRow
                   title="Quick actions"
@@ -684,9 +720,7 @@ export default function HomePageBuilder() {
                       aria-label="Enable quick actions"
                     />
                   }
-                  disabled={
-                    !(enabled && quickActionsEnabled) && !pendingActionError
-                  }
+                  disabled={!actionsOn}
                 >
                   <CustomizationActionButtons
                     actionButtons={actionButtons}
@@ -722,11 +756,11 @@ export default function HomePageBuilder() {
                       aria-label="Enable quick links"
                     />
                   }
-                  disabled={!(enabled && quickLinksEnabled) && !hasLinkErrors}
+                  disabled={!linksOn}
                 >
                   <CustomizationQuickLinks
                     quickLinks={quickLinks}
-                    rowErrors={linkErrors}
+                    rowErrors={linksOn ? linkRowErrors : []}
                     onUpdate={(index, patch) => {
                       setQuickLinks((current) => {
                         const updated = current.map((link, i) =>
@@ -803,7 +837,7 @@ export default function HomePageBuilder() {
           <Button
             type="button"
             onClick={saveChanges}
-            disabled={!dirty || saving || storeId == null}
+            disabled={!dirty || saving || storeId == null || hasError}
           >
             {saving ? <Spinner /> : <IconDeviceFloppy className="size-4" />}
             Save changes
