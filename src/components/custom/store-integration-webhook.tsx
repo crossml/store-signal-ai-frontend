@@ -7,6 +7,7 @@ import {
   ResetAddIntegrationRules,
   type ConnectedStoreIntegration,
   type Integration,
+  type IntegrationRuleEvent,
   type IntegrationWebhookSetup,
 } from "@/redux/api-slice/integrations-slice";
 import {
@@ -16,7 +17,7 @@ import {
   IconCopy,
   IconExternalLink,
 } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { RULE_PURPOSES, RULES_PATHS } from "@/lib/config";
 import { InfoIcon } from "@/components/custom/info-icon";
@@ -30,11 +31,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { cn } from "@/lib/utils";
+import { Section } from "@/components/custom/store-integration-settings";
 import { integrationSlug } from "@/components/custom/store-integrations-tab-content";
 
 /** Platforms where we can add the rules that send webhooks ourselves. */
@@ -160,9 +161,19 @@ const isOlderSetup = ({ rules, last_event_at }: IntegrationWebhookSetup) =>
 function isWaiting(setup: IntegrationWebhookSetup | null) {
   if (!setup) return true;
   return setup.rules
-    ? !setup.rules.ready && !isOlderSetup(setup)
+    ? setup.rules.needed.length > 0 &&
+        !setup.rules.ready &&
+        !isOlderSetup(setup)
     : !setup.last_event_at;
 }
+
+/** Whether a store has both rules, as the words about them are in the plural. */
+const many = (events: IntegrationRuleEvent[]) => events.length > 1;
+
+/** Whether saving the sync settings has rules to add or turn back on. */
+export const rulesPending = (setup: IntegrationWebhookSetup | null) =>
+  !!setup?.rules?.needed.length &&
+  (setup.rules.added ? !setup.rules.active : isWaiting(setup));
 
 /**
  * How a connection's webhooks are set up. Keeps checking until they are seen
@@ -367,13 +378,16 @@ function TestStep({
 
 /**
  * Live updates from a helpdesk whose automation rules we can add ourselves:
- * the store agrees to the two rules, tests both, and is then live.
+ * saving the sync settings adds the rules the choices need, the store tests
+ * each, and is then live. A section of the sync settings, which says what will
+ * be added until the choices are saved.
  */
-export function LiveUpdatesCard({
+export function LiveUpdates({
   integration,
   connection,
   storeCode,
   groups,
+  rules: chosen,
   setup,
   error,
 }: {
@@ -381,9 +395,10 @@ export function LiveUpdatesCard({
   connection: ConnectedStoreIntegration;
   storeCode: string;
   groups: string[];
+  /** The rules the choices on screen need, which a save will add. */
+  rules: IntegrationRuleEvent[];
 } & WebhookState) {
   const dispatch = useAppDispatch();
-  const [agreed, setAgreed] = useState(true);
   // A store whose own rules already work sees the choice only if it asks.
   const [choosing, setChoosing] = useState(false);
   const {
@@ -397,13 +412,43 @@ export function LiveUpdatesCard({
   const { id } = connection;
   const paused = connection.status === "paused";
   const rules = setup?.rules;
+  // The rules the saved choices need, which are listed once they are there.
+  const needed = rules?.needed ?? [];
   const added = !!rules?.added;
   const working = !!setup && !isWaiting(setup);
   const broken = added && !rules.active;
+  // The choices are not saved yet, or don't need our rules.
+  const preview = !!rules && !needed.length;
+  const several = many(needed);
+  // The choices on screen need other rules than the saved ones do.
+  const changing =
+    !preview &&
+    (chosen.length !== needed.length ||
+      chosen.some((event) => !needed.includes(event)));
+  const sectionRef = useRef<HTMLElement>(null);
+  const wasAdded = useRef<boolean>(undefined);
 
   useEffect(() => {
     dispatch(ResetAddIntegrationRules());
   }, [dispatch, id]);
+
+  // Saving added the rules: bring the tests into view, as the merchant is
+  // looking at the Save button, far above them.
+  useEffect(() => {
+    if (!setup) return;
+    if (wasAdded.current === false && added && !working) {
+      toast.success(
+        `${several ? "Rules" : "Rule"} added to ${name}. Now test ${
+          several ? "them" : "it"
+        } below.`,
+      );
+      sectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }
+    wasAdded.current = added;
+  }, [setup, added, working, name, several]);
 
   // Someone may have turned our rules off or deleted them in the helpdesk.
   useEffect(() => {
@@ -435,46 +480,72 @@ export function LiveUpdatesCard({
   );
 
   const rulesPath = RULES_PATHS[integrationSlug(integration)];
-  const ruleList = rules && (
-    <div className="flex flex-col gap-2 text-sm">
-      <ul className="flex flex-col gap-2">
-        {(["created", "updated"] as const).map((event) => (
-          <li key={event}>
-            <span className="font-medium">{rules.names[event]}</span>
-            <span className="text-muted-foreground">
-              : {RULE_PURPOSES[event]}
-            </span>
-          </li>
-        ))}
-      </ul>
+  const ruleList = (events: IntegrationRuleEvent[]) =>
+    rules && (
+      <div className="flex flex-col gap-2">
+        <ul className="divide-y overflow-hidden rounded-lg border">
+          {events.map((event) => (
+            <li key={event} className="flex flex-col gap-0.5 px-4 py-3">
+              <span className="text-sm font-medium">{rules.names[event]}</span>
+              <span className="text-xs text-muted-foreground">
+                {RULE_PURPOSES[event]}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted-foreground">
+          {rulesPath
+            ? `You can find ${many(events) ? "them" : "it"} in ${name} under ${rulesPath}. `
+            : `You can find ${many(events) ? "them" : "it"} in ${name}'s automation rules. `}
+          Your other rules won&apos;t change.
+        </p>
+      </div>
+    );
+
+  const theRules = (events: IntegrationRuleEvent[]) =>
+    many(events) ? "these 2 automation rules" : "this automation rule";
+
+  // What saving the settings will do, until the rules are there.
+  const pendingBody = (
+    <div className="flex flex-col gap-3 text-sm">
       <p className="text-muted-foreground">
-        {rulesPath
-          ? `You can find them in ${name} under ${rulesPath}. `
-          : `You can find them in ${name}'s automation rules. `}
-        Your other rules won&apos;t change.
+        {`When you save, we'll add ${theRules(chosen)} to ${name}, so ${
+          many(chosen)
+            ? "tickets and replies reach us as they happen"
+            : "new tickets reach us as they are created"
+        }.`}
       </p>
+      {ruleList(chosen)}
     </div>
   );
 
-  const choice = (
+  // What saving the changed choices will leave on the helpdesk.
+  const afterSave = (
+    <div className="flex flex-col gap-3 text-sm">
+      <p className="text-muted-foreground">
+        {`After you save, ${name} will have ${theRules(chosen)}.${
+          chosen.length < needed.length
+            ? " The ticket updates rule is turned off."
+            : ""
+        }`}
+      </p>
+      {ruleList(chosen)}
+    </div>
+  );
+
+  // Rules made by hand, which the store may ask us to take over.
+  const takeOver = (
     <div className="flex flex-col items-start gap-4 text-sm">
       <p className="text-muted-foreground">
-        {working
-          ? `We'll update these 2 rules in ${name}, not add them twice:`
-          : `To send us tickets and replies as they happen, we'll add these 2 automation rules to ${name}:`}
+        {`We'll update ${theRules(needed)} in ${name}, not add ${
+          many(needed) ? "them" : "it"
+        } twice:`}
       </p>
-      {ruleList}
-      <label className="flex items-center gap-2 font-medium">
-        <Checkbox
-          checked={agreed}
-          onCheckedChange={(checked) => setAgreed(checked === true)}
-        />
-        Add the 2 rules for me
-      </label>
+      {ruleList(needed)}
       {failure}
-      <Button type="button" disabled={!agreed || saving} onClick={addRules}>
+      <Button type="button" disabled={saving} onClick={addRules}>
         {saving && <Spinner data-icon="inline-start" />}
-        Add rules
+        Update the rules
       </Button>
     </div>
   );
@@ -489,11 +560,12 @@ export function LiveUpdatesCard({
       <div className="flex flex-col gap-1">
         <h4 className="text-sm font-medium">Your turn: test it in {name}</h4>
         <p className="text-sm text-muted-foreground">
-          The rules are added. Do these 2 steps in {name}. We&apos;ll tick each
-          one off here when it reaches us, usually within a minute.
+          {many(needed)
+            ? `The rules are added. Do these 2 steps in ${name}. We'll tick each one off here when it reaches us, usually within a minute.`
+            : `The rule is added. Do this step in ${name}. We'll tick it off here when it reaches us, usually within a minute.`}
         </p>
       </div>
-      {ruleList}
+      {ruleList(needed)}
       <ol className="flex flex-col gap-3">
         <TestStep
           number={1}
@@ -529,17 +601,19 @@ export function LiveUpdatesCard({
             )
           }
         />
-        <TestStep
-          number={2}
-          title="Change that ticket's priority"
-          text="Open the same ticket, pick another priority and save it."
-          done={rules.updated}
-          waiting={
-            rules.created && !rules.updated
-              ? "Waiting for your change"
-              : undefined
-          }
-        />
+        {needed.includes("updated") && (
+          <TestStep
+            number={2}
+            title="Change that ticket's priority"
+            text="Open the same ticket, pick another priority and save it."
+            done={rules.updated}
+            waiting={
+              rules.created && !rules.updated
+                ? "Waiting for your change"
+                : undefined
+            }
+          />
+        )}
       </ol>
       {rules.updated && !rules.created && (
         <p role="alert" className="rounded-lg border bg-muted/40 p-3 text-sm">
@@ -560,6 +634,8 @@ export function LiveUpdatesCard({
         <LoadingState label="Loading live updates…" className="py-4" />
       );
     }
+    if (preview) return pendingBody;
+    if (changing && !paused) return afterSave;
     if (paused) {
       return working ? null : (
         <p className="text-sm text-muted-foreground">
@@ -569,26 +645,21 @@ export function LiveUpdatesCard({
     }
     if (broken) {
       return (
-        <div className="flex flex-col items-start gap-4 text-sm">
+        <div className="flex flex-col gap-3 text-sm">
           <p className="text-muted-foreground">
-            Our rules in {name} are off or missing, so updates may arrive late.
+            {`${many(needed) ? "Our rules in" : "Our rule in"} ${name} ${many(needed) ? "are" : "is"} off or missing, so updates may arrive late. Save to turn ${many(needed) ? "them" : "it"} back on:`}
           </p>
-          {ruleList}
-          {failure}
-          <Button type="button" disabled={saving} onClick={addRules}>
-            {saving && <Spinner data-icon="inline-start" />}
-            Fix rules
-          </Button>
+          {ruleList(needed)}
         </div>
       );
     }
     if (working && !choosing) {
       return added ? (
-        <div className="flex flex-col gap-2 text-sm">
+        <div className="flex flex-col gap-3 text-sm">
           <p className="text-muted-foreground">
-            We added these 2 automation rules to {name}:
+            {`We added ${theRules(needed)} to ${name}:`}
           </p>
-          {ruleList}
+          {ruleList(needed)}
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
@@ -604,24 +675,23 @@ export function LiveUpdatesCard({
         </div>
       );
     }
-    return added ? test : choice;
+    if (added) return test;
+    return choosing ? takeOver : pendingBody;
   };
   const body = content();
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle>Live updates</CardTitle>
-          {setup && badge}
-        </div>
-        {working && setup.last_event_at && (
-          <CardDescription>
-            {`Last heard from ${name} on ${new Date(setup.last_event_at).toLocaleString()}.`}
-          </CardDescription>
-        )}
-      </CardHeader>
-      {body && <CardContent>{body}</CardContent>}
-    </Card>
+    <Section
+      ref={sectionRef}
+      title="Live updates"
+      aside={setup && !preview && badge}
+    >
+      {working && !preview && setup.last_event_at && (
+        <p className="text-xs text-muted-foreground">
+          {`Last heard from ${name} on ${new Date(setup.last_event_at).toLocaleString()}.`}
+        </p>
+      )}
+      {body}
+    </Section>
   );
 }

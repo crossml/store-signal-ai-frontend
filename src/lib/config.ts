@@ -1308,9 +1308,9 @@ export const RULES_PATHS: Record<string, string> = {
 
 // What each of the two rules tells us.
 export const RULE_PURPOSES = {
-  created: "tells StoreSignal when a new ticket is created.",
+  created: "Tells StoreSignal when a new ticket is created.",
   updated:
-    "tells StoreSignal when a ticket changes: a reply, a note, or a new status, priority or agent.",
+    "Tells StoreSignal when a ticket changes: a reply, a note, or a new status, priority or agent.",
 } as const;
 export const QUICK_ACTION_NAME_LIMITS = { min: 3, max: 30 };
 export const QUICK_ACTION_MESSAGE_LIMITS = { min: 10, max: 100 };

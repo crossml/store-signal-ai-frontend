@@ -252,15 +252,23 @@ export type IntegrationWebhookSetup = {
   rules: IntegrationRules | null;
 };
 
+// What an automation rule reports: a new ticket, or a change to one.
+export type IntegrationRuleEvent = "created" | "updated";
+
 // The two automation rules that send a helpdesk's webhooks.
 export type IntegrationRules = {
-  // Whether we added both, and whether both were on when last checked.
+  // Whether we added the rules that are needed, and whether they were on when
+  // last checked.
   added: boolean;
   active: boolean;
   // Whether each was seen working: new tickets, then ticket updates.
   created: boolean;
   updated: boolean;
   ready: boolean;
+  // The rules the store's sync choices need. Empty where nothing the helpdesk
+  // reports is used: new tickets are used where they are created here, and
+  // changes to them where tickets are kept up to date.
+  needed: IntegrationRuleEvent[];
   // What each is called in the helpdesk, as it is listed there.
   names: { created: string; updated: string };
 };

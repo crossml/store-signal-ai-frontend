@@ -4,6 +4,7 @@ import {
   FetchHelpdeskImport,
   FetchHelpdeskImportPreview,
   FetchIntegrationSyncSettings,
+  FetchIntegrationWebhook,
   ResetHelpdeskImport,
   StartHelpdeskImport,
   UpdateIntegrationSyncSettings,
@@ -14,6 +15,7 @@ import {
   type HelpdeskImportRun,
   type HelpdeskTicketType,
   type Integration,
+  type IntegrationRuleEvent,
   type IntegrationSyncSettings,
   type SavedIntegrationSyncSettings,
 } from "@/redux/api-slice/integrations-slice";
@@ -170,6 +172,21 @@ const IMPORT_POLL_MS = 5000;
 const CREATES_HERE: HelpdeskCreateMode[] = ["from_helpdesk", "two_way"];
 const CREATES_THERE: HelpdeskCreateMode[] = ["to_helpdesk", "two_way"];
 
+/**
+ * The automation rules the choices need, as the server works it out: new
+ * tickets where the helpdesk's are created here, and changes to tickets where
+ * they are kept up to date.
+ */
+const rulesFor = ({
+  create_mode,
+  data_sync,
+}: Settings): IntegrationRuleEvent[] =>
+  CREATES_HERE.includes(create_mode)
+    ? data_sync
+      ? ["created", "updated"]
+      : ["created"]
+    : [];
+
 /** Ticket types chosen when the store first sets up, so the defaults can be saved. */
 const DEFAULT_CREATE_TYPES: HelpdeskTicketType[] = ["ai", "agent"];
 
@@ -298,16 +315,27 @@ const describeUpdates = (mode: HelpdeskCreateMode, name: string): string =>
     helpdesk_only: "",
   })[mode];
 
-function Section({
+export function Section({
   title,
+  aside,
+  ref,
   children,
 }: {
   title: string;
+  /** Shown at the end of the heading, such as a status. */
+  aside?: React.ReactNode;
+  ref?: React.Ref<HTMLElement>;
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-3 py-5 first:pt-0 last:pb-0">
-      <h4 className="text-sm font-semibold">{title}</h4>
+    <section
+      ref={ref}
+      className="flex scroll-mt-4 flex-col gap-3 py-5 first:pt-0 last:pb-0"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold">{title}</h4>
+        {aside}
+      </div>
       {children}
     </section>
   );
@@ -536,6 +564,8 @@ function SyncSettingsForm({
   onSave,
   storeCode,
   connectionId,
+  liveUpdates,
+  rulesPending,
 }: {
   name: string;
   saved: Settings;
@@ -551,6 +581,10 @@ function SyncSettingsForm({
   ) => Promise<void>;
   storeCode: string;
   connectionId: number;
+  /** The live updates of the connection, given the rules the choices need. */
+  liveUpdates: (rules: IntegrationRuleEvent[]) => React.ReactNode;
+  /** Saving has rules to add, even if no choice changed. */
+  rulesPending: boolean;
 }) {
   const formik = useFormik<Settings>({
     initialValues:
@@ -580,6 +614,7 @@ function SyncSettingsForm({
   const createsThere = CREATES_THERE.includes(mode);
   const importing = importsOnSave(values, saved);
   const sending = exportsOnSave(values, saved, setup);
+  const rules = rulesFor(values);
   const existing = describeExisting(mode, name);
   const { result: importCount, counting } = useImportCount(
     previewParams(values, saved, setup),
@@ -755,6 +790,8 @@ function SyncSettingsForm({
             />
           </Section>
         )}
+
+        {rules.length > 0 && liveUpdates(rules)}
       </fieldset>
 
       <div className="flex justify-end gap-2 border-t pt-4">
@@ -775,7 +812,7 @@ function SyncSettingsForm({
             counting ||
             saving ||
             !formik.isValid ||
-            !(setup || changed)
+            !(setup || changed || rulesPending)
           }
         >
           {saving && <Spinner data-icon="inline-start" />}
@@ -789,21 +826,22 @@ function SyncSettingsForm({
 /**
  * How a connected helpdesk syncs with StoreSignal, for the store to choose.
  *
- * It follows the live updates setup, which is passed in. A new connection gets
- * to choose only once that was `verified`; nothing syncs before it has chosen.
+ * A new connection chooses first; nothing syncs before it has. The live updates
+ * setup, which is passed in, is part of the choices that bring the helpdesk's
+ * tickets in.
  */
 export function SyncSettingsSection({
   integration,
   connection,
   storeCode,
-  webhook,
-  verified,
+  liveUpdates,
+  rulesPending,
 }: {
   integration: Integration;
   connection: ConnectedStoreIntegration;
   storeCode: string;
-  webhook: React.ReactNode;
-  verified: boolean;
+  liveUpdates: (rules: IntegrationRuleEvent[]) => React.ReactNode;
+  rulesPending: boolean;
 }) {
   const dispatch = useAppDispatch();
   const connectionId = connection.id;
@@ -880,6 +918,12 @@ export function SyncSettingsSection({
         changes,
       }),
     );
+    // The choices decide whether live updates need our rules.
+    if (UpdateIntegrationSyncSettings.fulfilled.match(result)) {
+      dispatch(
+        FetchIntegrationWebhook({ store_code: storeCode, id: connectionId }),
+      );
+    }
     // A save that starts no import must not bring back an earlier one's result.
     if (
       UpdateIntegrationSyncSettings.fulfilled.match(result) &&
@@ -926,36 +970,35 @@ export function SyncSettingsSection({
           onRestart={restartImport}
         />
       )}
-      {webhook}
-      {(!setup || verified) && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              {setup ? "Choose how to sync" : "Sync settings"}
-            </CardTitle>
-            {setup && (
-              <CardDescription>
-                Nothing syncs until you save. You can change these later.
-              </CardDescription>
-            )}
-          </CardHeader>
-          <CardContent>
-            {saved ? (
-              <SyncSettingsForm
-                name={integration.name}
-                saved={saved}
-                paused={connection.status !== "connected"}
-                setup={setup}
-                onSave={save}
-                storeCode={storeCode}
-                connectionId={connectionId}
-              />
-            ) : (
-              <p className="text-sm text-destructive">{error}</p>
-            )}
-          </CardContent>
-        </Card>
-      )}
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            {setup ? "Choose how to sync" : "Sync settings"}
+          </CardTitle>
+          {setup && (
+            <CardDescription>
+              Nothing syncs until you save. You can change these later.
+            </CardDescription>
+          )}
+        </CardHeader>
+        <CardContent>
+          {saved ? (
+            <SyncSettingsForm
+              name={integration.name}
+              saved={saved}
+              paused={connection.status !== "connected"}
+              setup={setup}
+              onSave={save}
+              storeCode={storeCode}
+              connectionId={connectionId}
+              liveUpdates={liveUpdates}
+              rulesPending={rulesPending}
+            />
+          ) : (
+            <p className="text-sm text-destructive">{error}</p>
+          )}
+        </CardContent>
+      </Card>
     </>
   );
 }
