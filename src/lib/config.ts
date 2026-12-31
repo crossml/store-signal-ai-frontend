@@ -319,6 +319,8 @@ export const ENDPOINTS = {
   storeIntegrationGroups: () => `/store/integrations/groups/`,
   // Detail route — disconnect targets a StoreIntegration by its own object id.
   storeIntegrationDetail: (id: number) => `/store/integrations/${id}/`,
+  // Our automation rules on a connected helpdesk: add, repair or check them.
+  storeIntegrationRules: (id: number) => `/store/integrations/${id}/rules/`,
   storeIntegrationSettings: (id: number) =>
     `/store/integrations/${id}/settings/`,
   // Progress of a helpdesk's ticket import, and a count of what one would bring in.
@@ -374,6 +376,8 @@ export const ENDPOINTS = {
   // platform, so it is the cheap one to reach for.
   fetchCustomerOrders: (customerId: number) =>
     createAPIUrl(`/chat/customers/${customerId}/orders/`, "django"),
+  fetchCustomerTicketOrders: (customerId: number) =>
+    createAPIUrl(`/chat/customers/${customerId}/orders/ticket/`, "django"),
   // GET, not POST: refreshing a customer's history from Shopify or Magento
   // and handing it back. The single sync route — the thread-scoped and
   // ticket-scoped ones it replaced both went through the customer anyway.
@@ -991,6 +995,8 @@ export const SIGNUP_EMAIL_MAX_LENGTH = 254;
 
 // Longest agent name, the same as the backend's PersonaIdentity; the inputs
 // stop taking characters there.
+export const AGENT_NAME_MIN_LENGTH = 5;
+export const AGENT_ROLE_MIN_LENGTH = 5;
 export const AGENT_NAME_MAX_LENGTH = 100;
 
 // The rest of the persona's limits. The inputs stop taking characters there
@@ -1283,7 +1289,36 @@ export const DEFAULT_SECONDARY = "#f3f4f6";
 export const DEFAULT_TERTIARY = "#dfe6e9";
 export const DEFAULT_WELCOME = "What are you shopping for today?";
 export const DEFAULT_GREETING = "Hi there! How can I help you today?";
-export const WELCOME_LIMIT = 500;
+export const WELCOME_LIMIT = { min: 20, max: 500 };
 
 /** What one billed AI call takes from the store's AI balance. */
 export const AI_CALL_COST_LABEL = "$ 0.10";
+
+/** AI disclaimer length limits. The description counts visible text only, not HTML tags. */
+export const AI_TITLE_LIMITS = { min: 10, max: 80 };
+export const AI_DESCRIPTION_LIMITS = { min: 100, max: 1000 };
+
+/** Shown under an AI disclaimer field when it reaches its maximum length. */
+export const AI_TITLE_LIMIT_ERROR = `You've reached the ${AI_TITLE_LIMITS.max} character limit.`;
+export const AI_DESCRIPTION_LIMIT_ERROR = `You've reached the ${AI_DESCRIPTION_LIMITS.max.toLocaleString("en-US")} character limit.`;
+
+// The Max limits for quick actions and quick links in home-page-builder
+export const MAX_QUICK_ACTIONS = 5;
+export const MAX_QUICK_LINKS = 9;
+// Where the merchant finds the rules we add, in their own helpdesk.
+export const RULES_PATHS: Record<string, string> = {
+  freshdesk: "Admin > Workflows > Automations",
+};
+
+// What each of the two rules tells us.
+export const RULE_PURPOSES = {
+  created: "Tells StoreSignal when a new ticket is created.",
+  updated:
+    "Tells StoreSignal when a ticket changes: a reply, a note, or a new status, priority or agent.",
+} as const;
+export const QUICK_ACTION_NAME_LIMITS = { min: 3, max: 30 };
+export const QUICK_ACTION_MESSAGE_LIMITS = { min: 10, max: 100 };
+export const QUICK_LINK_NAME_LIMITS = { min: 3, max: 30 };
+
+export const GREETING_MIN_LENGTH = 30;
+export const GREETING_MAX_LENGTH = 180;

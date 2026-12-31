@@ -2737,7 +2737,7 @@ export default function Support() {
         <SidebarHeader className="gap-0 p-0">
           <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b px-4">
             <CardTitle className="flex items-center gap-2">
-              Live Chats
+              Live Support
             </CardTitle>
           </div>
 

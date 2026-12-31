@@ -128,7 +128,7 @@ export function TestAiPage() {
         </div>
         <PageHeading
           title="Test AI"
-          description="Try questions on your AI and see what customers asked that it couldn't answer."
+          description="Ask questions on your AI assistant, and see what customers asked that it couldn't answer."
           descriptionClassName="hidden sm:block"
         />
       </div>

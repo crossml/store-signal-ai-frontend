@@ -31,6 +31,13 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Typography } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
+import {
+  DEFAULT_GREETING,
+  DEFAULT_WELCOME,
+  GREETING_MAX_LENGTH,
+  GREETING_MIN_LENGTH,
+  WELCOME_LIMIT,
+} from "@/lib/config";
 
 const RichTextArea = dynamic(
   () => import("@/components/custom/rich-text-area"),
@@ -38,9 +45,6 @@ const RichTextArea = dynamic(
     ssr: false,
   },
 );
-
-const WELCOME_LIMIT = 500;
-const GREETING_LIMIT = 180;
 
 type CustomizationBrandingProps = {
   part?: "all" | "logo" | "greeting";
@@ -71,6 +75,15 @@ export default function CustomizationBranding({
   onRemoveLogo,
 }: CustomizationBrandingProps) {
   const greetingLength = greetingMessage.trim().length;
+  const greetingInvalid =
+    greetingLength < GREETING_MIN_LENGTH ||
+    Boolean(fieldErrors?.greeting_message);
+  const greetingError =
+    greetingLength < GREETING_MIN_LENGTH
+      ? `Greeting message must be at least ${GREETING_MIN_LENGTH} characters.`
+      : greetingLength >= GREETING_MAX_LENGTH
+        ? `You've reached the ${GREETING_MAX_LENGTH} characters limit.`
+        : fieldErrors?.greeting_message;
   const logoInputRef = useRef<HTMLInputElement | null>(null);
 
   if (part === "greeting") {
@@ -80,24 +93,33 @@ export default function CustomizationBranding({
         description="The first message the chatbot sends when the chat opens."
       >
         <div className="flex flex-col gap-1">
-          <RichTextArea
-            id="greeting-message"
-            maxLength={GREETING_LIMIT}
-            placeholder="Hi there! How can I help you today?"
-            value={greetingMessage}
-            useMarkdown
-            onChange={(value) =>
-              onGreetingChange(value.slice(0, GREETING_LIMIT))
-            }
-          />
-          <Typography variant="caption">
-            {greetingLength}/{GREETING_LIMIT} characters
-          </Typography>
-          {fieldErrors?.greeting_message && (
-            <Typography variant="caption" className="text-destructive">
-              {fieldErrors.greeting_message}
+          <div
+            className={cn(
+              greetingInvalid &&
+                "[&>div]:border-destructive [&>div]:ring-[3px] [&>div]:ring-destructive/20",
+            )}
+          >
+            <RichTextArea
+              id="greeting-message"
+              maxLength={GREETING_MAX_LENGTH}
+              placeholder={DEFAULT_GREETING}
+              value={greetingMessage}
+              useMarkdown
+              onChange={(value) =>
+                onGreetingChange(value.slice(0, GREETING_MAX_LENGTH))
+              }
+            />
+          </div>
+          <div className="flex items-start justify-between gap-3">
+            {greetingError && (
+              <Typography variant="caption" className="text-destructive">
+                {greetingError}
+              </Typography>
+            )}
+            <Typography variant="caption" className="ml-auto shrink-0">
+              {greetingLength}/{GREETING_MAX_LENGTH} characters
             </Typography>
-          )}
+          </div>
         </div>
       </SectionCard>
     );
@@ -259,12 +281,12 @@ export default function CustomizationBranding({
             id="welcome-message"
             value={welcomeMessage}
             onChange={(event) => onWelcomeChange(event.target.value)}
-            placeholder="What are you shopping for today?"
-            maxLength={WELCOME_LIMIT}
+            placeholder={DEFAULT_WELCOME}
+            maxLength={WELCOME_LIMIT.max}
           />
           <div className="flex flex-col items-start gap-1">
             <Typography variant="caption" className="order-2">
-              {welcomeMessage.length}/{WELCOME_LIMIT} characters
+              {welcomeMessage.length}/{WELCOME_LIMIT.max} characters
             </Typography>
             {fieldErrors?.welcome_message ? (
               <Typography
@@ -286,36 +308,33 @@ export default function CustomizationBranding({
               The first message the chatbot sends when the chat opens.
             </FieldDescription>
           </div>
-          <RichTextArea
-            id="greeting-message"
-            maxLength={GREETING_LIMIT}
-            placeholder="Hi there! How can I help you today?"
-            value={greetingMessage}
-            useMarkdown
-            onChange={(value) =>
-              onGreetingChange(value.slice(0, GREETING_LIMIT))
-            }
-          />
-          <div className="flex flex-col items-start gap-1">
-            {/* Over the limit reads as an error before the server says so
-                — the count is the rule, so it should look like one. */}
-            <Typography
-              variant="caption"
-              className={cn(
-                "order-2",
-                greetingLength > GREETING_LIMIT && "text-destructive",
-              )}
-            >
-              {greetingLength}/{GREETING_LIMIT} characters
-            </Typography>
-            {fieldErrors?.greeting_message ? (
-              <Typography
-                variant="caption"
-                className="order-1 text-destructive"
-              >
-                {fieldErrors.greeting_message}
+          <div
+            className={cn(
+              greetingInvalid &&
+                "[&>div]:border-destructive [&>div]:ring-[3px] [&>div]:ring-destructive/20",
+            )}
+          >
+            <RichTextArea
+              id="greeting-message"
+              maxLength={GREETING_MAX_LENGTH}
+              placeholder={DEFAULT_GREETING}
+              value={greetingMessage}
+              useMarkdown
+              onChange={(value) =>
+                onGreetingChange(value.slice(0, GREETING_MAX_LENGTH))
+              }
+            />
+          </div>
+          {/* Show the validation error before the character count, keeping the count aligned to the right. */}
+          <div className="flex items-start justify-between gap-3">
+            {greetingError && (
+              <Typography variant="caption" className="text-destructive">
+                {greetingError}
               </Typography>
-            ) : null}
+            )}
+            <Typography variant="caption" className="ml-auto shrink-0">
+              {greetingLength}/{GREETING_MAX_LENGTH} characters
+            </Typography>
           </div>
         </Field>
       </CardContent>

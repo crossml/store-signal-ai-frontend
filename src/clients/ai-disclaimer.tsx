@@ -7,6 +7,7 @@ import z from "zod";
 
 import CustomizationAiInfo from "@/components/custom/customization-ai-info";
 import CustomizationLivePreview from "@/components/custom/customization-live-preview";
+import { PreviewModalButton } from "@/components/custom/preview-modal-button";
 import type {
   ActionButton,
   QuickLinkItem,
@@ -15,10 +16,7 @@ import { LoadingState } from "@/components/custom/loading-state";
 import { UnsavedChangesDialog } from "@/components/custom/unsaved-changes-dialog";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import {
-  AI_DESCRIPTION_LIMITS,
-  AI_TITLE_LIMITS,
-} from "@/components/custom/customization-ai-info";
+import { AI_DESCRIPTION_LIMITS, AI_TITLE_LIMITS } from "@/lib/config";
 import { darken, getReadableText, mix, normalizeHex } from "@/lib/color";
 import { richTextLength, trimRichText } from "@/lib/rich-text";
 import { applyServerFieldErrors, formikErrorsFromZod } from "@/lib/form-errors";
@@ -50,7 +48,6 @@ const validationSchema = z.object({
   ai_disclaimer_title: z
     .string()
     .trim()
-    .min(1, "Title is required.")
     .min(
       AI_TITLE_LIMITS.min,
       `Title must be at least ${AI_TITLE_LIMITS.min} characters.`,
@@ -62,9 +59,7 @@ const validationSchema = z.object({
   ai_disclaimer_description: z.string().superRefine((html, ctx) => {
     const length = richTextLength(html);
 
-    if (length === 0) {
-      ctx.addIssue({ code: "custom", message: "Description is required." });
-    } else if (length < AI_DESCRIPTION_LIMITS.min) {
+    if (length < AI_DESCRIPTION_LIMITS.min) {
       ctx.addIssue({
         code: "custom",
         message: `Description must be at least ${AI_DESCRIPTION_LIMITS.min} characters.`,
@@ -124,7 +119,11 @@ export default function AiDisclaimer() {
         };
 
         const result = await dispatch(
-          UpdateWidgetCustomizationWithImage({ storeId, payload }),
+          UpdateWidgetCustomizationWithImage({
+            storeId,
+            payload,
+            source: "ai_disclaimer",
+          }),
         );
 
         if (UpdateWidgetCustomizationWithImage.fulfilled.match(result)) {
@@ -270,6 +269,8 @@ export default function AiDisclaimer() {
     storeLabel: store?.name ?? "Selected store",
     logoUrl: customization?.logo?.trim() ? customization.logo : null,
     welcomeMessage: customization?.welcome_message || DEFAULT_WELCOME,
+    infoText:
+      "Preview the About this AI Chatbot popup shoppers see when they click Learn more. Click Save Changes to publish your title and description.",
     greetingMessage: customization?.greeting_message?.trim()
       ? customization.greeting_message
       : DEFAULT_GREETING,
@@ -303,7 +304,19 @@ export default function AiDisclaimer() {
     formik.setErrors(nextErrors);
   };
 
+  const liveValidation = validationSchema.safeParse(formik.values);
+  const fieldErrors = {
+    ...formik.errors,
+    ...(liveValidation.success
+      ? {}
+      : formikErrorsFromZod(liveValidation.error.issues)),
+  } as Record<string, string>;
+
   const isDirty = JSON.stringify(formik.values) !== JSON.stringify(savedValues);
+
+  const hasError = Boolean(
+    fieldErrors.ai_disclaimer_title || fieldErrors.ai_disclaimer_description,
+  );
 
   if (storeId == null) {
     return <LoadingState label="Select a store to manage its AI Disclaimer." />;
@@ -318,46 +331,8 @@ export default function AiDisclaimer() {
         <CustomizationAiInfo
           value={disclaimer}
           onChange={handleDisclaimerChange}
-          fieldErrors={formik.errors as Record<string, string>}
+          fieldErrors={fieldErrors}
         />
-
-        <div className="mt-auto flex flex-col gap-4 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <div aria-live="polite">
-            {isDirty ? (
-              <span className="flex items-center gap-2 text-sm text-muted-foreground">
-                <span className="size-2 rounded-full bg-yellow-500" />
-                You have unsaved changes
-              </span>
-            ) : (
-              <span className="text-sm text-muted-foreground">
-                All changes saved
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center justify-end gap-2">
-            {isDirty ? (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={saving}
-                onClick={() => formik.resetForm({ values: savedValues })}
-              >
-                Discard Changes
-              </Button>
-            ) : null}
-
-            <Button
-              type="button"
-              size="lg"
-              onClick={() => formik.handleSubmit()}
-              disabled={saving || !isDirty}
-            >
-              {saving ? <Spinner data-icon="inline-start" /> : null}
-              {saving ? "Saving..." : "Save Changes"}
-            </Button>
-          </div>
-        </div>
 
         <UnsavedChangesDialog
           isDirty={isDirty}
@@ -366,9 +341,41 @@ export default function AiDisclaimer() {
         />
       </div>
 
-      <div className="desktop:sticky desktop:top-6 desktop:self-start">
+      <div className="hidden desktop:sticky desktop:top-6 desktop:block desktop:self-start">
         <div ref={previewRef} className="[&_button]:pointer-events-none">
           <CustomizationLivePreview {...previewProps} />
+        </div>
+      </div>
+      <PreviewModalButton title="AI disclaimer preview" className="bottom-24">
+        <div className="[&_button]:pointer-events-none">
+          <CustomizationLivePreview {...previewProps} initialAiInfoOpen />
+        </div>
+      </PreviewModalButton>
+
+      <div className="mt-auto desktop:col-span-2 flex flex-col gap-4 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <div aria-live="polite">
+          {isDirty ? (
+            <span className="flex items-center gap-2 text-sm text-muted-foreground">
+              <span className="size-2 rounded-full bg-yellow-500" />
+              You have unsaved changes
+            </span>
+          ) : (
+            <span className="text-sm text-muted-foreground">
+              All changes saved
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center justify-end gap-2">
+          <Button
+            type="button"
+            size="lg"
+            onClick={() => formik.handleSubmit()}
+            disabled={saving || !isDirty || hasError}
+          >
+            {saving ? <Spinner data-icon="inline-start" /> : null}
+            {saving ? "Saving..." : "Save Changes"}
+          </Button>
         </div>
       </div>
     </div>

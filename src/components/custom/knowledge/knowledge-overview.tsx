@@ -89,7 +89,7 @@ export default function KnowledgeOverview() {
     <div className="flex flex-col gap-6 p-4">
       <PageHeading
         title="Knowledge"
-        description="What your AI knows about your store. It answers shoppers using what you add here, plus your Shopify products and orders."
+        description="Manage what your AI assistant knows about your store. It answers shoppers using what you add here, plus your Shopify products and orders."
         action={
           <KnowledgeHeadingActions
             testDisabled={hasNothingToTest}

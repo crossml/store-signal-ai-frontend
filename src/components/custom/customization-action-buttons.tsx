@@ -9,6 +9,11 @@ import {
   IconX,
 } from "@tabler/icons-react";
 
+import {
+  MAX_QUICK_ACTIONS,
+  QUICK_ACTION_NAME_LIMITS,
+  QUICK_ACTION_MESSAGE_LIMITS,
+} from "@/lib/config";
 import { InfoIcon } from "@/components/custom/info-icon";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,13 +55,20 @@ function AddActionButtonForm({
   const [nameError, setNameError] = useState("");
   const [messageError, setMessageError] = useState("");
 
+  // The minimum length shows while typing, not only after Add.
+  const shownNameError =
+    nameError ||
+    (name.trim() && name.trim().length < QUICK_ACTION_NAME_LIMITS.min
+      ? `Name must be at least ${QUICK_ACTION_NAME_LIMITS.min} characters.`
+      : "");
+
   // Surface the unresolved-error state to the parent so it can refuse to
   // save while a rejected duplicate — or any other unresolved error in
   // this form — is still showing.
   useEffect(() => {
-    onErrorChange?.(Boolean(nameError) || Boolean(messageError));
+    onErrorChange?.(Boolean(shownNameError) || Boolean(messageError));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nameError, messageError]);
+  }, [shownNameError, messageError]);
 
   const handleAdd = () => {
     const trimmedName = name.trim();
@@ -94,7 +106,9 @@ function AddActionButtonForm({
 
     const added = onAdd({ name: trimmedName, message: trimmedMessage });
     if (!added) {
-      setNameError("This quick action already exists.");
+      if (actionButtons.length < MAX_QUICK_ACTIONS) {
+        setNameError("This quick action already exists.");
+      }
       return;
     }
     setNameError("");
@@ -107,20 +121,30 @@ function AddActionButtonForm({
     <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_1fr_auto]">
       <div>
         <Input
+          maxLength={QUICK_ACTION_NAME_LIMITS.max}
           value={name}
           onChange={(event) => {
             setName(event.target.value);
             setNameError("");
           }}
           placeholder='Name e.g. "Track Order"'
-          aria-invalid={Boolean(nameError)}
+          aria-invalid={Boolean(shownNameError)}
         />
-        {nameError && (
-          <p className="mt-1 text-xs text-destructive">{nameError}</p>
-        )}
+        <div className="mt-1 flex items-start justify-between gap-3">
+          {(shownNameError || name.length >= QUICK_ACTION_NAME_LIMITS.max) && (
+            <p className="text-xs text-destructive">
+              {shownNameError ||
+                `Name can be up to ${QUICK_ACTION_NAME_LIMITS.max} characters.`}
+            </p>
+          )}
+          <Typography variant="muted" className="ml-auto shrink-0 text-xs">
+            {name.length}/{QUICK_ACTION_NAME_LIMITS.max} characters
+          </Typography>
+        </div>
       </div>
       <div>
         <Input
+          maxLength={QUICK_ACTION_MESSAGE_LIMITS.max}
           value={message}
           onChange={(event) => {
             setMessage(event.target.value);
@@ -129,8 +153,12 @@ function AddActionButtonForm({
           placeholder='Message e.g. "I want to track my order"'
           aria-invalid={Boolean(messageError)}
         />
-        {messageError && (
-          <p className="mt-1 text-xs text-destructive">{messageError}</p>
+        {(messageError ||
+          message.length >= QUICK_ACTION_MESSAGE_LIMITS.max) && (
+          <p className="mt-1 text-xs text-destructive">
+            {messageError ||
+              `Message can be up to ${QUICK_ACTION_MESSAGE_LIMITS.max} characters.`}
+          </p>
         )}
       </div>
       <Button type="button" variant="outline" size="sm" onClick={handleAdd}>
@@ -191,7 +219,7 @@ export default function CustomizationActionButtons({
             </div>
           </div>
         )}
-        <div className="flex min-h-8 flex-wrap items-center gap-1.5 rounded-md border border-input bg-background p-1.5">
+        <div className="filter-options [&>*]:rounded-full [&>*]:border [&>*]:border-input [&>*]:bg-background [&>*]:px-3 [&>*]:py-1 [&>*]:shadow-sm">
           {actionButtons.length === 0 ? (
             <span className="px-1 text-xs text-muted-foreground">
               No quick actions — add them below
@@ -234,7 +262,7 @@ export default function CustomizationActionButtons({
                 onChange([...actionButtons, button]);
                 onQuickActionChange?.();
               }
-              return !isDuplicate;
+              return !isDuplicate && actionButtons.length < MAX_QUICK_ACTIONS;
             }}
           />
         </div>

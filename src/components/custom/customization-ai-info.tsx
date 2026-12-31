@@ -4,17 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 
 import { InfoIcon } from "@/components/custom/info-icon";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Typography } from "@/components/ui/typography";
 import { richTextLength, trimRichText } from "@/lib/rich-text";
+import {
+  AI_DESCRIPTION_LIMIT_ERROR,
+  AI_DESCRIPTION_LIMITS,
+  AI_TITLE_LIMIT_ERROR,
+  AI_TITLE_LIMITS,
+} from "@/lib/config";
 import type { AiDisclaimer } from "@/redux/api-slice/customization-slice";
 
 const RichTextArea = dynamic(
@@ -26,11 +25,6 @@ const RichTextArea = dynamic(
 export const DEFAULTS = {
   button_label: "Got it",
 };
-
-// The description limits count visible text only — characters, spaces and line
-// breaks, not the HTML tags — with leading and trailing blank space ignored.
-export const AI_TITLE_LIMITS = { min: 10, max: 80 };
-export const AI_DESCRIPTION_LIMITS = { min: 100, max: 1000 };
 
 type EditorState = { title: string; description: string };
 
@@ -86,86 +80,86 @@ export default function CustomizationAiInfo({
     onChange(payload);
   };
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardDescription>
-          Change the title and description of the &quot;About this AI
-          Chatbot&quot; popup shown in your widget.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-6">
-        <Field className="gap-2">
-          <FieldLabel htmlFor="ai-title">Title</FieldLabel>
-          <Input
-            id="ai-title"
-            value={state.title}
-            maxLength={AI_TITLE_LIMITS.max}
-            aria-invalid={!!fieldErrors?.ai_disclaimer_title}
-            // No leading spaces: they would only be trimmed on save.
-            onChange={(e) =>
-              update({ ...state, title: e.target.value.trimStart() })
-            }
-            onBlur={() => update({ ...state, title: state.title.trim() })}
-          />
-          <div className="flex items-center justify-between gap-2">
-            <Typography variant="caption" className="text-muted-foreground">
-              Minimum {AI_TITLE_LIMITS.min} characters
-            </Typography>
-            <Typography
-              variant="caption"
-              className={
-                outOfRange(titleLength, AI_TITLE_LIMITS)
-                  ? "text-destructive"
-                  : undefined
-              }
-            >
-              {titleLength}/{AI_TITLE_LIMITS.max}
-            </Typography>
-          </div>
-          {fieldErrors?.ai_disclaimer_title &&
-          !outOfRange(titleLength, AI_TITLE_LIMITS) ? (
-            <Typography variant="caption" className="text-destructive">
-              {fieldErrors.ai_disclaimer_title}
-            </Typography>
-          ) : null}
-        </Field>
+  const titleError =
+    fieldErrors?.ai_disclaimer_title ||
+    (state.title.length >= AI_TITLE_LIMITS.max
+      ? AI_TITLE_LIMIT_ERROR
+      : undefined);
 
-        <Field className="gap-2">
-          <FieldLabel htmlFor="ai-description">Description</FieldLabel>
-          <RichTextArea
-            id="ai-description"
-            value={state.description}
-            minHeight="160px"
-            maxLength={AI_DESCRIPTION_LIMITS.max}
-            onChange={(next) => update({ ...state, description: next })}
-            onBlur={() =>
-              update({ ...state, description: trimRichText(state.description) })
-            }
-          />
-          <div className="flex items-center justify-between gap-2">
-            <Typography variant="caption" className="text-muted-foreground">
-              Minimum {AI_DESCRIPTION_LIMITS.min} characters
-            </Typography>
-            <Typography
-              variant="caption"
-              className={
-                outOfRange(descriptionLength, AI_DESCRIPTION_LIMITS)
-                  ? "text-destructive"
-                  : undefined
-              }
-            >
-              {descriptionLength}/{AI_DESCRIPTION_LIMITS.max}
-            </Typography>
-          </div>
-          {fieldErrors?.ai_disclaimer_description &&
-          !outOfRange(descriptionLength, AI_DESCRIPTION_LIMITS) ? (
+  const descriptionError =
+    fieldErrors?.ai_disclaimer_description ||
+    (descriptionLength >= AI_DESCRIPTION_LIMITS.max
+      ? AI_DESCRIPTION_LIMIT_ERROR
+      : undefined);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Field className="gap-2">
+        <FieldLabel htmlFor="ai-title">Title</FieldLabel>
+        <Input
+          id="ai-title"
+          value={state.title}
+          maxLength={AI_TITLE_LIMITS.max}
+          aria-invalid={!!fieldErrors?.ai_disclaimer_title}
+          // No leading spaces: they would only be trimmed on save.
+          onChange={(e) =>
+            update({ ...state, title: e.target.value.trimStart() })
+          }
+          onBlur={() => update({ ...state, title: state.title.trim() })}
+        />
+        <div className="flex items-center justify-between gap-2">
+          {titleError ? (
             <Typography variant="caption" className="text-destructive">
-              {fieldErrors.ai_disclaimer_description}
+              {titleError}
             </Typography>
-          ) : null}
-        </Field>
-      </CardContent>
-    </Card>
+          ) : (
+            <span />
+          )}
+          <Typography
+            variant="caption"
+            className={
+              outOfRange(titleLength, AI_TITLE_LIMITS)
+                ? "text-destructive"
+                : undefined
+            }
+          >
+            {titleLength}/{AI_TITLE_LIMITS.max}
+          </Typography>
+        </div>
+      </Field>
+
+      <Field className="gap-2">
+        <FieldLabel htmlFor="ai-description">Description</FieldLabel>
+        <RichTextArea
+          id="ai-description"
+          value={state.description}
+          minHeight="160px"
+          maxLength={AI_DESCRIPTION_LIMITS.max}
+          onChange={(next) => update({ ...state, description: next })}
+          onBlur={() =>
+            update({ ...state, description: trimRichText(state.description) })
+          }
+        />
+        <div className="flex items-center justify-between gap-2">
+          {descriptionError ? (
+            <Typography variant="caption" className="text-destructive">
+              {descriptionError}
+            </Typography>
+          ) : (
+            <span />
+          )}
+          <Typography
+            variant="caption"
+            className={
+              outOfRange(descriptionLength, AI_DESCRIPTION_LIMITS)
+                ? "text-destructive"
+                : undefined
+            }
+          >
+            {descriptionLength}/{AI_DESCRIPTION_LIMITS.max}
+          </Typography>
+        </div>
+      </Field>
+    </div>
   );
 }
