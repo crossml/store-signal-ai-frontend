@@ -993,6 +993,8 @@ export const SIGNUP_EMAIL_MAX_LENGTH = 254;
 
 // Longest agent name, the same as the backend's PersonaIdentity; the inputs
 // stop taking characters there.
+export const AGENT_NAME_MIN_LENGTH = 5;
+export const AGENT_ROLE_MIN_LENGTH = 5;
 export const AGENT_NAME_MAX_LENGTH = 100;
 
 // The rest of the persona's limits. The inputs stop taking characters there
@@ -1315,3 +1317,6 @@ export const RULE_PURPOSES = {
 export const QUICK_ACTION_NAME_LIMITS = { min: 3, max: 30 };
 export const QUICK_ACTION_MESSAGE_LIMITS = { min: 10, max: 100 };
 export const QUICK_LINK_NAME_LIMITS = { min: 3, max: 30 };
+
+export const GREETING_MIN_LENGTH = 30;
+export const GREETING_MAX_LENGTH = 180;

@@ -55,12 +55,14 @@ import PersonaIdentity from "@/clients/persona-identity";
 import BrandVoiceToneStyleEditor from "@/clients/tone";
 import type { SettingsSectionHandle } from "@/redux/api-slice/customization-slice";
 import { moveLink, renumber } from "@/lib/utils";
-
-const DEFAULT_PRIMARY = "#6c5ce7";
-const DEFAULT_SECONDARY = "#f3f4f6";
-const DEFAULT_TERTIARY = "#dfe6e9";
-const DEFAULT_WELCOME = "What are you shopping for today?";
-const DEFAULT_GREETING = "Hi there! How can I help you today?";
+import {
+  DEFAULT_GREETING,
+  DEFAULT_WELCOME,
+  DEFAULT_PRIMARY,
+  DEFAULT_SECONDARY,
+  DEFAULT_TERTIARY,
+  GREETING_MIN_LENGTH,
+} from "@/lib/config";
 
 /** The saved texts, or one empty box to start from when there are none. */
 const toTextRows = (texts: string[] = []) => (texts.length ? [...texts] : [""]);
@@ -80,7 +82,10 @@ const customizationValidationSchema = z
     greeting_message: z
       .string()
       .trim()
-      .min(1, "Please enter a greeting message before saving."),
+      .min(
+        GREETING_MIN_LENGTH,
+        `Greeting message must be at least ${GREETING_MIN_LENGTH} characters.`,
+      ),
     quick_links: z.array(
       z.object({
         name: z.string(),

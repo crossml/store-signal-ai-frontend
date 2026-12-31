@@ -44,6 +44,8 @@ import { formikErrorsFromZod, applyServerFieldErrors } from "@/lib/form-errors";
 import {
   AGENT_BACKSTORY_MAX_LENGTH,
   AGENT_EMAIL_SIGNATURE_MAX_LENGTH,
+  AGENT_NAME_MIN_LENGTH,
+  AGENT_ROLE_MIN_LENGTH,
   AGENT_NAME_MAX_LENGTH,
   AGENT_ROLE_MAX_LENGTH,
   SELF_REFERENCE_OPTIONS,
@@ -59,21 +61,27 @@ const validationSchema = z.object({
   // trim(), which would turn "   " into "".
   name: z
     .string("Agent name is required")
-    .min(1, { error: "Agent name is required", abort: true })
-    .refine((value) => value.trim() !== "", {
+    .refine((value) => value === "" || value.trim() !== "", {
       error: "This field cannot contain only spaces.",
       abort: true,
     })
     .trim()
+    .min(
+      AGENT_NAME_MIN_LENGTH,
+      `Agent name must be at least ${AGENT_NAME_MIN_LENGTH} characters.`,
+    )
     .max(
       AGENT_NAME_MAX_LENGTH,
       `Agent name must not exceed ${AGENT_NAME_MAX_LENGTH} characters.`,
     )
-    .regex(/^[\p{L} ]+$/u, "Agent name can contain only letters and spaces."),
+    .regex(/^[\p{L} ]*$/u, "Agent name can contain only letters and spaces."),
   role_description: z
     .string("Role description is required")
     .trim()
-    .min(1, "Role description is required")
+    .min(
+      AGENT_ROLE_MIN_LENGTH,
+      `Role description must be at least ${AGENT_ROLE_MIN_LENGTH} characters.`,
+    )
     .max(
       AGENT_ROLE_MAX_LENGTH,
       `Role description must not exceed ${AGENT_ROLE_MAX_LENGTH} characters.`,
@@ -129,8 +137,7 @@ function RequiredMark() {
 
 /**
  * A field's description with its character count on the right, e.g.
- * "12/100". Typing stops at the limit; the count turns red there so the stop
- * doesn't look like the field froze. Give the field `aria-describedby={id}`.
+ * "12/100". Give the field `aria-describedby={id}`.
  */
 function DescriptionWithCount({
   id,
@@ -148,10 +155,7 @@ function DescriptionWithCount({
       <FieldDescription>{children}</FieldDescription>
       <p
         id={id}
-        className={cn(
-          "shrink-0 text-xs text-muted-foreground tabular-nums",
-          length >= max && "text-destructive",
-        )}
+        className="shrink-0 text-xs text-muted-foreground tabular-nums"
       >
         {length}/{max}
       </p>
@@ -282,6 +286,23 @@ const PersonaIdentity = forwardRef<SettingsSectionHandle, PersonaIdentityProps>(
     // successful save replaces it (see createPersonaIdentity.fulfilled), so a
     // step only turns done once the server has accepted it. A failed save
     // leaves it as it was.
+    const live = validationSchema.safeParse(formik.values);
+    const liveErrors = (
+      live.success ? {} : formikErrorsFromZod(live.error.issues)
+    ) as Record<string, string>;
+    const limitMessage = (value: string | undefined, max: number) =>
+      (value ?? "").length >= max
+        ? `You've reached the ${max} characters limit.`
+        : "";
+    const nameError =
+      liveErrors.name ||
+      formik.errors.name ||
+      limitMessage(formik.values.name, AGENT_NAME_MAX_LENGTH);
+    const roleError =
+      liveErrors.role_description ||
+      formik.errors.role_description ||
+      limitMessage(formik.values.role_description, AGENT_ROLE_MAX_LENGTH);
+
     const personaSteps: BrandVoiceStep[] = PERSONA_STEPS.map((field) => ({
       key: field,
       label: FIELD_LABEL[field],
@@ -308,6 +329,9 @@ const PersonaIdentity = forwardRef<SettingsSectionHandle, PersonaIdentityProps>(
                     </FieldLabel>
                     <Input
                       id="agent-name"
+                      aria-invalid={Boolean(
+                        liveErrors.name || formik.errors.name,
+                      )}
                       name="name"
                       value={formik.values.name ?? ""}
                       onChange={formik.handleChange}
@@ -325,10 +349,8 @@ const PersonaIdentity = forwardRef<SettingsSectionHandle, PersonaIdentityProps>(
                       A persona name feels like a teammate; your brand name
                       sounds like the company.
                     </DescriptionWithCount>
-                    {formik.touched.name && formik.errors.name && (
-                      <p className="text-xs text-destructive">
-                        {formik.errors.name}
-                      </p>
+                    {nameError && (
+                      <p className="text-xs text-destructive">{nameError}</p>
                     )}
                   </Field>
 
@@ -339,6 +361,10 @@ const PersonaIdentity = forwardRef<SettingsSectionHandle, PersonaIdentityProps>(
                     </FieldLabel>
                     <Textarea
                       id="role-description"
+                      aria-invalid={Boolean(
+                        liveErrors.role_description ||
+                        formik.errors.role_description,
+                      )}
                       name="role_description"
                       value={formik.values.role_description ?? ""}
                       onChange={formik.handleChange}
@@ -361,12 +387,9 @@ const PersonaIdentity = forwardRef<SettingsSectionHandle, PersonaIdentityProps>(
                       One sentence about the job. It shapes how helpful and how
                       pushy the assistant is.
                     </DescriptionWithCount>
-                    {formik.touched.role_description &&
-                      formik.errors.role_description && (
-                        <p className="text-xs text-destructive">
-                          {formik.errors.role_description}
-                        </p>
-                      )}
+                    {roleError && (
+                      <p className="text-xs text-destructive">{roleError}</p>
+                    )}
                   </Field>
 
                   <Field className="gap-2">

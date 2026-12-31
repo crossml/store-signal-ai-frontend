@@ -48,7 +48,6 @@ const validationSchema = z.object({
   ai_disclaimer_title: z
     .string()
     .trim()
-    .min(1, "Title is required.")
     .min(
       AI_TITLE_LIMITS.min,
       `Title must be at least ${AI_TITLE_LIMITS.min} characters.`,
@@ -60,9 +59,7 @@ const validationSchema = z.object({
   ai_disclaimer_description: z.string().superRefine((html, ctx) => {
     const length = richTextLength(html);
 
-    if (length === 0) {
-      ctx.addIssue({ code: "custom", message: "Description is required." });
-    } else if (length < AI_DESCRIPTION_LIMITS.min) {
+    if (length < AI_DESCRIPTION_LIMITS.min) {
       ctx.addIssue({
         code: "custom",
         message: `Description must be at least ${AI_DESCRIPTION_LIMITS.min} characters.`,
@@ -307,6 +304,14 @@ export default function AiDisclaimer() {
     formik.setErrors(nextErrors);
   };
 
+  const liveValidation = validationSchema.safeParse(formik.values);
+  const fieldErrors = {
+    ...formik.errors,
+    ...(liveValidation.success
+      ? {}
+      : formikErrorsFromZod(liveValidation.error.issues)),
+  } as Record<string, string>;
+
   const isDirty = JSON.stringify(formik.values) !== JSON.stringify(savedValues);
 
   if (storeId == null) {
@@ -322,7 +327,7 @@ export default function AiDisclaimer() {
         <CustomizationAiInfo
           value={disclaimer}
           onChange={handleDisclaimerChange}
-          fieldErrors={formik.errors as Record<string, string>}
+          fieldErrors={fieldErrors}
         />
 
         <UnsavedChangesDialog

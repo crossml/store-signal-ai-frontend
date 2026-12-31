@@ -24,6 +24,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Typography } from "@/components/ui/typography";
 import CustomizationActionButtons from "@/components/custom/customization-action-buttons";
 import CustomizationQuickLinks from "@/components/custom/customization-quick-links";
+import { UnsavedChangesDialog } from "@/components/custom/unsaved-changes-dialog";
 import type { ReactNode } from "react";
 import type {
   ActionButton,
@@ -440,7 +441,7 @@ export default function HomePageBuilder() {
   };
 
   const saveChanges = async () => {
-    if (storeId == null || !dirty || saving) return;
+    if (storeId == null || !dirty || saving) return false;
 
     if (
       (linksOn && validateLinks()) ||
@@ -448,10 +449,11 @@ export default function HomePageBuilder() {
       welcomeError
     ) {
       toast.error("Please resolve the editor errors before saving.");
-      return;
+      return false;
     }
 
     setSaving(true);
+    let saved = false;
 
     const actionsChanged =
       actionsOn &&
@@ -506,6 +508,7 @@ export default function HomePageBuilder() {
       );
 
       if (UpdateWidgetCustomization.fulfilled.match(result)) {
+        saved = true;
         const data = result.payload as WidgetCustomizationDataResponse;
         const homeEnabled = data?.is_home_page_enabled ?? enabled;
         setEnabled(homeEnabled);
@@ -558,6 +561,7 @@ export default function HomePageBuilder() {
     }
 
     setSaving(false);
+    return saved;
   };
 
   const preview = enabled ? (
@@ -680,6 +684,12 @@ export default function HomePageBuilder() {
                     </div>
                   </>
                 </BlockRow>
+
+                <UnsavedChangesDialog
+                  isDirty={dirty}
+                  isSaving={saving}
+                  onSave={saveChanges}
+                />
 
                 <BlockRow
                   title="Quick actions"
