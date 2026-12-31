@@ -37,7 +37,8 @@ import { LoadingState } from "@/components/custom/loading-state";
 import { SyncSettingsSection } from "@/components/custom/store-integration-settings";
 import {
   AUTOMATED_PLATFORMS,
-  LiveUpdatesCard,
+  LiveUpdates,
+  rulesPending,
   WebhookCard,
   useWebhookSetup,
 } from "@/components/custom/store-integration-webhook";
@@ -942,16 +943,17 @@ function ConnectedSetup({
       integration={integration}
       connection={connection}
       storeCode={storeCode}
-      verified={!!webhook.setup?.rules?.ready}
-      webhook={
-        <LiveUpdatesCard
+      rulesPending={rulesPending(webhook.setup)}
+      liveUpdates={(rules) => (
+        <LiveUpdates
           integration={integration}
           connection={connection}
           storeCode={storeCode}
           groups={savedGroups(connection)}
+          rules={rules}
           {...webhook}
         />
-      }
+      )}
     />
   );
 }
