@@ -1292,7 +1292,7 @@ export const DEFAULT_GREETING = "Hi there! How can I help you today?";
 export const WELCOME_LIMIT = { min: 20, max: 500 };
 
 /** What one billed AI call takes from the store's AI balance. */
-export const AI_CALL_COST_LABEL = "$ 0.10";
+export const AI_CALL_COST_LABEL = "$0.10";
 
 /** AI disclaimer length limits. The description counts visible text only, not HTML tags. */
 export const AI_TITLE_LIMITS = { min: 10, max: 80 };
