@@ -663,9 +663,12 @@ export default function HomePageBuilder() {
                       disabled={saving}
                     />
                     <div className="mt-2 flex items-start justify-between gap-3">
-                      {welcomeError && (
+                      {(welcomeError ||
+                        (enabled &&
+                          welcomeMessage.length >= WELCOME_LIMIT.max)) && (
                         <p className="text-xs text-destructive">
-                          {welcomeError}
+                          {welcomeError ||
+                            `You've reached the ${WELCOME_LIMIT.max} characters limit.`}
                         </p>
                       )}
                       <Typography
