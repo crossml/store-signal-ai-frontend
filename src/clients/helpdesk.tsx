@@ -1311,7 +1311,7 @@ function ConversationPanel({
           ? `Translated To ${translatedLanguage.name}`
           : "Translate"}
       </span>
-      <span className="hidden text-xs font-normal text-destructive xl:inline">
+      <span className="hidden text-xs font-normal text-muted-foreground xl:inline">
         {AI_CALL_COST_LABEL}
       </span>
     </Button>,
@@ -1399,7 +1399,7 @@ function ConversationPanel({
                 <span className="flex-1">
                   <span className="block text-sm">{option.label}</span>
                   {option.credit ? (
-                    <span className="block text-xs text-destructive">
+                    <span className="block text-xs text-muted-foreground">
                       {AI_CALL_COST_LABEL}
                     </span>
                   ) : null}
