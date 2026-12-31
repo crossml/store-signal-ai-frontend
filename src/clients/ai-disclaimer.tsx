@@ -314,6 +314,10 @@ export default function AiDisclaimer() {
 
   const isDirty = JSON.stringify(formik.values) !== JSON.stringify(savedValues);
 
+  const hasError = Boolean(
+    fieldErrors.ai_disclaimer_title || fieldErrors.ai_disclaimer_description,
+  );
+
   if (storeId == null) {
     return <LoadingState label="Select a store to manage its AI Disclaimer." />;
   }
@@ -367,7 +371,7 @@ export default function AiDisclaimer() {
             type="button"
             size="lg"
             onClick={() => formik.handleSubmit()}
-            disabled={saving || !isDirty}
+            disabled={saving || !isDirty || hasError}
           >
             {saving ? <Spinner data-icon="inline-start" /> : null}
             {saving ? "Saving..." : "Save Changes"}

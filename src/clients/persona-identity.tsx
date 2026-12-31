@@ -167,11 +167,12 @@ type PersonaIdentityProps = {
   embedded?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   onNameChange?: (name: string) => void;
+  onErrorChange?: (hasError: boolean) => void;
 };
 
 const PersonaIdentity = forwardRef<SettingsSectionHandle, PersonaIdentityProps>(
   function PersonaIdentity(
-    { embedded = false, onDirtyChange, onNameChange },
+    { embedded = false, onDirtyChange, onNameChange, onErrorChange },
     ref,
   ) {
     const dispatch = useAppDispatch();
@@ -302,6 +303,17 @@ const PersonaIdentity = forwardRef<SettingsSectionHandle, PersonaIdentityProps>(
       liveErrors.role_description ||
       formik.errors.role_description ||
       limitMessage(formik.values.role_description, AGENT_ROLE_MAX_LENGTH);
+
+    const hasError = Boolean(
+      liveErrors.name ||
+      liveErrors.role_description ||
+      formik.errors.name ||
+      formik.errors.role_description,
+    );
+
+    useEffect(() => {
+      onErrorChange?.(hasError);
+    }, [hasError, onErrorChange]);
 
     const personaSteps: BrandVoiceStep[] = PERSONA_STEPS.map((field) => ({
       key: field,

@@ -349,7 +349,12 @@ export default function Customization() {
     },
   });
 
-  const fieldErrors = formik.errors as Record<string, string>;
+  const greetingError = customizationErrorsFromZod(formik.values).errors
+    .greeting_message as string | undefined;
+  const fieldErrors = {
+    ...formik.errors,
+    ...(greetingError && { greeting_message: greetingError }),
+  } as Record<string, string>;
 
   // Everything Save sends, to tell edits from what was loaded. Most of it
   // lives outside formik, so formik's own `dirty` can't say.
@@ -493,6 +498,10 @@ export default function Customization() {
   };
 
   const isDirty = widgetIsDirty || personaDirty || toneDirty;
+
+  const hasError =
+    Boolean(fieldErrors.welcome_message || fieldErrors.greeting_message) ||
+    quickLinkRowErrors.some((row) => row && Object.keys(row).length > 0);
 
   const saveAll = async (): Promise<boolean> => {
     if (savingAll) return false;
@@ -924,7 +933,7 @@ export default function Customization() {
           <Button
             type="button"
             onClick={() => void saveAll()}
-            disabled={savingAll || !isDirty}
+            disabled={savingAll || !isDirty || hasError}
           >
             {savingAll ? (
               <Spinner data-icon="inline-start" />

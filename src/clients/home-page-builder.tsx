@@ -290,6 +290,19 @@ export default function HomePageBuilder() {
     JSON.stringify(actionButtons) !== JSON.stringify(savedActionButtons) ||
     JSON.stringify(quickLinks) !== JSON.stringify(savedQuickLinks);
 
+  const linkRowErrors = quickLinks.map((link, index) => {
+    const row: Record<string, string> = { ...linkErrors[index] };
+    if (link.label.trim().length < QUICK_LINK_NAME_LIMITS.min) {
+      row.name = `Name must be at least ${QUICK_LINK_NAME_LIMITS.min} characters.`;
+    }
+    return row;
+  });
+
+  const hasError =
+    welcomeError !== "" ||
+    (actionsOn && pendingActionError) ||
+    (linksOn && linkRowErrors.some((row) => Object.keys(row).length > 0));
+
   const previewQuickLinks = quickLinks
     .filter((link) => link.active && link.label.trim().length > 0)
     .sort((a, b) => a.priority - b.priority);
@@ -663,7 +676,7 @@ export default function HomePageBuilder() {
                       }
                       placeholder={DEFAULT_WELCOME}
                       maxLength={WELCOME_LIMIT.max}
-                      aria-invalid={Boolean(welcomeError)}
+                      aria-invalid={welcomeError !== ""}
                       disabled={saving}
                     />
                     <div className="mt-2 flex items-start justify-between gap-3">
@@ -747,7 +760,7 @@ export default function HomePageBuilder() {
                 >
                   <CustomizationQuickLinks
                     quickLinks={quickLinks}
-                    rowErrors={linksOn ? linkErrors : []}
+                    rowErrors={linksOn ? linkRowErrors : []}
                     onUpdate={(index, patch) => {
                       setQuickLinks((current) => {
                         const updated = current.map((link, i) =>
@@ -824,7 +837,7 @@ export default function HomePageBuilder() {
           <Button
             type="button"
             onClick={saveChanges}
-            disabled={!dirty || saving || storeId == null}
+            disabled={!dirty || saving || storeId == null || hasError}
           >
             {saving ? <Spinner /> : <IconDeviceFloppy className="size-4" />}
             Save changes
