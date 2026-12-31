@@ -704,9 +704,14 @@ function OrderPicker({
       <PopoverTrigger asChild disabled={disabled}>
         {children}
       </PopoverTrigger>
+      {/* The height is capped to the space on its side, but never below a
+          usable list (15rem): below the button if that fits, shrunk to the
+          space there, otherwise above it. Half the screen at most, so one side always
+          has room. */}
       <PopoverContent
         align="start"
-        className="max-h-(--radix-popover-content-available-height) w-80 p-0"
+        collisionPadding={8}
+        className="max-h-[max(var(--radix-popover-content-available-height),min(15rem,50dvh-2.5rem))] w-80 p-0"
       >
         <div className="p-2">
           <SearchInput
@@ -716,7 +721,9 @@ function OrderPicker({
             label="Search orders"
           />
         </div>
-        <div className="max-h-72 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1 pb-1">
+        {/* Fixed height, so loading and searching don't resize the popover and
+            move it to the other side of the button. */}
+        <div className="h-72 min-h-0 overflow-x-hidden overflow-y-auto px-1 pb-1">
           {loading || FetchCustomerTicketOrdersIsLoading ? (
             <LoadingState label="Loading orders…" className="py-6" />
           ) : shown.length === 0 ? (

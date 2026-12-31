@@ -55,13 +55,20 @@ function AddActionButtonForm({
   const [nameError, setNameError] = useState("");
   const [messageError, setMessageError] = useState("");
 
+  // The minimum length shows while typing, not only after Add.
+  const shownNameError =
+    nameError ||
+    (name.trim() && name.trim().length < QUICK_ACTION_NAME_LIMITS.min
+      ? `Name must be at least ${QUICK_ACTION_NAME_LIMITS.min} characters.`
+      : "");
+
   // Surface the unresolved-error state to the parent so it can refuse to
   // save while a rejected duplicate — or any other unresolved error in
   // this form — is still showing.
   useEffect(() => {
-    onErrorChange?.(Boolean(nameError) || Boolean(messageError));
+    onErrorChange?.(Boolean(shownNameError) || Boolean(messageError));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nameError, messageError]);
+  }, [shownNameError, messageError]);
 
   const handleAdd = () => {
     const trimmedName = name.trim();
@@ -121,14 +128,19 @@ function AddActionButtonForm({
             setNameError("");
           }}
           placeholder='Name e.g. "Track Order"'
-          aria-invalid={Boolean(nameError)}
+          aria-invalid={Boolean(shownNameError)}
         />
-        {(nameError || name.length >= QUICK_ACTION_NAME_LIMITS.max) && (
-          <p className="mt-1 text-xs text-destructive">
-            {nameError ||
-              `Name can be up to ${QUICK_ACTION_NAME_LIMITS.max} characters.`}
-          </p>
-        )}
+        <div className="mt-1 flex items-start justify-between gap-3">
+          {(shownNameError || name.length >= QUICK_ACTION_NAME_LIMITS.max) && (
+            <p className="text-xs text-destructive">
+              {shownNameError ||
+                `Name can be up to ${QUICK_ACTION_NAME_LIMITS.max} characters.`}
+            </p>
+          )}
+          <Typography variant="muted" className="ml-auto shrink-0 text-xs">
+            {name.length}/{QUICK_ACTION_NAME_LIMITS.max} characters
+          </Typography>
+        </div>
       </div>
       <div>
         <Input
