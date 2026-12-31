@@ -1,10 +1,8 @@
 "use client";
 
-// Custom stores and Magento are commented out for now, so the Shopify app
-// review only sees Shopify. To bring them back, uncomment the lines marked
+// Custom stores and Magento are commented out for now. To bring them back, uncomment the lines marked
 // "Custom store" in this file.
-// Custom store: import { type FormEvent, useEffect, useState } from "react";
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import Image from "next/image";
 // Custom store: import { useSession } from "next-auth/react";
 import { IconArrowRight } from "@tabler/icons-react";
@@ -17,12 +15,13 @@ import {
 } from "@/lib/config";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-// Custom store: import { Input } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import {
   // Custom store: CreateCustomStore,
   GetShopifyInstallLink,
+  StartWooCommerceOauth,
 } from "@/redux/api-slice/onboarding-slice";
 import { useAppDispatch } from "@/redux/hooks";
 import {
@@ -34,18 +33,22 @@ import {
   FieldTitle,
 } from "@/components/ui/field";
 
-// Only Shopify is offered while custom stores and Magento are commented out.
+// Custom stores and Magento are not offered while they are commented out.
 const OFFERED_PLATFORMS = STORE_PLATFORMS.filter(
-  (option) => option.value === "shopify",
+  (option) => option.value === "shopify" || option.value === "woocommerce",
 );
 
 export function StoreSetupForm({
   redirectToSetting = false,
+  onRedirect,
   // Custom store: onCustomStoreAdded,
 }: {
   /** Pass true when the form is opened from Settings → Stores, so the
    * connect returns the user there instead of the onboarding page. */
   redirectToSetting?: boolean;
+  /** Called right before the browser leaves for the store's platform, so an
+   * unsaved-changes prompt can let it go. */
+  onRedirect?: () => void;
   /** Called once a custom store is created (the session is already
    * refreshed by then, so onboarding shows the next step). */
   onCustomStoreAdded?: () => void;
@@ -53,13 +56,15 @@ export function StoreSetupForm({
   const dispatch = useAppDispatch();
   // Custom store: const { update } = useSession();
   const [platform, setPlatform] = useState<StorePlatform>("shopify");
-  // True from the click until the browser leaves for Shopify.
+  // True from the click until the browser leaves for the store's platform.
   const [opening, setOpening] = useState(false);
+  // The WooCommerce store's address, as typed (the backend cleans it).
+  const [wooUrl, setWooUrl] = useState("");
   // Custom store: its website address, as typed (the backend cleans it).
   // const [url, setUrl] = useState("");
   // const [adding, setAdding] = useState(false);
 
-  // Back from Shopify restores this page from the back/forward cache with
+  // Back from the platform's page restores this page from the back/forward cache with
   // the button still "Opening…": make it usable again.
   useEffect(() => {
     const onPageShow = (event: PageTransitionEvent) => {
@@ -86,6 +91,23 @@ export function StoreSetupForm({
     } else {
       sessionStorage.removeItem(SHOPIFY_INSTALL_FROM_SETTINGS_KEY);
     }
+    onRedirect?.();
+    window.location.assign(result.payload);
+  };
+
+  // Full-page hop to the store's own approval page; WooCommerceReturn takes
+  // over when the store sends the browser back.
+  const connectWooCommerce = async (event: FormEvent) => {
+    event.preventDefault();
+    setOpening(true);
+    const result = await dispatch(
+      StartWooCommerceOauth({ url: wooUrl.trim(), redirectToSetting }),
+    );
+    if (!StartWooCommerceOauth.fulfilled.match(result)) {
+      setOpening(false);
+      return;
+    }
+    onRedirect?.();
     window.location.assign(result.payload);
   };
 
@@ -113,6 +135,7 @@ export function StoreSetupForm({
           value={platform}
           aria-labelledby="store-platform-label"
           className="gap-3"
+          disabled={opening}
           onValueChange={(value) => setPlatform(value as StorePlatform)}
         >
           {OFFERED_PLATFORMS.map((option) => (
@@ -204,6 +227,39 @@ export function StoreSetupForm({
             )}
           </Button>
         </Field>
+      )}
+      {platform === "woocommerce" && (
+        <form onSubmit={connectWooCommerce} className="flex flex-col gap-4">
+          <Field>
+            <FieldLabel htmlFor="woocommerce-url">Store Website</FieldLabel>
+            <Input
+              id="woocommerce-url"
+              inputMode="url"
+              autoComplete="url"
+              placeholder="mystore.com"
+              value={wooUrl}
+              onChange={(event) => setWooUrl(event.target.value)}
+              disabled={opening}
+            />
+            <FieldDescription>
+              Log in to your store as an administrator if it asks, then choose
+              Approve.
+            </FieldDescription>
+          </Field>
+          <Button
+            type="submit"
+            size="lg"
+            className="relative"
+            disabled={opening || !wooUrl.trim()}
+          >
+            {opening ? "Opening Your Store…" : "Connect WooCommerce"}
+            {opening ? (
+              <Spinner className="absolute right-4" />
+            ) : (
+              <IconArrowRight className="absolute right-4" />
+            )}
+          </Button>
+        </form>
       )}
     </FieldGroup>
   );

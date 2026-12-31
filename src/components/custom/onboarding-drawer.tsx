@@ -6,7 +6,7 @@ import { signOut, useSession } from "next-auth/react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { IconCheck, IconLogout } from "@tabler/icons-react";
 
-import { ONBOARDING_STEPS } from "@/lib/config";
+import { CONNECT_STORE_DESCRIPTION, ONBOARDING_STEPS } from "@/lib/config";
 import { shopifyQueryKind } from "@/lib/shopify-install";
 import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/redux/hooks";
@@ -234,7 +234,7 @@ export function OnboardingDrawer() {
                       <CardHeader>
                         <CardTitle>Connect The Store</CardTitle>
                         <CardDescription>
-                          Install the StoreSignal app on your Shopify store.
+                          {CONNECT_STORE_DESCRIPTION}
                           {/* Custom store: , or add any other store by its website address. */}
                         </CardDescription>
                       </CardHeader>

@@ -257,6 +257,64 @@ export const CompleteShopifyOauth = createAsyncThunk(
   },
 );
 
+/** A WooCommerce store's own page to approve StoreSignal on. */
+export const StartWooCommerceOauth = createAsyncThunk<
+  string,
+  { url: string; redirectToSetting: boolean }
+>("StartWooCommerceOauth", async ({ url, redirectToSetting }, thunkAPI) => {
+  try {
+    const response = await axiosInstance.post(
+      ENDPOINTS.woocommerceOauthStart(),
+      { url, redirect_to_setting: redirectToSetting },
+      { useBackend: true },
+    );
+    return response.data.data.authorize_url as string;
+  } catch (error) {
+    const response = isAxiosError(error) ? error.response : undefined;
+    // A 401 signs the user out (axios interceptor); no error toast then.
+    if (response?.status !== 401) {
+      toast.error("Couldn't connect this store", {
+        description: bestErrorMessage(
+          errorEnvelope(error),
+          "Please try again in a minute.",
+        ),
+      });
+    }
+    return thunkAPI.rejectWithValue(response?.status);
+  }
+});
+
+/** Back from the store's approval page: how the connect went. */
+export const FinishWooCommerceOauth = createAsyncThunk<
+  Omit<ShopifyConnectedStore, "plan_approval_url">,
+  string
+>("FinishWooCommerceOauth", async (state, thunkAPI) => {
+  const toastId = toast.loading("Finishing your store connection…");
+  try {
+    const response = await axiosInstance.post(
+      ENDPOINTS.woocommerceOauthFinish(),
+      { state },
+      { useBackend: true },
+    );
+    const store = response.data.data;
+    // The store is connected either way; a failed webhook is logged on the
+    // backend, not shown to the merchant.
+    toast.success(`${store.store_name} is connected`, { id: toastId });
+    return store;
+  } catch (error) {
+    toast.error("Couldn't finish the store connection", {
+      id: toastId,
+      description: bestErrorMessage(
+        errorEnvelope(error),
+        "Please connect your store again.",
+      ),
+    });
+    return thunkAPI.rejectWithValue(
+      isAxiosError(error) ? error.response?.status : undefined,
+    );
+  }
+});
+
 const OnboardingSlice = createSlice({
   name: "Onboarding",
   initialState: {
