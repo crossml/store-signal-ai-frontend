@@ -10,6 +10,7 @@ export function platformName(platform: string) {
   const names: Record<string, string> = {
     shopify: "Shopify",
     magento: "Magento",
+    woocommerce: "WooCommerce",
   };
   return (
     names[platform] ?? platform.charAt(0).toUpperCase() + platform.slice(1)

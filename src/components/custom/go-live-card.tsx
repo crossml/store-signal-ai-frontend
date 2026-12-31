@@ -133,7 +133,9 @@ export function StoreSnippet({ store }: { store: OnboardingStore }) {
     ? WIDGET_INSTALL_STEPS.shopifyEmbed
     : store.platform === "shopify"
       ? WIDGET_INSTALL_STEPS.shopify
-      : WIDGET_INSTALL_STEPS.default;
+      : store.platform === "woocommerce"
+        ? WIDGET_INSTALL_STEPS.woocommerce
+        : WIDGET_INSTALL_STEPS.default;
 
   const copy = async () => {
     try {
