@@ -5,11 +5,8 @@ import type { ColumnDef } from "@tanstack/react-table";
 import {
   IconBuildingStore,
   IconDotsVertical,
-  IconCode,
-  IconMessageQuestion,
   IconPlugConnected,
   IconPlugOff,
-  IconShieldLock,
 } from "@tabler/icons-react";
 
 import { STORE_PLATFORMS } from "@/lib/config";
@@ -30,9 +27,6 @@ import Link from "next/link";
 export type StoreRowActions = {
   /** Code of the store the dashboard is currently working on. */
   selectedStore: string;
-  onEditAllowedIps: (store: StoreListItem) => void;
-  onGetWidgetScript: (store: StoreListItem) => void;
-  onPdpQuestions: (store: StoreListItem) => void;
   onSelect: (store: StoreListItem) => void;
   /** Owner only: Deactivate / Activate are shown. */
   canChangeStatus: boolean;
@@ -42,9 +36,6 @@ export type StoreRowActions = {
 
 export function getStoreColumns({
   selectedStore,
-  onEditAllowedIps,
-  onGetWidgetScript,
-  onPdpQuestions,
   onSelect,
   canChangeStatus,
   onDeactivate,
@@ -186,18 +177,6 @@ export function getStoreColumns({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-48">
-                <DropdownMenuItem onSelect={() => onEditAllowedIps(store)}>
-                  <IconShieldLock />
-                  Edit Allowed IPs
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => onGetWidgetScript(store)}>
-                  <IconCode />
-                  Install Widget
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => onPdpQuestions(store)}>
-                  <IconMessageQuestion />
-                  PDP Questions
-                </DropdownMenuItem>
                 <DropdownMenuItem
                   disabled={isSelected}
                   onSelect={() => onSelect(store)}

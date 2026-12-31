@@ -235,7 +235,7 @@ export const FetchStoreDetails = createAsyncThunk(
   async (storeCode: string, thunkAPI) => {
     try {
       const response = await axiosInstance.get(
-        `${ENDPOINTS.storeDetails()}?store_code=${storeCode}`,
+        ENDPOINTS.storeDetails(storeCode),
         { useBackend: true },
       );
       return response.data.data as StoreDetails;
@@ -266,7 +266,7 @@ export const UpdateStoreDetails = createAsyncThunk(
   ) => {
     try {
       const response = await axiosInstance.patch(
-        `${ENDPOINTS.storeDetails()}?store_code=${code}`,
+        ENDPOINTS.storeDetails(code),
         changes,
         { useBackend: true },
       );

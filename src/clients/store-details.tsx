@@ -253,17 +253,6 @@ export default function StoreDetailsScreen() {
                 <ExternalLink data-icon="inline-start" /> Open store
               </a>
             </Button>
-            {script?.embed_url && (
-              <Button type="button" variant="outline" asChild>
-                <a
-                  href={script.embed_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <ExternalLink data-icon="inline-start" /> Open theme editor
-                </a>
-              </Button>
-            )}
           </div>
         </div>
       </div>
