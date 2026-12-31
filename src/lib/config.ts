@@ -96,7 +96,7 @@ export const ENDPOINTS = {
   // store switcher and the Settings → Stores screen.
   fetchStoresDirectory: () => "/store/list/",
   // src/lib/config.ts, line 98
-  storeDetails: (code: string) => `/store/${encodeURIComponent(code)}/details/`,
+  storeDetails: () => "/store/details/",
   // The store's widget key, for showing its embed script after onboarding.
   storeWidgetInit: () => "/store/widget-init/",
   // Whether a store's widget is live (Shopify app stores: read from the

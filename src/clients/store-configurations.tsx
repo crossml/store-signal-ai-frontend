@@ -125,7 +125,7 @@ export function StoreConfigurations({
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   // src/clients/store-configurations.tsx, line 127
-  const url = ENDPOINTS.storeDetails(storeCode);
+  const url = `${ENDPOINTS.storeDetails()}?store_code=${encodeURIComponent(storeCode)}`;
 
   const load = (data: Config) => {
     setSaved(data);
