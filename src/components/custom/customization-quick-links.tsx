@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Typography } from "@/components/ui/typography";
 import type { QuickLinkItem } from "@/components/custom/customization-types";
 
 type CustomizationQuickLinksProps = {
@@ -67,6 +68,7 @@ export default function CustomizationQuickLinks({
           const rowError = rowErrors?.[index];
           const nameError = rowError?.name;
           const urlError = rowError?.url;
+          const priorityError = rowError?.priority;
           return (
             <div
               key={link.id != null ? `saved-${link.id}` : `new-${index}`}
@@ -85,13 +87,21 @@ export default function CustomizationQuickLinks({
                   placeholder="e.g. Brands"
                   aria-invalid={Boolean(nameError)}
                 />
-                {(nameError ||
-                  link.label.length >= QUICK_LINK_NAME_LIMITS.max) && (
-                  <p className="text-xs text-destructive">
-                    {nameError ||
-                      `Name can be up to ${QUICK_LINK_NAME_LIMITS.max} characters.`}
-                  </p>
-                )}
+                <div className="flex items-start justify-between gap-3">
+                  {(nameError ||
+                    link.label.length >= QUICK_LINK_NAME_LIMITS.max) && (
+                    <p className="text-xs text-destructive">
+                      {nameError ||
+                        `Name can be up to ${QUICK_LINK_NAME_LIMITS.max} characters.`}
+                    </p>
+                  )}
+                  <Typography
+                    variant="muted"
+                    className="ml-auto shrink-0 text-xs"
+                  >
+                    {link.label.length}/{QUICK_LINK_NAME_LIMITS.max} characters
+                  </Typography>
+                </div>
               </div>
               <div className="col-span-3 flex flex-col gap-1 md:col-span-1">
                 <Label className="text-xs text-muted-foreground">Link</Label>
@@ -141,7 +151,11 @@ export default function CustomizationQuickLinks({
                           : parseInt(event.target.value, 10),
                     })
                   }
+                  aria-invalid={Boolean(priorityError)}
                 />
+                {priorityError && (
+                  <p className="text-xs text-destructive">{priorityError}</p>
+                )}
               </div>
               <Button
                 type="button"

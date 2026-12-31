@@ -177,6 +177,7 @@ export default function Customization() {
   const [toneDirty, setToneDirty] = useState(false);
 
   const [personaName, setPersonaName] = useState("");
+  const [personaError, setPersonaError] = useState(false);
   const personaRef = useRef<SettingsSectionHandle>(null);
   const toneRef = useRef<SettingsSectionHandle>(null);
   const widgetSaveSucceededRef = useRef(false);
@@ -351,9 +352,15 @@ export default function Customization() {
 
   const greetingError = customizationErrorsFromZod(formik.values).errors
     .greeting_message as string | undefined;
+  const launcherTextsError = textListError(
+    formik.values.launcher_texts,
+    "button",
+    LAUNCHER_TEXT_LIMITS.max,
+  );
   const fieldErrors = {
     ...formik.errors,
     ...(greetingError && { greeting_message: greetingError }),
+    ...(launcherTextsError && { launcher_texts: launcherTextsError }),
   } as Record<string, string>;
 
   // Everything Save sends, to tell edits from what was loaded. Most of it
@@ -500,7 +507,12 @@ export default function Customization() {
   const isDirty = widgetIsDirty || personaDirty || toneDirty;
 
   const hasError =
-    Boolean(fieldErrors.welcome_message || fieldErrors.greeting_message) ||
+    personaError ||
+    Boolean(
+      fieldErrors.welcome_message ||
+      fieldErrors.greeting_message ||
+      fieldErrors.launcher_texts,
+    ) ||
     quickLinkRowErrors.some((row) => row && Object.keys(row).length > 0);
 
   const saveAll = async (): Promise<boolean> => {
@@ -836,6 +848,7 @@ export default function Customization() {
                 embedded
                 onDirtyChange={setPersonaDirty}
                 onNameChange={setPersonaName}
+                onErrorChange={setPersonaError}
               />
 
               <CustomizationTheme
