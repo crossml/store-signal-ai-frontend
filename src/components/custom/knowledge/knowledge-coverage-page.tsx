@@ -241,7 +241,7 @@ function NotAnsweredQuestions({
 }
 
 /**
- * The details behind the KB Coverage card: the overall coverage for a period
+ * The details behind the Knowledge Coverage card: the overall coverage for a period
  * the user picks, how each knowledge category does (weakest first), and every
  * question the AI couldn't answer, searchable and paginated, each with a way
  * to add the missing answer.
@@ -277,7 +277,7 @@ export function KnowledgeCoveragePage() {
           Knowledge
         </Link>
         <PageHeading
-          title="KB Coverage"
+          title="Knowledge Coverage"
           description="How well your knowledge answers customers, and what to add next."
           action={
             <CoverageRangeFilter filters={filters} onChange={setFilters} />

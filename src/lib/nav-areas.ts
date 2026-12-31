@@ -2,15 +2,15 @@ import type { ComponentType } from "react";
 
 import {
   IconAutomaticGearbox,
-  // IconBrandFacebook,
-  // IconBrandInstagram,
-  // IconBrandMessenger,
+  IconBrandFacebook,
+  IconBrandInstagram,
+  IconBrandMessenger,
   IconBrandWhatsapp,
   IconMail,
   IconAddressBook,
   IconBrandMeta,
   IconBuildingSkyscraper,
-  // IconChecklist,
+  IconChecklist,
   IconClockHour4,
   IconClockShield,
   IconImageGeneration,
@@ -20,7 +20,7 @@ import {
   IconMessageCircle,
   IconMessages,
   IconSocial,
-  // IconSend,
+  IconSend,
   IconSettings,
   IconShield,
   IconBuildingStore,
@@ -183,16 +183,17 @@ export const NAV_AREAS = {
         href: "/settings/general",
         title: "General",
         description: "Company profile — name, logo, and identity details.",
-        pageDescription: "Your company's contact details, logo, and address.",
+        pageDescription:
+          "Manage your company's name, logo, contact details, and address.",
         icon: IconBuildingSkyscraper,
         ownerOnly: true,
       },
       {
         href: "/settings/staff-management",
         title: "Staff Management",
-        description: "Invite teammates and choose what each one can do.",
+        description: "Invite staffs and choose what each one can do.",
         pageDescription:
-          "Manage your company's users and their roles. New staff receive an emailed temporary password.",
+          "Manage your company's staffs and their roles. New staff receive an emailed temporary password.",
         icon: IconUsers,
       },
       {
@@ -280,40 +281,40 @@ export const NAV_AREAS = {
               "Manage the Facebook and Instagram accounts connected to Store Signal AI.",
             icon: IconSocial,
           },
-          // {
-          //   href: "/settings/social-ai/comment-handling",
-          //   title: "Comment Handling",
-          //   description: "How the AI reads, classifies and acts on comments.",
-          //   pageDescription:
-          //     "How the AI reads, classifies and acts on every comment on your posts and ads. Each comment is tagged by intent, then handled by the rule you set for that intent.",
-          //   icon: IconMessageCircle,
-          // },
-          // {
-          //   href: "/settings/social-ai/dm-automation",
-          //   title: "DM Automation",
-          //   description: "How the AI handles direct messages.",
-          //   pageDescription:
-          //     "How the AI handles direct messages — the private, higher-trust channel where orders, support and conversions happen. Meta's messaging rules are applied on top of everything set here.",
-          //   icon: IconMessages,
-          // },
-          // {
-          //   href: "/settings/social-ai/guardrails",
-          //   title: "Guardrails & Limits",
-          //   description:
-          //     "Rate and pacing ceilings that keep every account safe.",
-          //   pageDescription:
-          //     "Rate and pacing ceilings, set per connected account, that keep automation well inside spam-safe territory.",
-          //   icon: IconClockShield,
-          // },
-          // {
-          //   href: "/settings/social-ai/meta-compliance",
-          //   title: "Meta Compliance",
-          //   description:
-          //     "The platform rails enforced on every connected account.",
-          //   pageDescription:
-          //     "The Meta rules enforced automatically on every connected account, so nothing you configure can put your accounts at risk.",
-          //   icon: IconShield,
-          // },
+          {
+            href: "/settings/social-ai/comment-handling",
+            title: "Comment Handling",
+            description: "How the AI reads, classifies and acts on comments.",
+            pageDescription:
+              "How the AI reads, classifies and acts on every comment on your posts and ads. Each comment is tagged by intent, then handled by the rule you set for that intent.",
+            icon: IconMessageCircle,
+          },
+          {
+            href: "/settings/social-ai/dm-automation",
+            title: "DM Automation",
+            description: "How the AI handles direct messages.",
+            pageDescription:
+              "How the AI handles direct messages — the private, higher-trust channel where orders, support and conversions happen. Meta's messaging rules are applied on top of everything set here.",
+            icon: IconMessages,
+          },
+          {
+            href: "/settings/social-ai/guardrails",
+            title: "Guardrails & Limits",
+            description:
+              "Rate and pacing ceilings that keep every account safe.",
+            pageDescription:
+              "Rate and pacing ceilings, set per connected account, that keep automation well inside spam-safe territory.",
+            icon: IconClockShield,
+          },
+          {
+            href: "/settings/social-ai/meta-compliance",
+            title: "Meta Compliance",
+            description:
+              "The platform rails enforced on every connected account.",
+            pageDescription:
+              "The Meta rules enforced automatically on every connected account, so nothing you configure can put your accounts at risk.",
+            icon: IconShield,
+          },
         ],
       },
       {
@@ -388,7 +389,7 @@ export const NAV_AREAS = {
         description:
           "Colors, logo, messages, and quick links for the chat widget.",
         pageDescription:
-          "How the chat widget looks on your storefront — colors, branding, messages, and quick links.",
+          "Customise how the chat widget looks on your storefront: colors, branding, messages, and quick links.",
         icon: IconImageGeneration,
       },
       {
@@ -406,53 +407,53 @@ export const NAV_AREAS = {
         description:
           "Manage the transparency notice shown to shoppers when they interact with your AI assistant.",
         pageDescription:
-          "Manage the notice that lets shoppers know they're interacting with an AI assistant.",
+          'Change the title and description of the "About this AI Chatbot" popup shown in your widget.',
         icon: IconShield,
       },
     ],
   },
 
-  // socialAI: {
-  //   href: "/social-ai",
-  //   title: "Social AI",
-  //   description:
-  //     "AI-handled comments and messages across your connected social accounts.",
-  //   icon: IconBrandMeta,
-  //   sections: [
-  //     {
-  //       href: "/social-ai/facebook-post",
-  //       title: "Facebook Posts",
-  //       description: "AI replies to comments on your Facebook posts.",
-  //       icon: IconBrandFacebook,
-  //     },
-  //     {
-  //       href: "/social-ai/facebook-messages",
-  //       title: "Facebook Messages",
-  //       description: "AI conversations in your Facebook page inbox.",
-  //       icon: IconBrandMessenger,
-  //     },
-  //     {
-  //       href: "/social-ai/instagram-post",
-  //       title: "Instagram Posts",
-  //       description: "AI replies to comments on your Instagram posts.",
-  //       icon: IconBrandInstagram,
-  //     },
-  //     {
-  //       href: "/social-ai/instagram-messages",
-  //       title: "Instagram Messages",
-  //       description: "AI conversations in your Instagram direct messages.",
-  //       icon: IconSend,
-  //     },
-  //     {
-  //       href: "/social-ai/comment-drafts",
-  //       title: "Draft Review",
-  //       description: "Review AI-drafted comment replies before they go out.",
-  //       pageDescription:
-  //         "Replies the AI has prepared under your Draft Automatically rules. Edit the texts if needed, then approve to send or discard — nothing is public until someone approves it.",
-  //       icon: IconChecklist,
-  //     },
-  //   ],
-  // },
+  socialAI: {
+    href: "/social-ai",
+    title: "Social AI",
+    description:
+      "AI-handled comments and messages across your connected social accounts.",
+    icon: IconBrandMeta,
+    sections: [
+      {
+        href: "/social-ai/facebook-post",
+        title: "Facebook Posts",
+        description: "AI replies to comments on your Facebook posts.",
+        icon: IconBrandFacebook,
+      },
+      {
+        href: "/social-ai/facebook-messages",
+        title: "Facebook Messages",
+        description: "AI conversations in your Facebook page inbox.",
+        icon: IconBrandMessenger,
+      },
+      {
+        href: "/social-ai/instagram-post",
+        title: "Instagram Posts",
+        description: "AI replies to comments on your Instagram posts.",
+        icon: IconBrandInstagram,
+      },
+      {
+        href: "/social-ai/instagram-messages",
+        title: "Instagram Messages",
+        description: "AI conversations in your Instagram direct messages.",
+        icon: IconSend,
+      },
+      {
+        href: "/social-ai/comment-drafts",
+        title: "Draft Review",
+        description: "Review AI-drafted comment replies before they go out.",
+        pageDescription:
+          "Replies the AI has prepared under your Draft Automatically rules. Edit the texts if needed, then approve to send or discard — nothing is public until someone approves it.",
+        icon: IconChecklist,
+      },
+    ],
+  },
 
   campaign: {
     href: "/campaign",
@@ -462,7 +463,7 @@ export const NAV_AREAS = {
     sections: [
       {
         href: "/campaign/post-sale",
-        title: "Post Sale Templates",
+        title: "Post-Sale Templates",
         description:
           "Import ready-made templates for order placed, shipped, delivered, and review requests.",
         pageDescription:

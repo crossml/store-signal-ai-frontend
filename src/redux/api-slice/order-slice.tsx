@@ -26,6 +26,7 @@ export type OrderCustomerSummary = {
  */
 export type OrderListRow = {
   id: number;
+  items?: OrderData["items"] | null;
   /** Nested object in practice; a bare id is tolerated. Read via `orderCustomer`. */
   customer: OrderCustomerSummary | number | null;
   order_id: string;
@@ -307,6 +308,46 @@ export const FetchCustomerOrders = createAsyncThunk(
   },
 );
 
+/** Orders available to link to a ticket, kept apart from the full order list. */
+export const FetchCustomerTicketOrders = createAsyncThunk(
+  "FetchCustomerTicketOrders",
+  async (
+    {
+      storeCode,
+      customerId,
+      page = 1,
+      limit = 50,
+      filters = {},
+    }: {
+      storeCode: string;
+      customerId: number;
+      page?: number;
+      limit?: number;
+      filters?: OrderFilters;
+    },
+    thunkAPI,
+  ) => {
+    try {
+      const response = await axiosInstance.get(
+        `${ENDPOINTS.fetchCustomerTicketOrders(customerId)}?${toQueryParams(storeCode, page, limit, filters)}`,
+        { useBackend: true },
+      );
+      return toPaginatedList<OrderListRow>(
+        response.data?.data ?? response.data,
+      );
+    } catch (error) {
+      const response = isAxiosError(error) ? error.response : undefined;
+      const data = response?.data;
+      toast.error("Couldn't load this customer's orders.", {
+        description: data?.message || "Please try again later.",
+      });
+      return thunkAPI.rejectWithValue(
+        data || "Couldn't load this customer's orders.",
+      );
+    }
+  },
+);
+
 /**
  * Pull a customer's order history from the commerce platform.
  *
@@ -430,6 +471,13 @@ const OrderSlice = createSlice({
       FetchCustomerOrdersIsError: null as null | string | object,
       FetchCustomerOrdersData: emptyList,
     },
+    FetchCustomerTicketOrdersState: {
+      FetchCustomerTicketOrdersIsLoading: false,
+      requestId: "",
+      storeCode: "",
+      customerId: 0,
+      FetchCustomerTicketOrdersData: emptyList,
+    },
     SyncCustomerOrdersState: {
       SyncCustomerOrdersIsLoading: false,
       SyncCustomerOrdersIsSuccess: false,
@@ -461,6 +509,33 @@ const OrderSlice = createSlice({
         state.FetchOrdersState.FetchOrdersIsError = action.payload as
           | string
           | object;
+      })
+      .addCase(FetchCustomerTicketOrders.pending, (state, action) => {
+        state.FetchCustomerTicketOrdersState = {
+          FetchCustomerTicketOrdersIsLoading: true,
+          requestId: action.meta.requestId,
+          storeCode: action.meta.arg.storeCode,
+          customerId: action.meta.arg.customerId,
+          FetchCustomerTicketOrdersData: emptyList,
+        };
+      })
+      .addCase(FetchCustomerTicketOrders.fulfilled, (state, action) => {
+        if (
+          state.FetchCustomerTicketOrdersState.requestId !==
+          action.meta.requestId
+        )
+          return;
+        state.FetchCustomerTicketOrdersState.FetchCustomerTicketOrdersIsLoading = false;
+        state.FetchCustomerTicketOrdersState.FetchCustomerTicketOrdersData =
+          action.payload;
+      })
+      .addCase(FetchCustomerTicketOrders.rejected, (state, action) => {
+        if (
+          state.FetchCustomerTicketOrdersState.requestId !==
+          action.meta.requestId
+        )
+          return;
+        state.FetchCustomerTicketOrdersState.FetchCustomerTicketOrdersIsLoading = false;
       })
       .addCase(FetchCustomerOrders.pending, (state) => {
         state.FetchCustomerOrdersState.FetchCustomerOrdersIsLoading = true;

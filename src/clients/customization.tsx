@@ -54,12 +54,15 @@ import type {
 import PersonaIdentity from "@/clients/persona-identity";
 import BrandVoiceToneStyleEditor from "@/clients/tone";
 import type { SettingsSectionHandle } from "@/redux/api-slice/customization-slice";
-
-const DEFAULT_PRIMARY = "#6c5ce7";
-const DEFAULT_SECONDARY = "#f3f4f6";
-const DEFAULT_TERTIARY = "#dfe6e9";
-const DEFAULT_WELCOME = "What are you shopping for today?";
-const DEFAULT_GREETING = "Hi there! How can I help you today?";
+import { moveLink, renumber } from "@/lib/utils";
+import {
+  DEFAULT_GREETING,
+  DEFAULT_WELCOME,
+  DEFAULT_PRIMARY,
+  DEFAULT_SECONDARY,
+  DEFAULT_TERTIARY,
+  GREETING_MIN_LENGTH,
+} from "@/lib/config";
 
 /** The saved texts, or one empty box to start from when there are none. */
 const toTextRows = (texts: string[] = []) => (texts.length ? [...texts] : [""]);
@@ -79,7 +82,10 @@ const customizationValidationSchema = z
     greeting_message: z
       .string()
       .trim()
-      .min(1, "Please enter a greeting message before saving."),
+      .min(
+        GREETING_MIN_LENGTH,
+        `Greeting message must be at least ${GREETING_MIN_LENGTH} characters.`,
+      ),
     quick_links: z.array(
       z.object({
         name: z.string(),
@@ -171,6 +177,7 @@ export default function Customization() {
   const [toneDirty, setToneDirty] = useState(false);
 
   const [personaName, setPersonaName] = useState("");
+  const [personaError, setPersonaError] = useState(false);
   const personaRef = useRef<SettingsSectionHandle>(null);
   const toneRef = useRef<SettingsSectionHandle>(null);
   const widgetSaveSucceededRef = useRef(false);
@@ -298,11 +305,16 @@ export default function Customization() {
               storeId,
               payload,
               logoFile,
+              source: "widget_customization",
             }),
           );
         } else {
           result = await dispatch(
-            UpdateWidgetCustomization({ storeId, payload }),
+            UpdateWidgetCustomization({
+              storeId,
+              payload,
+              source: "widget_customization",
+            }),
           );
         }
 
@@ -338,7 +350,18 @@ export default function Customization() {
     },
   });
 
-  const fieldErrors = formik.errors as Record<string, string>;
+  const greetingError = customizationErrorsFromZod(formik.values).errors
+    .greeting_message as string | undefined;
+  const launcherTextsError = textListError(
+    formik.values.launcher_texts,
+    "button",
+    LAUNCHER_TEXT_LIMITS.max,
+  );
+  const fieldErrors = {
+    ...formik.errors,
+    ...(greetingError && { greeting_message: greetingError }),
+    ...(launcherTextsError && { launcher_texts: launcherTextsError }),
+  } as Record<string, string>;
 
   // Everything Save sends, to tell edits from what was loaded. Most of it
   // lives outside formik, so formik's own `dirty` can't say.
@@ -483,6 +506,15 @@ export default function Customization() {
 
   const isDirty = widgetIsDirty || personaDirty || toneDirty;
 
+  const hasError =
+    personaError ||
+    Boolean(
+      fieldErrors.welcome_message ||
+      fieldErrors.greeting_message ||
+      fieldErrors.launcher_texts,
+    ) ||
+    quickLinkRowErrors.some((row) => row && Object.keys(row).length > 0);
+
   const saveAll = async (): Promise<boolean> => {
     if (savingAll) return false;
 
@@ -568,8 +600,6 @@ export default function Customization() {
         toast.error(
           "Some settings could not be saved. Successfully saved sections are up to date; failed sections still have your edits.",
         );
-      } else {
-        toast.success("All changes saved.");
       }
 
       return allSaved;
@@ -651,9 +681,15 @@ export default function Customization() {
   };
 
   const updateQuickLink = (index: number, patch: Partial<QuickLinkItem>) => {
-    setQuickLinks((prev) =>
-      prev.map((link, i) => (i === index ? { ...link, ...patch } : link)),
-    );
+    setQuickLinks((prev) => {
+      const updated = prev.map((link, i) =>
+        i === index ? { ...link, ...patch } : link,
+      );
+      const position = patch.priority ?? 0;
+      return Number.isInteger(position) && position >= 1
+        ? moveLink(updated, index, position)
+        : updated;
+    });
     const nextLink = { ...quickLinks[index], ...patch };
     formik.setFieldValue(
       `quick_links.${index}`,
@@ -676,10 +712,12 @@ export default function Customization() {
   };
 
   const addQuickLink = () => {
-    setQuickLinks((prev) => [
-      ...prev,
-      { label: "", url: "", priority: prev.length + 1, active: true },
-    ]);
+    setQuickLinks((prev) =>
+      renumber([
+        ...prev,
+        { label: "", url: "", priority: prev.length + 1, active: true },
+      ]),
+    );
     formik.setFieldValue(
       "quick_links",
       [...quickLinks, { label: "", url: "" }].map((link) => ({
@@ -691,7 +729,7 @@ export default function Customization() {
   };
 
   const removeQuickLink = (index: number) => {
-    setQuickLinks((prev) => prev.filter((_, i) => i !== index));
+    setQuickLinks((prev) => renumber(prev.filter((_, i) => i !== index)));
     formik.setFieldValue(
       "quick_links",
       quickLinks
@@ -810,6 +848,7 @@ export default function Customization() {
                 embedded
                 onDirtyChange={setPersonaDirty}
                 onNameChange={setPersonaName}
+                onErrorChange={setPersonaError}
               />
 
               <CustomizationTheme
@@ -884,8 +923,8 @@ export default function Customization() {
         </div>
 
         {/* Docked beside the form from `lg`; below that it opens in a modal
-          from the Preview button instead of sitting at the bottom of the
-          page. */}
+            from the Preview button instead of sitting at the bottom of the
+            page. */}
         <div className="relative hidden desktop:block">
           <CustomizationLivePreview {...previewProps} />
         </div>
@@ -907,7 +946,7 @@ export default function Customization() {
           <Button
             type="button"
             onClick={() => void saveAll()}
-            disabled={savingAll || !isDirty}
+            disabled={savingAll || !isDirty || hasError}
           >
             {savingAll ? (
               <Spinner data-icon="inline-start" />

@@ -2,10 +2,10 @@ import { KnowledgeCoveragePage } from "@/components/custom/knowledge/knowledge-c
 import { PlanGate } from "@/components/custom/plan-gate";
 
 export const metadata = {
-  title: "KB Coverage",
+  title: "Knowledge Coverage",
 };
 
-// Opened by "View All" on the KB Coverage card of the Knowledge screen. The
+// Opened by "View All" on the Knowledge Coverage card of the Knowledge screen. The
 // knowledge layout already gates it to the roles with knowledge access.
 export default function Page() {
   return (

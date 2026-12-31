@@ -11,7 +11,7 @@ import Support from "@/clients/support";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Support",
+  title: "Live Support",
 };
 
 export default function Page() {

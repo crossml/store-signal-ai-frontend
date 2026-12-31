@@ -27,6 +27,12 @@ const ENTERPRISE_PLAN_CODE = "enterprise";
 /** Feature rows a card shows before "More Features" opens the rest. */
 const FEATURES_PREVIEW = 5;
 
+/**
+ * As many cards in a row as fit the width, however many plans there are. A row
+ * with fewer cards than fit is filled by them, not left half empty.
+ */
+const PLAN_COLUMNS = "grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))]";
+
 /** StoreSignal contact page. */
 const CONTACT_US_URL = "https://storesignal.ai/contact-us/";
 
@@ -140,12 +146,7 @@ export default function PlanGrid({
         </Tabs>
       </div>
       {/* Plan cards */}
-      <div
-        className={cn(
-          "grid grid-cols-1 items-stretch gap-5 pt-1 sm:grid-cols-2",
-          onboarding ? "xl:grid-cols-3" : "xl:grid-cols-4",
-        )}
-      >
+      <div className={cn("grid items-stretch gap-5 pt-1", PLAN_COLUMNS)}>
         {isLoading &&
           !plans.length &&
           [0, 1, 2, 3].map((index) => (

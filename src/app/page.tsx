@@ -2,8 +2,12 @@ import Dashboard from "@/clients/dashboard";
 import { AccessGate } from "@/components/custom/access-gate";
 import { Metadata } from "next";
 
+import { tabTitle } from "@/lib/brand";
+
+// "absolute": the root layout's title template skips the page in its own
+// segment, so the "| StoreSignal" suffix has to be added here.
 export const metadata: Metadata = {
-  title: "Dashboard",
+  title: { absolute: tabTitle("Dashboard") },
 };
 
 export default function Page() {

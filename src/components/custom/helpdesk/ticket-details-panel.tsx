@@ -57,7 +57,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ticketRef } from "@/components/custom/ticket-priority-bar";
 import { useNow } from "@/hooks/use-now";
 import { capitalizeText, formatDate } from "@/lib/helpers";
-import { formatCountdown, slaDueLabel } from "@/lib/sla";
+import { slaDueLabel, slaOverdueLabel, slaPause } from "@/lib/sla";
 import {
   CHANNEL_META,
   DEFAULT_TICKET_LANGUAGE,
@@ -72,16 +72,16 @@ import {
 import { cn } from "@/lib/utils";
 import { LANGUAGE_DETECTED_NOTE } from "@/lib/config";
 import type {
-  SlaTarget,
   SupportTicket,
   SupportTicketActivityItem,
   SupportTicketCustomer,
   SupportTicketPriority,
-  SupportTicketSla,
   SupportTicketStatus,
   SupportTicketTagData,
 } from "@/redux/api-slice/support-ticket-slice";
 import { SUPPORT_TICKET_CHANGE_TYPES } from "@/redux/api-slice/support-ticket-slice";
+import { FetchCustomerTicketOrders } from "@/redux/api-slice/order-slice";
+import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import type { StaffMember } from "@/redux/api-slice/tenancy-slice";
 import type {
   OrderData,
@@ -188,20 +188,6 @@ export function formatMoney(
   } catch {
     return `${currency ?? ""} ${value.toFixed(2)}`.trim();
   }
-}
-
-/**
- * A length of time in its two largest units: "2h 36m", "1d 0h". With
- * `trim`, a zero second unit is dropped: "13d", "21m".
- */
-function formatSpan(minutes: number, trim = false) {
-  const total = Math.max(0, Math.round(minutes));
-  const days = Math.floor(total / 1440);
-  const hours = Math.floor((total % 1440) / 60);
-  const mins = total % 60;
-  if (days) return trim && !hours ? `${days}d` : `${days}d ${hours}h`;
-  if (hours) return trim && !mins ? `${hours}h` : `${hours}h ${mins}m`;
-  return `${mins}m`;
 }
 
 /**
@@ -333,91 +319,6 @@ function Section({
       {children}
     </section>
   );
-}
-
-// --- SLA ----------------------------------------------------------------
-
-type SlaRow = {
-  key: string;
-  label: string;
-  value: string;
-  eventAt: string | null;
-  tone: "success" | "danger";
-  fraction: number;
-  caption: string;
-};
-
-const SLA_LABELS: Record<"first_reply" | "every_reply" | "resolution", string> =
-  {
-    first_reply: "First Response",
-    every_reply: "Next Response",
-    resolution: "Resolution",
-  };
-
-function slaRows(sla: SupportTicketSla, now: number): SlaRow[] {
-  return (["first_reply", "every_reply", "resolution"] as const)
-    .map((key): SlaRow | null => {
-      const target: SlaTarget = sla[key];
-      if (!target || target.status === "not_applicable" || !target.due_at) {
-        return null;
-      }
-      const due = new Date(target.due_at).getTime();
-      const span = (target.target_minutes ?? 0) * 60000;
-      const start = span ? due - span : due;
-      const targetLabel = target.target_minutes
-        ? `Target ${formatSpan(target.target_minutes)}`
-        : "";
-
-      if (target.completed_at) {
-        const done = new Date(target.completed_at).getTime();
-        const late = Boolean(target.breached_at) || done > due;
-        return {
-          key,
-          label: SLA_LABELS[key],
-          eventAt: target.completed_at || target.breached_at,
-          value: late
-            ? `Overdue by ${formatSpan((done - due) / 60000, true)}`
-            : `Met in ${formatSpan((done - start) / 60000, true)}`,
-          tone: late ? "danger" : "success",
-          fraction: late ? 1 : span ? Math.min(1, (done - start) / span) : 1,
-          caption: late
-            ? `${targetLabel} · ${key === "resolution" ? "resolved late" : "replied late"}`
-            : targetLabel,
-        };
-      }
-
-      const remaining = due - now;
-      // Only overdue rows are shown; "Due in" comes from `slaDueLabel`.
-      if (remaining >= 0 && !target.breached_at) return null;
-      return {
-        key,
-        label: SLA_LABELS[key],
-        eventAt: target.breached_at || target.due_at,
-        value: `Overdue by ${formatCountdown(Math.abs(remaining))}`,
-        tone: "danger",
-        fraction: 1,
-        caption: [
-          targetLabel,
-          `started ${formatTicketTime(new Date(start).toISOString())}`,
-        ]
-          .filter(Boolean)
-          .join(" · "),
-      };
-    })
-    .filter((row): row is SlaRow => row !== null);
-}
-
-function latestBreachedSlaRow(
-  sla: SupportTicketSla | null | undefined,
-  now: number,
-) {
-  return (sla ? slaRows(sla, now) : [])
-    .filter((row) => row.tone === "danger")
-    .sort((a, b) => {
-      const aTime = a.eventAt ? new Date(a.eventAt).getTime() : 0;
-      const bTime = b.eventAt ? new Date(b.eventAt).getTime() : 0;
-      return bTime - aTime;
-    })[0];
 }
 
 // --- Tags ---------------------------------------------------------------
@@ -579,7 +480,7 @@ function fulfillmentBadge(status: string | null) {
   };
 }
 
-function itemCount(order: OrderData) {
+function itemCount(order: { items?: OrderData["items"] | null }) {
   const count =
     order.items?.reduce((sum, item) => sum + (item.quantity || 0), 0) ?? 0;
   return `${count} Item${count === 1 ? "" : "s"}`;
@@ -734,19 +635,16 @@ function OrderCard({
 }
 
 /**
- * Pick one of the customer's orders for the ticket. The list is the one
- * the sidebar already holds, searched here by order number.
+ * Pick one of the customer's available orders, searched by order number.
  */
 function OrderPicker({
-  orders,
-  linkedId,
+  customerId,
   loading,
   disabled,
   onPick,
   children,
 }: {
-  orders: OrderData[];
-  linkedId: number | null;
+  customerId: number;
   loading?: boolean;
   disabled?: boolean;
   onPick: (orderId: number) => void;
@@ -755,15 +653,31 @@ function OrderPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const dispatch = useAppDispatch();
+  const storeCode = useAppSelector(
+    (state) => state.GetStoresReducer.selectedStore,
+  );
+  const {
+    FetchCustomerTicketOrdersData,
+    FetchCustomerTicketOrdersIsLoading,
+    storeCode: ticketOrdersStoreCode,
+    customerId: ticketOrdersCustomerId,
+  } = useAppSelector(
+    (state) => state.GetOrderReducer.FetchCustomerTicketOrdersState,
+  );
+  const available =
+    ticketOrdersStoreCode === storeCode && ticketOrdersCustomerId === customerId
+      ? FetchCustomerTicketOrdersData.results
+      : [];
   const wanted = search.trim().replace(/^#/, "").toLowerCase();
   const shown = wanted
-    ? orders.filter((order) =>
+    ? available.filter((order) =>
         String(order.order_number ?? "")
           .replace(/^#/, "")
           .toLowerCase()
           .includes(wanted),
       )
-    : orders;
+    : available;
 
   return (
     // Modal: below `xl` the panel is a drawer, which locks scrolling and
@@ -773,15 +687,31 @@ function OrderPicker({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
+        if (next && storeCode) {
+          dispatch(
+            FetchCustomerTicketOrders({
+              storeCode,
+              customerId,
+              page: 1,
+              limit: 50,
+              filters: { ordering: "-created_at" },
+            }),
+          );
+        }
         if (!next) setSearch("");
       }}
     >
       <PopoverTrigger asChild disabled={disabled}>
         {children}
       </PopoverTrigger>
+      {/* The height is capped to the space on its side, but never below a
+          usable list (15rem): below the button if that fits, shrunk to the
+          space there, otherwise above it. Half the screen at most, so one side always
+          has room. */}
       <PopoverContent
         align="start"
-        className="max-h-(--radix-popover-content-available-height) w-80 p-0"
+        collisionPadding={8}
+        className="max-h-[max(var(--radix-popover-content-available-height),min(15rem,50dvh-2.5rem))] w-80 p-0"
       >
         <div className="p-2">
           <SearchInput
@@ -791,25 +721,24 @@ function OrderPicker({
             label="Search orders"
           />
         </div>
-        <div className="max-h-72 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1 pb-1">
-          {loading ? (
+        {/* Fixed height, so loading and searching don't resize the popover and
+            move it to the other side of the button. */}
+        <div className="h-72 min-h-0 overflow-x-hidden overflow-y-auto px-1 pb-1">
+          {loading || FetchCustomerTicketOrdersIsLoading ? (
             <LoadingState label="Loading orders…" className="py-6" />
           ) : shown.length === 0 ? (
             <p className="px-2 py-4 text-center text-sm text-muted-foreground">
-              {wanted ? "No orders found." : "This customer has no orders."}
+              {wanted ? "No orders found." : "No available orders."}
             </p>
           ) : (
             shown.map((order) => {
-              const linked = order.id === linkedId;
               const badge = fulfillmentBadge(order.fulfillment_status);
               return (
                 <button
                   key={order.id}
                   type="button"
-                  role="menuitemradio"
-                  aria-checked={linked}
-                  disabled={linked}
-                  className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent"
+                  role="menuitem"
+                  className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-muted"
                   onClick={() => {
                     setOpen(false);
                     setSearch("");
@@ -837,9 +766,6 @@ function OrderPicker({
                   <span className="shrink-0 font-medium">
                     {formatMoney(order.total_price, order.currency)}
                   </span>
-                  {linked ? (
-                    <IconCheck className="size-4 shrink-0 text-primary" />
-                  ) : null}
                 </button>
               );
             })
@@ -853,6 +779,7 @@ function OrderPicker({
 function LinkedOrderSection({
   ticket,
   orders,
+  customerId,
   onOrdersSync,
   orderSyncLoading,
   ordersDisabled,
@@ -864,6 +791,7 @@ function LinkedOrderSection({
 }: {
   ticket: SupportTicket;
   orders?: OrderData[] | null;
+  customerId: number | null;
   onOrdersSync: () => void;
   orderSyncLoading?: boolean;
   ordersDisabled?: boolean;
@@ -877,15 +805,13 @@ function LinkedOrderSection({
 }) {
   const order = findLinkedOrder(ticket.order_id, orders, ticket.order);
   const phone = useContext(PhoneLayout);
-  const editable = canEdit && Boolean(onOrderChange);
-  const linkedId = order?.id ?? ticket.order ?? null;
+  const editable = canEdit && Boolean(onOrderChange) && customerId !== null;
 
   const picker = (label: string, icon: Icon) => {
     const PickerIcon = icon;
     return (
       <OrderPicker
-        orders={orders ?? []}
-        linkedId={linkedId}
+        customerId={customerId!}
         loading={ordersLoading}
         disabled={orderUpdating}
         onPick={(orderId) => onOrderChange?.(orderId)}
@@ -898,8 +824,10 @@ function LinkedOrderSection({
     );
   };
 
+  // Either field marks a linked order: `order` (its id) is what a link or
+  // unlink sets first, so the buttons show without a reload.
   const actions =
-    editable && ticket.order_id ? (
+    editable && (ticket.order_id || ticket.order) ? (
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {picker("Change Order", IconPencil)}
         <Button
@@ -1289,20 +1217,33 @@ function TicketTab(props: TicketDetailsProps) {
     </FieldRow>
   );
 
-  const latestBreach = latestBreachedSlaRow(ticket.sla, now);
-  const dueLabel = latestBreach ? null : slaDueLabel(ticket.sla, now);
+  // What is still owed: the target overdue the longest and the one due next,
+  // or that the clocks are stopped.
+  const slaPaused = slaPause(ticket.sla);
+  const overdueLabel = slaOverdueLabel(ticket.sla, now);
+  const dueLabel = slaDueLabel(ticket.sla, now);
   const slaRow = (
     <FieldRow label="SLA" className={insetRow}>
-      <span
+      <div
         className={cn(
-          plainValueClass,
-          latestBreach
-            ? "font-medium text-red-600"
-            : !dueLabel && "text-muted-foreground",
+          textClass,
+          phone ? "text-right" : "w-48 border border-transparent px-2.5",
         )}
       >
-        {latestBreach ? `${latestBreach.value}` : (dueLabel ?? "—")}
-      </span>
+        {slaPaused ? (
+          <p className="font-medium text-amber-600">Paused</p>
+        ) : null}
+        {slaPaused?.reason ? (
+          <p className="text-xs text-muted-foreground">{slaPaused.reason}</p>
+        ) : null}
+        {overdueLabel ? (
+          <p className="font-medium text-red-600">{overdueLabel}</p>
+        ) : null}
+        {dueLabel ? <p>{dueLabel}</p> : null}
+        {!slaPaused && !overdueLabel && !dueLabel ? (
+          <p className="text-muted-foreground">—</p>
+        ) : null}
+      </div>
     </FieldRow>
   );
 
@@ -1358,6 +1299,7 @@ function TicketTab(props: TicketDetailsProps) {
     <LinkedOrderSection
       ticket={ticket}
       orders={props.customer?.orders}
+      customerId={props.customer?.id ?? null}
       onOrdersSync={props.onOrdersSync}
       orderSyncLoading={props.orderSyncLoading}
       ordersDisabled={props.ordersDisabled}
@@ -1706,6 +1648,12 @@ function ActivityPill({ status }: { status: string }) {
   );
 }
 
+const SLA_BREACH_LABELS: Record<string, string> = {
+  first_reply: "First reply",
+  every_reply: "Every reply",
+  resolution: "Resolution",
+};
+
 const CREATED_BY_LABEL: Record<string, string> = {
   ai: "AI Agent",
   agent: "Agent",
@@ -1754,6 +1702,13 @@ function ActivityTab({
             <IconShoppingBag className="size-3.5 text-sky-600" />
           ) : isTicketChange(item) ? (
             <IconPencil className="size-3.5 text-amber-600" />
+          ) : item.type === "customer_message" ||
+            item.type === "agent_message" ? (
+            <IconMail className="size-3.5 text-sky-600" />
+          ) : item.type === "copilot_action" ? (
+            <IconSparkles className="size-3.5 text-violet-600" />
+          ) : item.type === "sla_breached" ? (
+            <IconClockHour4 className="size-3.5 text-red-600" />
           ) : item.type === "assigned" ? (
             <IconArrowUpRight className="size-3.5 text-blue-600" />
           ) : (
@@ -1775,6 +1730,14 @@ function ActivityTab({
               ) : null}
               {item.to_value ? <ActivityPill status={item.to_value} /> : null}
             </span>
+          ) : item.type === "customer_message" ? (
+            "Customer sent a message"
+          ) : item.type === "agent_message" ? (
+            "Agent sent a message"
+          ) : item.type === "copilot_action" ? (
+            `Copilot: ${capitalizeText((item.from_value ?? "reply").replace(/_/g, " "))}${item.to_value ? ` (feedback: ${item.to_value})` : ""}`
+          ) : item.type === "sla_breached" ? (
+            `${SLA_BREACH_LABELS[item.from_value ?? ""] ?? "Response"} SLA breached`
           ) : !item.to_value ? (
             <>Unassigned {item.from_value}</>
           ) : !item.from_value ? (

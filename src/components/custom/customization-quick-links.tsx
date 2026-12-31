@@ -3,6 +3,7 @@
 import { IconLink, IconTrash } from "@tabler/icons-react";
 import { FieldError } from "@/components/custom/field-error";
 
+import { QUICK_LINK_NAME_LIMITS } from "@/lib/config";
 import { InfoIcon } from "@/components/custom/info-icon";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -15,6 +16,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Typography } from "@/components/ui/typography";
 import type { QuickLinkItem } from "@/components/custom/customization-types";
 
 type CustomizationQuickLinksProps = {
@@ -66,15 +68,17 @@ export default function CustomizationQuickLinks({
           const rowError = rowErrors?.[index];
           const nameError = rowError?.name;
           const urlError = rowError?.url;
+          const priorityError = rowError?.priority;
           return (
             <div
-              key={link.id ?? index}
-              className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_88px_120px_auto] md:items-start"
+              key={link.id != null ? `saved-${link.id}` : `new-${index}`}
+              className="grid grid-cols-[minmax(0,1fr)_88px_auto] gap-3 rounded-lg border border-border p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_88px_120px_auto] md:items-start md:rounded-none md:border-0 md:p-0"
             >
-              <div className="flex flex-col gap-1">
+              <div className="col-span-3 flex flex-col gap-1 md:col-span-1">
                 <Label className="text-xs text-muted-foreground">Name</Label>
                 <Input
                   value={link.label}
+                  maxLength={QUICK_LINK_NAME_LIMITS.max}
                   onChange={(event) => {
                     const val = event.target.value;
                     if (val === "" || /^[a-zA-Z\s\-']+$/.test(val))
@@ -83,11 +87,23 @@ export default function CustomizationQuickLinks({
                   placeholder="e.g. Brands"
                   aria-invalid={Boolean(nameError)}
                 />
-                {nameError && (
-                  <p className="text-xs text-destructive">{nameError}</p>
-                )}
+                <div className="flex items-start justify-between gap-3">
+                  {(nameError ||
+                    link.label.length >= QUICK_LINK_NAME_LIMITS.max) && (
+                    <p className="text-xs text-destructive">
+                      {nameError ||
+                        `Name can be up to ${QUICK_LINK_NAME_LIMITS.max} characters.`}
+                    </p>
+                  )}
+                  <Typography
+                    variant="muted"
+                    className="ml-auto shrink-0 text-xs"
+                  >
+                    {link.label.length}/{QUICK_LINK_NAME_LIMITS.max} characters
+                  </Typography>
+                </div>
               </div>
-              <div className="flex flex-col gap-1">
+              <div className="col-span-3 flex flex-col gap-1 md:col-span-1">
                 <Label className="text-xs text-muted-foreground">Link</Label>
                 <Input
                   value={link.url}
@@ -135,13 +151,17 @@ export default function CustomizationQuickLinks({
                           : parseInt(event.target.value, 10),
                     })
                   }
+                  aria-invalid={Boolean(priorityError)}
                 />
+                {priorityError && (
+                  <p className="text-xs text-destructive">{priorityError}</p>
+                )}
               </div>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                className="text-destructive hover:text-destructive md:mt-5.5"
+                className="justify-self-end text-destructive hover:text-destructive md:mt-5.5"
                 onClick={() => onRemove(index)}
                 aria-label="Remove link"
               >
