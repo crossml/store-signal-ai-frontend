@@ -269,7 +269,8 @@ export default function HomePageBuilder() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  const hasLinkErrors = linkErrors.some((row) => Object.keys(row).length > 0);
+  const actionsOn = enabled && quickActionsEnabled;
+  const linksOn = enabled && quickLinksEnabled;
 
   const welcomeLength = welcomeMessage.trim().length;
   const welcomeError = !enabled
@@ -441,7 +442,11 @@ export default function HomePageBuilder() {
   const saveChanges = async () => {
     if (storeId == null || !dirty || saving) return;
 
-    if (validateLinks() || pendingActionError || welcomeError) {
+    if (
+      (linksOn && validateLinks()) ||
+      (actionsOn && pendingActionError) ||
+      welcomeError
+    ) {
       toast.error("Please resolve the editor errors before saving.");
       return;
     }
@@ -449,9 +454,10 @@ export default function HomePageBuilder() {
     setSaving(true);
 
     const actionsChanged =
+      actionsOn &&
       JSON.stringify(actionButtons) !== JSON.stringify(savedActionButtons);
     const linksChanged =
-      JSON.stringify(quickLinks) !== JSON.stringify(savedQuickLinks);
+      linksOn && JSON.stringify(quickLinks) !== JSON.stringify(savedQuickLinks);
 
     const actionsToggleChanged =
       quickActionsEnabled !== savedQuickActionsEnabled;
@@ -480,7 +486,7 @@ export default function HomePageBuilder() {
             ...(linksToggleChanged
               ? { is_quick_links_enabled: quickLinksEnabled }
               : {}),
-            ...(welcomeMessage !== savedWelcomeMessage
+            ...(enabled && welcomeMessage !== savedWelcomeMessage
               ? { welcome_message: welcomeMessage }
               : {}),
             ...(actionsChanged ? { quick_actions: actionButtons } : {}),
@@ -504,7 +510,9 @@ export default function HomePageBuilder() {
         const homeEnabled = data?.is_home_page_enabled ?? enabled;
         setEnabled(homeEnabled);
         setSavedEnabled(homeEnabled);
-        const value = data?.welcome_message || welcomeMessage;
+        const value =
+          data?.welcome_message ||
+          (enabled ? welcomeMessage : savedWelcomeMessage);
 
         setWelcomeMessage(value);
         setSavedWelcomeMessage(value);
@@ -543,6 +551,8 @@ export default function HomePageBuilder() {
           setQuickLinks(links);
           setSavedQuickLinks(links);
         }
+        if (!actionsOn) setActionButtons(savedActionButtons);
+        if (!linksOn) setQuickLinks(savedQuickLinks);
         setLinkErrors([]);
       }
     }
@@ -684,9 +694,7 @@ export default function HomePageBuilder() {
                       aria-label="Enable quick actions"
                     />
                   }
-                  disabled={
-                    !(enabled && quickActionsEnabled) && !pendingActionError
-                  }
+                  disabled={!actionsOn}
                 >
                   <CustomizationActionButtons
                     actionButtons={actionButtons}
@@ -722,11 +730,11 @@ export default function HomePageBuilder() {
                       aria-label="Enable quick links"
                     />
                   }
-                  disabled={!(enabled && quickLinksEnabled) && !hasLinkErrors}
+                  disabled={!linksOn}
                 >
                   <CustomizationQuickLinks
                     quickLinks={quickLinks}
-                    rowErrors={linkErrors}
+                    rowErrors={linksOn ? linkErrors : []}
                     onUpdate={(index, patch) => {
                       setQuickLinks((current) => {
                         const updated = current.map((link, i) =>
