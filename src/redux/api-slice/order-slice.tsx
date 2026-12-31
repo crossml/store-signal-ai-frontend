@@ -26,6 +26,7 @@ export type OrderCustomerSummary = {
  */
 export type OrderListRow = {
   id: number;
+  items?: OrderData["items"] | null;
   /** Nested object in practice; a bare id is tolerated. Read via `orderCustomer`. */
   customer: OrderCustomerSummary | number | null;
   order_id: string;

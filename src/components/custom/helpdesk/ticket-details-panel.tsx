@@ -480,7 +480,7 @@ function fulfillmentBadge(status: string | null) {
   };
 }
 
-function itemCount(order: OrderData) {
+function itemCount(order: { items?: OrderData["items"] | null }) {
   const count =
     order.items?.reduce((sum, item) => sum + (item.quantity || 0), 0) ?? 0;
   return `${count} Item${count === 1 ? "" : "s"}`;
@@ -753,7 +753,7 @@ function OrderPicker({
                       </span>
                     </span>
                     <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                      {formatTicketDate(order.created_at)}
+                      {formatTicketDate(order.created_at)} · {itemCount(order)}
                     </span>
                   </span>
                   <span className="shrink-0 font-medium">
