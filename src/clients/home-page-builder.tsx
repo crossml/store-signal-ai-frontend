@@ -265,7 +265,6 @@ export default function HomePageBuilder() {
   const [pendingActionError, setPendingActionError] = useState(false);
   const [showActionLimit, setShowActionLimit] = useState(false);
   const [showLinkLimit, setShowLinkLimit] = useState(false);
-  const [linkErrors, setLinkErrors] = useState<Record<string, string>[]>([]);
   const linksEndRef = useRef<HTMLSpanElement>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -290,10 +289,42 @@ export default function HomePageBuilder() {
     JSON.stringify(actionButtons) !== JSON.stringify(savedActionButtons) ||
     JSON.stringify(quickLinks) !== JSON.stringify(savedQuickLinks);
 
-  const linkRowErrors = quickLinks.map((link, index) => {
-    const row: Record<string, string> = { ...linkErrors[index] };
-    if (link.label.trim().length < QUICK_LINK_NAME_LIMITS.min) {
+  const linkRowErrors = quickLinks.map((link) => {
+    const row: Record<string, string> = {};
+    const name = link.label.trim();
+    if (!name) {
+      row.name = "Name is required.";
+    } else if (name.length < QUICK_LINK_NAME_LIMITS.min) {
       row.name = `Name must be at least ${QUICK_LINK_NAME_LIMITS.min} characters.`;
+    } else if (name.length > QUICK_LINK_NAME_LIMITS.max) {
+      row.name = `Name can be at most ${QUICK_LINK_NAME_LIMITS.max} characters.`;
+    } else if (
+      quickLinks.some(
+        (other) =>
+          other !== link &&
+          other.label.trim().toLowerCase() === name.toLowerCase(),
+      )
+    ) {
+      row.name = "This link name already exists.";
+    }
+    if (!link.url.trim()) {
+      row.url = "Link is required.";
+    } else {
+      try {
+        const url = new URL(link.url);
+        if (!["http:", "https:"].includes(url.protocol)) {
+          row.url = "Enter a valid HTTP or HTTPS URL.";
+        }
+      } catch {
+        row.url = "Enter a valid URL including https://.";
+      }
+    }
+    if (
+      !Number.isInteger(link.priority) ||
+      link.priority < 1 ||
+      link.priority > MAX_QUICK_LINKS
+    ) {
+      row.priority = `Priority must be between 1 and ${MAX_QUICK_LINKS}.`;
     }
     return row;
   });
@@ -325,7 +356,6 @@ export default function HomePageBuilder() {
         setSavedActionButtons([]);
         setQuickLinks([]);
         setSavedQuickLinks([]);
-        setLinkErrors([]);
         setPendingActionError(false);
         setPreviewData(null);
         return;
@@ -361,7 +391,6 @@ export default function HomePageBuilder() {
         setSavedActionButtons(actions);
         setQuickLinks(links);
         setSavedQuickLinks(links);
-        setLinkErrors([]);
         setPendingActionError(false);
         setPreviewData(data);
         setEnabled(value);
@@ -407,60 +436,10 @@ export default function HomePageBuilder() {
     return errors;
   };
 
-  const validateLinks = () => {
-    const errors = quickLinks.map((link) => {
-      const row: Record<string, string> = {};
-      const name = link.label.trim();
-      if (!name) {
-        row.name = "Name is required.";
-      } else if (name.length < QUICK_LINK_NAME_LIMITS.min) {
-        row.name = `Name must be at least ${QUICK_LINK_NAME_LIMITS.min} characters.`;
-      } else if (name.length > QUICK_LINK_NAME_LIMITS.max) {
-        row.name = `Name can be at most ${QUICK_LINK_NAME_LIMITS.max} characters.`;
-      }
-      if (!link.url.trim()) {
-        row.url = "Link is required.";
-      } else {
-        try {
-          const url = new URL(link.url);
-          if (!["http:", "https:"].includes(url.protocol)) {
-            row.url = "Enter a valid HTTP or HTTPS URL.";
-          }
-        } catch {
-          row.url = "Enter a valid URL including https://.";
-        }
-      }
-      if (
-        !Number.isInteger(link.priority) ||
-        link.priority < 1 ||
-        link.priority > MAX_QUICK_LINKS
-      ) {
-        row.priority = `Priority must be between 1 and ${MAX_QUICK_LINKS}.`;
-      }
-      if (
-        quickLinks.some(
-          (other) =>
-            other !== link &&
-            other.label.trim().toLowerCase() ===
-              link.label.trim().toLowerCase(),
-        )
-      ) {
-        row.name = "This link name already exists.";
-      }
-      return row;
-    });
-    setLinkErrors(errors);
-    return errors.some((row) => Object.keys(row).length > 0);
-  };
-
   const saveChanges = async () => {
     if (storeId == null || !dirty || saving) return false;
 
-    if (
-      (linksOn && validateLinks()) ||
-      (actionsOn && pendingActionError) ||
-      welcomeError
-    ) {
+    if (hasError) {
       toast.error("Please resolve the editor errors before saving.");
       return false;
     }
@@ -569,7 +548,6 @@ export default function HomePageBuilder() {
         }
         if (!actionsOn) setActionButtons(savedActionButtons);
         if (!linksOn) setQuickLinks(savedQuickLinks);
-        setLinkErrors([]);
       }
     }
 
@@ -771,7 +749,6 @@ export default function HomePageBuilder() {
                           ? moveLink(updated, index, position)
                           : updated;
                       });
-                      setLinkErrors([]);
                     }}
                     onAdd={() => {
                       if (quickLinks.length >= MAX_QUICK_LINKS) {
@@ -796,7 +773,6 @@ export default function HomePageBuilder() {
                       setQuickLinks((current) =>
                         renumber(current.filter((_, i) => i !== index)),
                       );
-                      setLinkErrors([]);
                     }}
                   />
                   {showLinkLimit && quickLinks.length >= MAX_QUICK_LINKS && (
