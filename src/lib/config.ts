@@ -95,6 +95,8 @@ export const ENDPOINTS = {
   // Every store of the company from Django (GET needs useBackend): the
   // store switcher and the Settings → Stores screen.
   fetchStoresDirectory: () => "/store/list/",
+  // src/lib/config.ts, line 98
+  storeDetails: () => "/store/details/",
   // The store's widget key, for showing its embed script after onboarding.
   storeWidgetInit: () => "/store/widget-init/",
   // Whether a store's widget is live (Shopify app stores: read from the

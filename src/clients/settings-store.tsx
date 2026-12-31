@@ -28,9 +28,6 @@ import { StoreSetupForm } from "@/components/custom/store-setup-form";
 import { DataTable } from "@/components/custom/data-table";
 import { PAGE_SIZE_OPTIONS } from "@/components/custom/threads-data-table-pagination";
 import { SearchInput } from "@/components/custom/search-input";
-import { StoreAllowedIpsDrawer } from "@/components/custom/store-allowed-ips-drawer";
-import { StorePdpQuestionsDialog } from "@/components/custom/store-pdp-questions-dialog";
-import { StoreWidgetScriptDialog } from "@/components/custom/store-widget-script-dialog";
 import { getStoreColumns } from "@/components/custom/stores-columns";
 import { goToShopify } from "@/components/custom/shopify-oauth-return";
 import { StoreTakenDialog } from "@/components/custom/store-taken-dialog";
@@ -92,9 +89,6 @@ export default function SettingsStore() {
   const [connectOpen, setConnectOpen] = useState(false);
   const [discardDialogOpen, setDiscardDialogOpen] = useState(false);
   const connectRef = useRef<HTMLDivElement>(null);
-  const [ipsTarget, setIpsTarget] = useState<StoreListItem | null>(null);
-  const [scriptTarget, setScriptTarget] = useState<StoreListItem | null>(null);
-  const [pdpTarget, setPdpTarget] = useState<StoreListItem | null>(null);
   const [deactivateTarget, setDeactivateTarget] =
     useState<StoreListItem | null>(null);
   // The other account a store being activated is active in.
@@ -206,9 +200,6 @@ export default function SettingsStore() {
     () =>
       getStoreColumns({
         selectedStore,
-        onEditAllowedIps: setIpsTarget,
-        onGetWidgetScript: setScriptTarget,
-        onPdpQuestions: setPdpTarget,
         onSelect: handleSelect,
         canChangeStatus,
         onDeactivate: setDeactivateTarget,
@@ -302,22 +293,6 @@ export default function SettingsStore() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      <StoreAllowedIpsDrawer
-        store={ipsTarget}
-        onOpenChange={(open) => !open && setIpsTarget(null)}
-        onSaved={() => dispatch(FetchStoresList(request))}
-      />
-
-      <StoreWidgetScriptDialog
-        store={scriptTarget}
-        onOpenChange={(open) => !open && setScriptTarget(null)}
-      />
-
-      <StorePdpQuestionsDialog
-        store={pdpTarget}
-        onOpenChange={(open) => !open && setPdpTarget(null)}
-      />
 
       <AlertDialog
         open={Boolean(deactivateTarget)}
