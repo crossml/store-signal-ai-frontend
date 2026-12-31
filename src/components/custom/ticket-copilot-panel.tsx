@@ -19,7 +19,11 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CreditLabel } from "@/components/custom/credit-label";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { UpgradeRequired } from "@/components/custom/plan-gate";
 import { BADGE_TONE_STYLES, type BadgeTone } from "@/lib/badge-tones";
 import {
@@ -39,6 +43,7 @@ import {
 import { usePlanFeature } from "@/hooks/use-plan-feature";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { remarkTables } from "@/lib/remark-tables";
+import { AI_CALL_COST_LABEL } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
 const ACTION_ICONS: Record<CopilotAction, typeof IconSparkles> = {
@@ -218,40 +223,44 @@ function CopilotPanel({
             </span>
           </p>
         ) : null}
-        {COPILOT_ACTION_OPTIONS.map(({ action, title, description }) => {
-          const Icon = ACTION_ICONS[action];
-          const isRunning = running === action;
-          // Always clickable: the server decides whether anything changed and
-          // answers with a toast instead of a new message. Only a resolved
-          // ticket (one notice above) or a run in progress turns them off.
-          const blocked = ticketClosed || running !== null || loading;
-          return (
-            <button
-              key={action}
-              type="button"
-              disabled={blocked}
-              onClick={() => handleRun(action)}
-              className={cn(
-                "flex w-full items-start gap-2.5 rounded-lg border bg-card px-2.5 py-2 text-left transition-colors",
-                "hover:border-primary/30 hover:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-border disabled:hover:bg-card",
-              )}
-            >
-              {isRunning ? (
-                <IconLoader2 className="mt-0.5 size-4 shrink-0 animate-spin text-primary" />
-              ) : (
-                <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
-              )}
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center justify-between gap-2 text-sm font-medium">
-                  <CreditLabel>{isRunning ? "Working…" : title}</CreditLabel>
-                </span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">
-                  {description}
-                </span>
-              </span>
-            </button>
-          );
-        })}
+        <div className="flex flex-col items-start gap-1.5">
+          {COPILOT_ACTION_OPTIONS.map(({ action, title, description }) => {
+            const Icon = ACTION_ICONS[action];
+            const isRunning = running === action;
+            // Always clickable: the server decides whether anything changed and
+            // answers with a toast instead of a new message. Only a resolved
+            // ticket (one notice above) or a run in progress turns them off.
+            const blocked = ticketClosed || running !== null || loading;
+            return (
+              <Tooltip key={action}>
+                {/* On a wrapper: a disabled button gets no hover. */}
+                <TooltipTrigger asChild>
+                  <span className="inline-flex">
+                    <button
+                      type="button"
+                      disabled={blocked}
+                      onClick={() => handleRun(action)}
+                      className="inline-flex items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary/30 hover:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-border disabled:hover:bg-card"
+                    >
+                      {isRunning ? (
+                        <IconLoader2 className="size-3.5 shrink-0 animate-spin text-primary" />
+                      ) : (
+                        <Icon className="size-3.5 shrink-0 text-primary" />
+                      )}
+                      {isRunning ? "Working…" : title}
+                    </button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="left" className="max-w-60 flex-col gap-1">
+                  <span className="self-start">{description}</span>
+                  <span className="self-start text-background/70">
+                    {AI_CALL_COST_LABEL}
+                  </span>
+                </TooltipContent>
+              </Tooltip>
+            );
+          })}
+        </div>
         <p className="text-[11px] text-muted-foreground">
           Copilot can make mistakes. Check answers against the sources.
         </p>

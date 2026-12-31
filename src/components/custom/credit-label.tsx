@@ -13,7 +13,7 @@ export function CreditLabel({
   className,
 }: {
   children: ReactNode;
-  // Overrides the cost colour, e.g. on a filled button where red is unreadable.
+  // Extra classes for the cost line.
   className?: string;
 }) {
   return (
@@ -21,7 +21,10 @@ export function CreditLabel({
     <span className="flex flex-col items-start gap-0.5 leading-none">
       {children}
       <span
-        className={cn("text-[10px] font-normal text-destructive", className)}
+        className={cn(
+          "text-[10px] font-normal text-muted-foreground",
+          className,
+        )}
       >
         {AI_CALL_COST_LABEL}
       </span>
